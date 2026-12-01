@@ -1,3 +1,4 @@
+import { GardenDateInFutureException } from '../../../domain/exceptions';
 import type { GardenSubjectLedger } from '../../ports/garden-ledger-reader.port';
 import { GetGardenQuery } from '../get-garden.query';
 import { GetGardenHandler } from './get-garden.handler';
@@ -41,7 +42,10 @@ describe('GetGardenHandler', () => {
 
     const garden = await handler.execute(new GetGardenQuery('owner-id'));
 
-    expect(ledger.visibleSubjectsOf).toHaveBeenCalledWith('owner-id');
+    expect(ledger.visibleSubjectsOf).toHaveBeenCalledWith(
+      'owner-id',
+      '2026-11-16',
+    );
     expect(timeZoneReader.getForUser).toHaveBeenCalledWith('owner-id');
     expect(garden.today).toBe('2026-11-16');
     expect(garden.light).toBe(0);
@@ -110,7 +114,10 @@ describe('GetGardenHandler', () => {
 
     const garden = await handler.execute(new GetGardenQuery('owner-id'));
 
-    expect(ledger.visibleLanternsOf).toHaveBeenCalledWith('owner-id');
+    expect(ledger.visibleLanternsOf).toHaveBeenCalledWith(
+      'owner-id',
+      '2026-11-16',
+    );
     expect(garden.lanterns).toEqual([
       {
         id: 'l1',
@@ -127,5 +134,41 @@ describe('GetGardenHandler', () => {
         placedOn: null,
       },
     ]);
+  });
+
+  it('reads and computes the garden at a requested past date', async () => {
+    clock.now.mockReturnValue(new Date('2026-11-15T17:30:00.000Z'));
+
+    const garden = await handler.execute(
+      new GetGardenQuery('owner-id', '2026-11-09'),
+    );
+
+    expect(ledger.visibleSubjectsOf).toHaveBeenCalledWith(
+      'owner-id',
+      '2026-11-09',
+    );
+    expect(ledger.visibleLanternsOf).toHaveBeenCalledWith(
+      'owner-id',
+      '2026-11-09',
+    );
+    expect(ledger.lastReflectedOn).toHaveBeenCalledWith(
+      'owner-id',
+      '2026-11-09',
+    );
+    expect(garden.today).toBe('2026-11-09');
+    expect(garden.trees[0]?.weeks).toEqual([
+      { start: '2026-11-02', status: 'CARED', scarred: true },
+      { start: '2026-11-09', status: 'CARED', scarred: false },
+    ]);
+  });
+
+  it('rejects a requested date in the future', async () => {
+    clock.now.mockReturnValue(new Date('2026-11-15T17:30:00.000Z'));
+
+    await expect(
+      handler.execute(new GetGardenQuery('owner-id', '2026-11-17')),
+    ).rejects.toBeInstanceOf(GardenDateInFutureException);
+
+    expect(ledger.visibleSubjectsOf).not.toHaveBeenCalled();
   });
 });

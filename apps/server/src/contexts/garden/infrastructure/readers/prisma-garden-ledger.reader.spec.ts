@@ -32,7 +32,9 @@ describe('PrismaGardenLedgerReader', () => {
       },
     ]);
 
-    await expect(reader.visibleLanternsOf('owner-id')).resolves.toEqual([
+    await expect(
+      reader.visibleLanternsOf('owner-id', '2026-11-25'),
+    ).resolves.toEqual([
       {
         id: 'lantern-1',
         memoryId: 'memory-1',
@@ -53,6 +55,7 @@ describe('PrismaGardenLedgerReader', () => {
       where: {
         ownerId: 'owner-id',
         kind: 'REFLECTED',
+        occurredOn: { lte: new Date('2026-11-25T00:00:00.000Z') },
         sourceRef: { in: ['memory-1', 'memory-2'] },
       },
       _max: { occurredOn: true },
@@ -72,7 +75,9 @@ describe('PrismaGardenLedgerReader', () => {
     gardenLantern.findMany.mockResolvedValue([]);
     gardenEntry.groupBy.mockClear();
 
-    await expect(reader.visibleLanternsOf('owner-id')).resolves.toEqual([]);
+    await expect(
+      reader.visibleLanternsOf('owner-id', '2026-11-25'),
+    ).resolves.toEqual([]);
     expect(gardenEntry.groupBy).not.toHaveBeenCalled();
   });
 
@@ -112,6 +117,7 @@ describe('PrismaGardenLedgerReader', () => {
         variant: 'BUILD',
         name: 'Gym',
         nameAtPlanting: 'Gym',
+        hiddenAt: null,
         bedId: 'routine-id',
         bedName: 'Morning',
         simVersion: 1,
@@ -133,16 +139,26 @@ describe('PrismaGardenLedgerReader', () => {
       },
     ]);
 
-    const subjects = await reader.visibleSubjectsOf('owner-id');
+    const subjects = await reader.visibleSubjectsOf('owner-id', '2026-11-16');
 
     // Cây đang ẩn (nguồn ở Thùng rác) không vào vườn (BR-GDN-SB-007).
     expect(gardenSubject.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { ownerId: 'owner-id', hiddenAt: null },
+        where: {
+          ownerId: 'owner-id',
+          plantedOn: { lte: new Date('2026-11-16T00:00:00.000Z') },
+        },
         select: expect.objectContaining({
           bedId: true,
           bedName: true,
+          hiddenAt: true,
           entries: expect.objectContaining({
+            where: {
+              OR: [
+                { occurredOn: { lte: new Date('2026-11-16T00:00:00.000Z') } },
+                { kind: { in: ['HIDDEN', 'SHOWN', 'RENAMED'] } },
+              ],
+            },
             orderBy: { sequence: 'asc' },
           }),
         }),

@@ -8,6 +8,7 @@ import {
 import type {
   GardenEntryKind,
   GardenMark,
+  GardenRename,
   GardenSchedule,
 } from './garden-entry';
 import type { GardenVariant } from './garden-subject';
@@ -20,7 +21,7 @@ export interface GardenLedgerRow {
   kind: GardenEntryKind;
   occurredOn: CalendarDay;
   mark: GardenMark | null;
-  detail: GardenSchedule | null;
+  detail: GardenSchedule | GardenRename | null;
 }
 
 export interface GardenWeek {
@@ -54,7 +55,7 @@ export function gardenWeeks(input: {
   if (plantedOn > today) return [];
 
   const entries = input.entries.filter(
-    (entry) => entry.occurredOn >= plantedOn,
+    (entry) => entry.occurredOn >= plantedOn && entry.occurredOn <= today,
   );
   const lifecycle = entries.filter(
     (entry) => entry.kind === 'RESTED' || entry.kind === 'RESUMED',
@@ -71,7 +72,8 @@ export function gardenWeeks(input: {
   const isAlive = (day: CalendarDay): boolean =>
     latestOnOrBefore(lifecycle, day)?.kind !== 'RESTED';
   const isDue = (day: CalendarDay): boolean => {
-    const rhythm = latestOnOrBefore(rhythms, day)?.detail;
+    const rhythm = latestOnOrBefore(rhythms, day)?.detail as
+      GardenSchedule | null | undefined;
     if (!rhythm) return false;
     return rhythm.type === 'DAILY' || rhythm.days.includes(isoWeekday(day));
   };
@@ -85,7 +87,7 @@ export function gardenWeeks(input: {
     start = addDays(start, 7)
   ) {
     const days = eachDay(start, addDays(start, 7)).filter(
-      (day) => day >= plantedOn,
+      (day) => day >= plantedOn && day <= today,
     );
     const aliveDays = days.filter(
       (day) => isAlive(day) && (variant === 'BUILD' || day <= today),

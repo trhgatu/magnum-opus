@@ -3,6 +3,7 @@ import type {
   OutboxMessage,
   PayloadOf,
 } from '@shared/application/integration-event';
+import { calendarDayAt, calendarDayToDate } from '@shared/domain/calendar-day';
 import type { OutboxEventHandler } from '@infrastructure/event-bus/outbox/outbox-publication';
 import { OutboxHandler } from '@infrastructure/event-bus/outbox/outbox.decorators';
 import { HabitTrashed } from '@/contexts/forge/habit/contracts/habit-trashed.contract';
@@ -10,6 +11,10 @@ import {
   GARDEN_LEDGER_WRITER,
   type GardenLedgerWriter,
 } from '../../application/ports/garden-ledger-writer.port';
+import {
+  USER_TIME_ZONE_READER,
+  type UserTimeZoneReader,
+} from '../../application/ports/user-time-zone-reader.port';
 
 type Payload = PayloadOf<typeof HabitTrashed>;
 
@@ -18,9 +23,23 @@ type Payload = PayloadOf<typeof HabitTrashed>;
 export class HideTrashedHabitHandler implements OutboxEventHandler<Payload> {
   constructor(
     @Inject(GARDEN_LEDGER_WRITER) private readonly ledger: GardenLedgerWriter,
+    @Inject(USER_TIME_ZONE_READER)
+    private readonly timeZoneReader: UserTimeZoneReader,
   ) {}
 
-  handle({ occurredAt, payload }: OutboxMessage<Payload>): Promise<void> {
-    return this.ledger.hide('HABIT', payload.habitId, occurredAt);
+  async handle({
+    eventId,
+    occurredAt,
+    payload,
+  }: OutboxMessage<Payload>): Promise<void> {
+    const timeZone = await this.timeZoneReader.getForUser(payload.ownerId);
+    await this.ledger.hide('HABIT', payload.habitId, occurredAt);
+    await this.ledger.record({
+      subjectKind: 'HABIT',
+      subjectId: payload.habitId,
+      kind: 'HIDDEN',
+      occurredOn: calendarDayToDate(calendarDayAt(occurredAt, timeZone)),
+      sourceEventId: eventId,
+    });
   }
 }

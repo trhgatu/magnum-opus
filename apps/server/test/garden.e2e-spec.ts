@@ -8,6 +8,7 @@ import { gardenLight } from '../src/contexts/garden/domain/garden-light';
 import { weekStartOf } from '../src/contexts/garden/domain/garden-week';
 import { PrismaService } from '../src/infrastructure/database/prisma.service';
 import {
+  addDays,
   calendarDayAt,
   calendarDayOf,
   calendarDayToDate,
@@ -314,15 +315,17 @@ describe('Garden ledger (E2E)', () => {
       (row) => row?.hiddenAt === null,
     );
     expect(shown?.hiddenAt).toBeNull();
-    // Trash từ ACTIVE là nghỉ, khôi phục là mọc tiếp; sổ không bị xóa.
-    expect(
-      (
-        await eventually(
-          () => entriesOf(habitId),
-          (rows) => rows.length >= 2,
-        )
-      ).map(({ kind }) => kind),
-    ).toEqual(['RESTED', 'RESUMED']);
+    // Trash từ ACTIVE là nghỉ (kèm HIDDEN), khôi phục là mọc tiếp (kèm SHOWN); sổ không bị xóa.
+    const kinds = (
+      await eventually(
+        () => entriesOf(habitId),
+        (rows) => rows.length >= 4,
+      )
+    ).map(({ kind }) => kind);
+    expect(kinds).toHaveLength(4);
+    expect(kinds).toEqual(
+      expect.arrayContaining(['HIDDEN', 'RESTED', 'SHOWN', 'RESUMED']),
+    );
   });
 
   it('renames and replants a QUIT Habit as it is edited', async () => {
@@ -547,6 +550,49 @@ describe('Garden ledger (E2E)', () => {
       status: 'CARED',
       scarred: false,
     });
+  });
+
+  it('time-travels to a past day and rejects future or invalid dates', async () => {
+    const current = await request(app.getHttpServer())
+      .get('/garden')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(HttpStatus.OK);
+    const today = current.body.today as string;
+    const twoWeeksAgo = addDays(today, -14);
+    const oneWeekAgo = addDays(today, -7);
+    const tomorrow = addDays(today, 1);
+
+    const pastHabitId = await createPlantedQuitHabit('Past quit', twoWeeksAgo);
+    const todayHabitId = await createPlantedBuildHabit('Planted today');
+
+    const pastGarden = await request(app.getHttpServer())
+      .get('/garden')
+      .query({ at: oneWeekAgo })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(HttpStatus.OK);
+
+    expect(pastGarden.body.today).toBe(oneWeekAgo);
+    const pastTrees = pastGarden.body.trees as {
+      subjectId: string;
+      weeks: { start: string }[];
+    }[];
+    const pastTree = pastTrees.find((t) => t.subjectId === pastHabitId);
+    expect(pastTree).toBeDefined();
+    expect(pastTree!.weeks).toHaveLength(2);
+    expect(pastTrees.map((t) => t.subjectId)).not.toContain(todayHabitId);
+
+    const futureRes = await request(app.getHttpServer())
+      .get('/garden')
+      .query({ at: tomorrow })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(HttpStatus.BAD_REQUEST);
+    expect(futureRes.body.code).toBe('GARDEN_DATE_IN_FUTURE');
+
+    await request(app.getHttpServer())
+      .get('/garden')
+      .query({ at: '2026-02-30' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(HttpStatus.BAD_REQUEST);
   });
 
   // Dòng nhịp có riêng rhythmsOf; các test khác chỉ xét những gì đã xảy ra.

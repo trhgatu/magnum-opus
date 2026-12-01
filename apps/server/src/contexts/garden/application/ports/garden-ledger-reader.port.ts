@@ -29,12 +29,18 @@ export interface GardenSubjectLedger {
 
 export interface GardenLedgerReader {
   /** Cây của owner, trừ cây đang ẩn (nguồn ở Thùng rác). */
-  visibleSubjectsOf(ownerId: string): Promise<GardenSubjectLedger[]>;
+  visibleSubjectsOf(
+    ownerId: string,
+    at: CalendarDay,
+  ): Promise<GardenSubjectLedger[]>;
   lastReflectedOn(
     ownerId: string,
     today: CalendarDay,
   ): Promise<CalendarDay | null>;
-  visibleLanternsOf(ownerId: string): Promise<GardenLanternRow[]>;
+  visibleLanternsOf(
+    ownerId: string,
+    at: CalendarDay,
+  ): Promise<GardenLanternRow[]>;
 }
 
 export interface GardenLanternRow {

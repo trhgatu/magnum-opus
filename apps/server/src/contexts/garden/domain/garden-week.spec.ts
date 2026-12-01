@@ -189,6 +189,28 @@ describe('gardenWeeks (BA §8.8)', () => {
     expect(weeks[0].start).toBe('2026-10-12');
     expect(weeks.some((week) => week.scarred)).toBe(false);
   });
+
+  it('ignores check-ins and scars recorded after today within the same week', () => {
+    const buildWeeks = gardenWeeks({
+      variant: 'BUILD',
+      plantedOn: '2026-11-02',
+      today: '2026-11-04',
+      entries: [rhythm('2026-11-02', DAILY), row('TENDED', '2026-11-06')],
+    });
+    expect(buildWeeks).toEqual([
+      { start: '2026-11-02', status: 'PENDING', scarred: false },
+    ]);
+
+    const quitWeeks = gardenWeeks({
+      variant: 'QUIT',
+      plantedOn: '2026-11-02',
+      today: '2026-11-04',
+      entries: [scar('2026-11-06')],
+    });
+    expect(quitWeeks).toEqual([
+      { start: '2026-11-02', status: 'CARED', scarred: false },
+    ]);
+  });
 });
 
 describe('gardenWeeks edges', () => {

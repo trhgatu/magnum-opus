@@ -3,6 +3,8 @@ import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 
 import { calendarDayAt, type CalendarDay } from '@shared/domain/calendar-day';
 
+import { GardenDateInFutureException } from '../../../domain/exceptions';
+
 import type {
   GardenSubjectKind,
   GardenVariant,
@@ -77,25 +79,24 @@ export class GetGardenHandler implements IQueryHandler<
   ) {}
 
   public async execute(query: GetGardenQuery): Promise<GardenResult> {
-    // Mọi lần đọc chung một Promise.all: một lần lỗi không để lần khác bị bỏ
-    // rơi (unhandled rejection làm sập process).
     const now = this.clock.now();
-    const timeZonePromise = this.timeZoneReader.getForUser(query.ownerId);
-    const [subjects, lanterns, today, lastReflectedOn] = await Promise.all([
-      this.ledger.visibleSubjectsOf(query.ownerId),
-      this.ledger.visibleLanternsOf(query.ownerId),
-      timeZonePromise.then((timeZone) => calendarDayAt(now, timeZone)),
-      timeZonePromise.then((timeZone) =>
-        this.ledger.lastReflectedOn(
-          query.ownerId,
-          calendarDayAt(now, timeZone),
-        ),
-      ),
+    const timeZone = await this.timeZoneReader.getForUser(query.ownerId);
+    const ownerToday = calendarDayAt(now, timeZone);
+
+    if (query.at && query.at > ownerToday) {
+      throw new GardenDateInFutureException(query.at, ownerToday);
+    }
+
+    const targetDay = query.at ?? ownerToday;
+    const [subjects, lanterns, lastReflectedOn] = await Promise.all([
+      this.ledger.visibleSubjectsOf(query.ownerId, targetDay),
+      this.ledger.visibleLanternsOf(query.ownerId, targetDay),
+      this.ledger.lastReflectedOn(query.ownerId, targetDay),
     ]);
 
     return {
-      today,
-      light: gardenLight(lastReflectedOn, today),
+      today: targetDay,
+      light: gardenLight(lastReflectedOn, targetDay),
       lanterns: lanterns.map((lantern) => ({
         ...lantern,
         placedOn: lanternPlacedOn(lantern.occurredOn, lantern.precision),
@@ -104,7 +105,7 @@ export class GetGardenHandler implements IQueryHandler<
         const weeks = gardenWeeks({
           variant: subject.variant,
           plantedOn: subject.plantedOn,
-          today,
+          today: targetDay,
           entries,
         });
         return { ...subject, weeks, weeds: weedsAfter(weeks) };
