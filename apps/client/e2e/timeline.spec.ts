@@ -20,10 +20,8 @@ test("shows a sealed Journal entry on the Timeline and links back to it", async 
   await login(page);
 
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
-  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
+  await expect(page).toHaveURL(/\/journal\/new$/);
 
   await page.getByLabel("Tiêu đề").fill(title);
   await page.getByLabel("Nội dung", { exact: true }).fill(content);
@@ -33,6 +31,7 @@ test("shows a sealed Journal entry on the Timeline and links back to it", async 
   await expect(page.getByText("Đã lưu", { exact: true })).toBeVisible({
     timeout: 10_000,
   });
+  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
 
   await page.getByRole("button", { name: "Xem trước" }).click();
   await page.getByRole("button", { name: "Niêm phong", exact: true }).click();

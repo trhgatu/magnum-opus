@@ -27,7 +27,7 @@ afterEach(() => {
 const user = { email: "vy@example.com", username: "vy" };
 
 describe("AccountMenu", () => {
-  it("opens on trigger interaction and closes when clicking outside", async () => {
+  it("opens on trigger click and closes when clicking outside", () => {
     render(
       <div>
         <div data-testid="outside">Ngoài menu</div>
@@ -39,22 +39,25 @@ describe("AccountMenu", () => {
       name: "Mở menu tài khoản của vy",
     });
 
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-
-    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: "Hồ sơ cá nhân" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
+    ).not.toBeInTheDocument();
 
-    // Radix DismissableLayer registers the outside-pointerdown listener on the next tick.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.click(trigger);
+    expect(
+      screen.getByRole("link", { name: "Hồ sơ cá nhân" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Đăng xuất" }),
+    ).toBeInTheDocument();
 
     fireEvent.pointerDown(screen.getByTestId("outside"), {
       button: 0,
       ctrlKey: false,
     });
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
+    ).not.toBeInTheDocument();
   });
 
   it("closes when navigating to a new pathname", () => {
@@ -63,12 +66,16 @@ describe("AccountMenu", () => {
     const trigger = screen.getByRole("button", {
       name: "Mở menu tài khoản của vy",
     });
-    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(
+      screen.getByRole("link", { name: "Hồ sơ cá nhân" }),
+    ).toBeInTheDocument();
 
     mockPathname = "/me";
     rerender(<AccountMenu user={user} />);
 
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
+    ).not.toBeInTheDocument();
   });
 });

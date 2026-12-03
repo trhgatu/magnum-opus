@@ -59,14 +59,13 @@ test("completes the private Journal lifecycle through the BFF", async ({
     page.getByRole("heading", { name: "Nhật ký", exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
-  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
+  await expect(page).toHaveURL(/\/journal\/new$/);
 
   await page.getByLabel("Tiêu đề").fill(title);
   await page.getByLabel("Nội dung", { exact: true }).fill(content);
   await waitForAutosave(page);
+  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
 
   await page.reload();
   await expect(page.getByLabel("Tiêu đề")).toHaveValue(title);
@@ -192,9 +191,7 @@ test("recovers an explicit concurrent-edit conflict without losing local work", 
 
   await login(page);
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
   await page.getByLabel("Tiêu đề").fill(title);
   await waitForAutosave(page);
 
@@ -229,9 +226,7 @@ test("guards unsaved navigation and supports editor shortcuts", async ({
 }) => {
   await login(page);
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
 
   await page
     .getByLabel("Nội dung", { exact: true })
@@ -250,12 +245,13 @@ test("guards unsaved navigation and supports editor shortcuts", async ({
   });
   await leave.getByRole("button", { name: "Tiếp tục sửa" }).click();
   await expect(leave).toBeHidden();
-  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/journal\/new$/);
 
   await page.keyboard.press("Control+s");
   await expect(page.getByText("Đã lưu", { exact: true })).toBeVisible({
     timeout: 10_000,
   });
+  await expect(page).toHaveURL(/\/journal\/[0-9a-f-]+$/);
   await page.keyboard.press("Control+Shift+p");
   await expect(page.getByLabel("Bản xem trước nội dung")).toBeVisible();
   await page.keyboard.press("Control+Shift+f");
@@ -280,9 +276,7 @@ test("keeps the draft when the browser cannot reach the Server Action", async ({
 
   await login(page);
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
 
   await page.route("**/journal/**", async (route) => {
     const request = route.request();
@@ -317,9 +311,7 @@ test("preserves local work when another tab moves the entry to Trash", async ({
 
   await login(page);
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
   await page.getByLabel("Tiêu đề").fill(title);
   await waitForAutosave(page);
 
@@ -358,9 +350,7 @@ test("preserves local work when another tab permanently deletes the entry", asyn
 
   await login(page);
   await page.goto("/journal");
-  await page
-    .getByRole("button", { name: /^Viết trang (mới|hôm nay)$/ })
-    .click();
+  await page.getByRole("link", { name: /^Viết trang (mới|hôm nay)$/ }).click();
   await page.getByLabel("Tiêu đề").fill(title);
   await waitForAutosave(page);
 
