@@ -97,13 +97,22 @@ export function MemoryFormSkeleton() {
       <span className="sr-only">Đang chuẩn bị biểu mẫu ký ức…</span>
       <Skeleton aria-hidden="true" className="h-4 w-28" />
       <PageHeaderSkeleton action={false} />
-      <div aria-hidden="true" className="flex w-full max-w-3xl flex-col gap-7">
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-40 w-full rounded-2xl" />
-        <div className="flex justify-end gap-3">
-          <Skeleton className="h-10 w-20" />
-          <Skeleton className="h-10 w-32" />
+      <div
+        aria-hidden="true"
+        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8"
+      >
+        <div className="flex flex-col gap-7 rounded-3xl border bg-card/70 p-6 sm:p-10">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-80 w-full" />
+        </div>
+        <div className="flex flex-col gap-5 rounded-2xl border bg-card/70 p-5 sm:p-6">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <div className="flex flex-col gap-2.5 border-t border-border/70 pt-5">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
         </div>
       </div>
     </section>

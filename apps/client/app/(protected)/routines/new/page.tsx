@@ -1,7 +1,8 @@
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import { ListChecks } from "lucide-react";
+import Link from "next/link";
 
-import { ContextHero } from "@/components/system/context-hero";
+import { PageHeading } from "@/components/system/page-heading";
 import { RoutineEditor } from "@/features/routine/components/routine-editor";
 
 export const metadata: Metadata = {
@@ -11,10 +12,20 @@ export const metadata: Metadata = {
 
 export default function NewRoutinePage() {
   return (
-    <section className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <ContextHero
-        icon={ListChecks}
-        eyebrow="Forge · Nếp sinh hoạt"
+    <section
+      className="flex flex-col gap-8"
+      aria-labelledby="new-routine-heading"
+    >
+      <Link
+        href="/routines"
+        className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" /> Tất cả Nếp sinh hoạt
+      </Link>
+
+      <PageHeading
+        id="new-routine-heading"
+        eyebrow="Forge · Nếp sinh hoạt mới"
         title="Tạo một Nếp sinh hoạt"
         description="Định danh nghi thức trước, sau đó kết nối những Thói quen sẽ đưa nó từ ý định thành hành động."
       />

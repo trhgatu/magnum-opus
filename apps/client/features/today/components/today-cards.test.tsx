@@ -9,14 +9,10 @@ import type {
   ProjectResponse,
 } from "@repo/contracts";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Activity, TodayCrucible } from "./today-crucible";
 import { TodayReflection } from "./today-reflection";
-
-vi.mock("@/features/journal/actions/journal", () => ({
-  createJournalEntry: vi.fn(),
-}));
 
 afterEach(cleanup);
 
@@ -113,8 +109,8 @@ describe("TodayReflection", () => {
       screen.getByRole("heading", { name: "Điều gì đáng nhớ từ hôm qua?" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Viết trang hôm nay" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Viết trang hôm nay" }),
+    ).toHaveAttribute("href", "/journal/new");
     expect(
       screen.getByRole("link", {
         name: "Ký ức gần nhất: Buổi chiều bên cửa sổ · 3 ngày trước",
@@ -323,8 +319,8 @@ describe("TodayReflection fallbacks", () => {
     expect(screen.queryByText(/Ký ức gần nhất/)).toBeNull();
     // Nút viết vẫn còn.
     expect(
-      screen.getByRole("button", { name: "Viết trang hôm nay" }),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Viết trang hôm nay" }),
+    ).toHaveAttribute("href", "/journal/new");
   });
 
   it("says yesterday for a memory from yesterday", () => {

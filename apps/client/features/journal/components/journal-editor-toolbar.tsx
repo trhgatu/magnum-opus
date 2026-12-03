@@ -38,6 +38,7 @@ interface JournalEditorToolbarProps {
   saveState: JournalSaveState;
   dirty: boolean;
   editable: boolean;
+  persisted?: boolean;
   viewMode: JournalViewMode;
   focusMode: boolean;
   busy: boolean;
@@ -71,6 +72,7 @@ export function JournalEditorToolbar({
   saveState,
   dirty,
   editable,
+  persisted = true,
   viewMode,
   focusMode,
   busy,
@@ -175,6 +177,7 @@ export function JournalEditorToolbar({
             onClick={onCreateMemory}
             disabled={
               busy ||
+              !persisted ||
               saveState === "conflict" ||
               saveState === "missing" ||
               saveState === "session" ||
@@ -189,7 +192,7 @@ export function JournalEditorToolbar({
         ) : null}
         {state === "DRAFT" ? (
           <Button
-            disabled={busy}
+            disabled={busy || !persisted}
             type="button"
             onClick={() => onChangeState("seal")}
             variant="outline"
@@ -211,7 +214,7 @@ export function JournalEditorToolbar({
         ) : null}
         {state !== "TRASHED" ? (
           <Button
-            disabled={busy}
+            disabled={busy || !persisted}
             type="button"
             onClick={() => onChangeState("trash")}
             variant="destructive"

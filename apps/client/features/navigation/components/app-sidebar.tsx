@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft, Sparkles } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import Link from "next/link";
 
 import { BrandMark } from "@/components/system/brand-mark";
@@ -14,33 +14,33 @@ export function AppSidebar() {
   return (
     <aside
       className={cn(
-        "surface-bar sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border transition-[width] duration-200 motion-reduce:transition-none lg:flex",
-        collapsed ? "w-20" : "w-[17rem]",
+        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+        collapsed ? "w-16" : "w-60",
       )}
     >
       <div
         className={cn(
-          "relative flex min-h-20 items-center border-b border-sidebar-border px-5",
-          collapsed && "justify-center px-3",
+          "flex h-16 items-center justify-between border-b border-sidebar-border px-4",
+          collapsed && "justify-center px-2",
         )}
       >
-        <Link
-          href="/"
-          aria-label="Magnum Opus"
-          className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
-          <BrandMark className="size-9 shrink-0" />
-          {!collapsed ? (
+        {!collapsed ? (
+          <Link
+            href="/"
+            aria-label="Magnum Opus"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <BrandMark className="size-8 shrink-0" />
             <span className="min-w-0">
-              <span className="block font-display font-semibold tracking-tight">
+              <span className="block font-display text-[15px] font-semibold leading-tight tracking-tight">
                 Magnum Opus
               </span>
-              <span className="block text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                 Personal system
               </span>
             </span>
-          ) : null}
-        </Link>
+          </Link>
+        ) : null}
 
         <button
           type="button"
@@ -48,7 +48,7 @@ export function AppSidebar() {
           aria-label="Thu gọn hoặc mở rộng thanh điều hướng"
           aria-pressed={collapsed}
           onClick={toggleCollapsed}
-          className="absolute -right-3 top-1/2 z-10 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-sidebar-border bg-background text-foreground shadow-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2"
+          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <PanelLeft className="size-4" aria-hidden="true" />
         </button>
@@ -57,35 +57,17 @@ export function AppSidebar() {
       <div
         className={cn(
           "min-h-0 flex-1 overflow-y-auto px-3 py-5",
-          collapsed && "px-2",
+          collapsed && "px-2 py-4",
         )}
       >
-        {!collapsed ? (
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Không gian
-          </p>
-        ) : null}
         <ContextNavigation collapsed={collapsed} />
       </div>
 
-      <div
-        className={cn(
-          "border-t border-sidebar-border px-5 py-4 text-xs leading-5 text-muted-foreground",
-          collapsed && "flex justify-center px-2",
-        )}
-      >
-        {!collapsed ? (
-          <span>Capture · Reflect · Transform</span>
-        ) : (
-          <span
-            title="Capture · Reflect · Transform"
-            className="grid size-8 place-items-center rounded-lg"
-          >
-            <Sparkles className="size-4" aria-hidden="true" />
-            <span className="sr-only">Capture · Reflect · Transform</span>
-          </span>
-        )}
-      </div>
+      {!collapsed ? (
+        <div className="border-t border-sidebar-border px-4 py-3 font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
+          Capture · Reflect · Transform
+        </div>
+      ) : null}
     </aside>
   );
 }

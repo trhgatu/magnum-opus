@@ -30,6 +30,7 @@ import {
 } from "@/features/memory/lib/memory-form";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { notifySuccess } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 export interface MemoryCreationSeed {
   sourceJournalEntryId: string;
@@ -262,17 +263,19 @@ export function MemoryEditor(props: MemoryEditorProps) {
     });
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-7" aria-busy={isPending}>
-      {leaveDialog}
+  const alertsSection = (
+    <>
       {creationSeed ? (
-        <Alert>
+        <Alert className="border-primary/25 bg-primary/5">
           <BookOpenText aria-hidden="true" />
           <AlertTitle>Được kết tinh từ Nhật ký</AlertTitle>
           <AlertDescription>
             Nội dung đã được điền từ trang nguồn. Có thể chọn lọc và viết lại
             trước khi lưu. Nhật ký sẽ không bị thay đổi.{" "}
-            <Link href={`/journal/${creationSeed.sourceJournalEntryId}`}>
+            <Link
+              href={`/journal/${creationSeed.sourceJournalEntryId}`}
+              className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+            >
               Mở trang nguồn
             </Link>
           </AlertDescription>
@@ -293,9 +296,23 @@ export function MemoryEditor(props: MemoryEditorProps) {
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ) : null}
+    </>
+  );
 
-      <div className="space-y-2 border-b pb-7">
-        <Label htmlFor={titleId}>Tiêu đề</Label>
+  const writingFields = (
+    <>
+      <div className="space-y-3 border-b border-border/70 pb-7">
+        <div className="flex items-center justify-between gap-3">
+          <Label
+            htmlFor={titleId}
+            className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase"
+          >
+            Tiêu đề
+          </Label>
+          <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+            {title.length} / 200 ký tự
+          </p>
+        </div>
 
         <Input
           id={titleId}
@@ -306,18 +323,19 @@ export function MemoryEditor(props: MemoryEditorProps) {
           required
           disabled={isPending}
           placeholder="Tên của khoảnh khắc được lưu giữ"
-          className="h-auto border-0 bg-transparent px-0 py-2 font-display text-3xl font-semibold shadow-none focus-visible:ring-0 sm:text-4xl md:text-4xl"
+          className="h-auto rounded-none border-0 bg-transparent px-0 py-1 font-display text-3xl font-medium tracking-[-0.02em] shadow-none placeholder:font-normal placeholder:text-muted-foreground/35 focus-visible:ring-0 sm:text-4xl md:text-4xl dark:bg-transparent"
           autoComplete="off"
           autoFocus={inSheet}
         />
-
-        <p className="text-xs text-muted-foreground">
-          {title.length} / 200 ký tự
-        </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={contentId}>Nội dung</Label>
+      <div className="space-y-3 pt-1">
+        <Label
+          htmlFor={contentId}
+          className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase"
+        >
+          Nội dung
+        </Label>
 
         <Textarea
           id={contentId}
@@ -327,48 +345,97 @@ export function MemoryEditor(props: MemoryEditorProps) {
           required
           disabled={isPending}
           placeholder="Điều gì đã xảy ra, cảm giác khi ấy ra sao, điều gì vẫn còn được nhớ..."
-          className="min-h-64 resize-y border-0 bg-transparent px-0 font-display text-base leading-8 shadow-none focus-visible:ring-0 sm:text-lg md:text-lg"
+          className={cn(
+            "resize-y rounded-none border-0 bg-transparent px-0 py-1 font-display text-base leading-8 shadow-none placeholder:font-normal placeholder:text-muted-foreground/40 focus-visible:ring-0 sm:text-lg md:text-lg dark:bg-transparent",
+            inSheet ? "min-h-64" : "min-h-80 sm:min-h-96",
+          )}
         />
       </div>
+    </>
+  );
 
-      <MemoryDateField
-        precision={precision}
-        value={occurredOnInput}
-        disabled={isPending}
-        onPrecisionChange={handlePrecisionChange}
-        onValueChange={setOccurredOnInput}
-      />
-
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        {props.initialMemory !== undefined ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            disabled={isPending}
-            onClick={props.onCancel}
-          >
-            Hủy
-          </Button>
-        ) : (
-          <Link
-            href={cancelHref}
-            className={buttonVariants({
-              variant: "outline",
-              size: "lg",
-            })}
-            aria-disabled={isPending}
-          >
-            Hủy
-          </Link>
-        )}
-
-        <Button type="submit" size="lg" disabled={isPending || !isEditable}>
-          <Save data-icon="inline-start" aria-hidden="true" />
-
-          {isPending ? "Đang lưu…" : isEditing ? "Lưu thay đổi" : "Lưu ký ức"}
+  const actionButtons = (
+    <>
+      {props.initialMemory !== undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={isPending}
+          onClick={props.onCancel}
+        >
+          Hủy
         </Button>
+      ) : (
+        <Link
+          href={cancelHref}
+          className={buttonVariants({
+            variant: "outline",
+            size: "lg",
+          })}
+          aria-disabled={isPending}
+        >
+          Hủy
+        </Link>
+      )}
+
+      <Button type="submit" size="lg" disabled={isPending || !isEditable}>
+        <Save data-icon="inline-start" aria-hidden="true" />
+
+        {isPending ? "Đang lưu…" : isEditing ? "Lưu thay đổi" : "Lưu ký ức"}
+      </Button>
+    </>
+  );
+
+  if (inSheet) {
+    return (
+      <form onSubmit={handleSubmit} className="space-y-7" aria-busy={isPending}>
+        {leaveDialog}
+        {alertsSection}
+        {writingFields}
+
+        <MemoryDateField
+          precision={precision}
+          value={occurredOnInput}
+          disabled={isPending}
+          onPrecisionChange={handlePrecisionChange}
+          onValueChange={setOccurredOnInput}
+        />
+
+        <div className="flex flex-col-reverse gap-3 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-end">
+          {actionButtons}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8"
+      aria-busy={isPending}
+    >
+      {leaveDialog}
+
+      <div className="min-w-0 space-y-6 rounded-3xl border bg-card/70 p-6 shadow-sm sm:p-10">
+        {alertsSection}
+        {writingFields}
       </div>
+
+      <aside className="space-y-6 rounded-2xl border bg-card/70 p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+        <MemoryDateField
+          embedded
+          precision={precision}
+          value={occurredOnInput}
+          disabled={isPending}
+          onPrecisionChange={handlePrecisionChange}
+          onValueChange={setOccurredOnInput}
+        />
+
+        <div className="flex flex-col-reverse gap-2.5 border-t border-border/70 pt-5 [&>*]:w-full">
+          {actionButtons}
+        </div>
+      </aside>
     </form>
   );
 }

@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PageHeading } from "@/components/system/page-heading";
 import { getJournalEntry } from "@/features/journal/api/journal";
 import { MemoryEditor } from "@/features/memory/components/memory-editor";
 import type { MemoryCreationSeed } from "@/features/memory/components/memory-editor";
@@ -65,25 +66,14 @@ export default async function NewMemoryPage({
         <ArrowLeft className="size-4" aria-hidden="true" /> Tất cả ký ức
       </Link>
 
-      <header className="flex max-w-3xl flex-col gap-2.5">
-        <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
-          Reflection · Ký ức mới
-        </p>
-        <h1
-          id="new-memory-heading"
-          className="font-display text-4xl leading-[1.05] font-medium tracking-[-0.02em] sm:text-[46px]"
-        >
-          Lưu một ký ức
-        </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-          Giữ lại một khoảnh khắc theo cách nó được nhớ: câu chuyện, cảm giác và
-          thời điểm đã xảy ra.
-        </p>
-      </header>
+      <PageHeading
+        id="new-memory-heading"
+        eyebrow="Reflection · Ký ức mới"
+        title="Lưu một ký ức"
+        description="Giữ lại một khoảnh khắc theo cách nó được nhớ: câu chuyện, cảm giác và thời điểm đã xảy ra."
+      />
 
-      <div className="w-full max-w-3xl">
-        <MemoryEditor creationSeed={creationSeed} />
-      </div>
+      <MemoryEditor creationSeed={creationSeed} />
     </section>
   );
 }
