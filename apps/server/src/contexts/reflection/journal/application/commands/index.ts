@@ -5,3 +5,4 @@ export * from './seal-journal-entry.command';
 export * from './reopen-journal-entry.command';
 export * from './trash-journal-entry.command';
 export * from './restore-journal-entry.command';
+export * from './empty-journal-trash.command';

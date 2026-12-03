@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { JournalTrashRestoreButton } from "@/features/journal/components/journal-trash-actions";
 import type { JournalDay } from "@/features/journal/lib/journal-groups";
 import { moodOption } from "@/features/mood/config/mood-labels";
 
@@ -19,10 +20,10 @@ export function JournalDayRow({ day }: { day: JournalDay }) {
   const note = STATE_NOTE[entry.state];
 
   return (
-    <li className="border-b">
+    <li className="flex flex-col gap-3 border-b py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <Link
         href={`/journal/${entry.id}`}
-        className="group flex gap-5 rounded-sm py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-8"
+        className="group flex min-w-0 flex-1 gap-5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-8"
       >
         <span className="flex w-12 shrink-0 flex-col sm:w-16">
           <span className="font-display text-4xl leading-none tabular-nums">
@@ -60,6 +61,13 @@ export function JournalDayRow({ day }: { day: JournalDay }) {
           ) : null}
         </span>
       </Link>
+      {entry.state === "TRASHED" ? (
+        <JournalTrashRestoreButton
+          entryId={entry.id}
+          title={entry.title}
+          revision={entry.revision}
+        />
+      ) : null}
     </li>
   );
 }

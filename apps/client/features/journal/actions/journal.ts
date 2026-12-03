@@ -14,6 +14,9 @@ export type JournalMutationResult =
 
 export type JournalDeleteResult = { status: "success" } | MutationError;
 
+export type JournalEmptyTrashResult =
+  { status: "success"; deletedCount: number } | MutationError;
+
 export async function createJournalEntry(): Promise<void> {
   let entry: JournalEntryResponse | undefined;
   try {
@@ -125,4 +128,20 @@ export async function deleteJournalEntryPermanently(input: {
 
   revalidatePath("/journal");
   redirect("/journal?state=TRASHED");
+}
+
+export async function emptyJournalTrash(): Promise<JournalEmptyTrashResult> {
+  try {
+    const result = await apiFetch<{ deletedCount: number }>(
+      "/journal/entries/trash",
+      {
+        method: "DELETE",
+      },
+    );
+    revalidatePath("/journal");
+    revalidatePath("/today");
+    return { status: "success", deletedCount: result.deletedCount };
+  } catch (error) {
+    return toMutationError(error);
+  }
 }

@@ -303,6 +303,22 @@ describe('PrismaJournalEntryRepository', () => {
       expect(deleted).toBe(false);
     });
   });
+
+  describe('deleteAllTrashedForOwner', () => {
+    it('permanently deletes only trashed entries belonging to the owner', async () => {
+      journalEntry.deleteMany.mockResolvedValue({ count: 4 });
+
+      const count = await repository.deleteAllTrashedForOwner('owner-1');
+
+      expect(count).toBe(4);
+      expect(journalEntry.deleteMany).toHaveBeenCalledWith({
+        where: {
+          ownerId: 'owner-1',
+          state: PrismaJournalEntryState.TRASHED,
+        },
+      });
+    });
+  });
 });
 
 function createDomainEntry(): JournalEntry {

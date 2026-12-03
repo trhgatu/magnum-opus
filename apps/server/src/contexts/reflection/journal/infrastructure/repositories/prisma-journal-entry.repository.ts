@@ -158,4 +158,15 @@ export class PrismaJournalEntryRepository implements JournalEntryRepository {
 
     return result.count === 1;
   }
+
+  public async deleteAllTrashedForOwner(ownerId: string): Promise<number> {
+    const result = await this.prisma.journalEntry.deleteMany({
+      where: {
+        ownerId,
+        state: PrismaJournalEntryState.TRASHED,
+      },
+    });
+
+    return result.count;
+  }
 }
