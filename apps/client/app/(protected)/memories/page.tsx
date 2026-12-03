@@ -1,19 +1,15 @@
-import { Archive, Plus, SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ContextHero } from "@/components/system/context-hero";
 import { EmptyState } from "@/components/system/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { PageHeading } from "@/components/system/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { getMemories } from "@/features/memory/api/memory";
 import { MemoryCard } from "@/features/memory/components/memory-card";
 import { MemoryCollectionControls } from "@/features/memory/components/memory-collection-controls";
-import {
-  MemoryListSkeleton,
-  MemoryMetaSkeleton,
-} from "@/features/memory/components/memory-skeletons";
+import { MemoryListSkeleton } from "@/features/memory/components/memory-skeletons";
 import { MemoryPagination } from "@/features/memory/components/memory-pagination";
 import { MemorySearch } from "@/features/memory/components/memory-search";
 import {
@@ -34,7 +30,7 @@ interface MemoriesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function MemoriesMeta({
+async function MemoriesSummary({
   memoriesPromise,
   isTrash,
 }: {
@@ -42,12 +38,19 @@ async function MemoriesMeta({
   isTrash: boolean;
 }) {
   const result = await memoriesPromise;
+  if (result.meta.totalItems === 0) {
+    return (
+      <>
+        {isTrash
+          ? "Thùng rác đang trống."
+          : "Những khoảnh khắc đã thực sự được sống, nguyên vẹn như ngày đầu tiên."}
+      </>
+    );
+  }
   return (
     <>
-      <Badge variant="outline">{result.meta.totalItems} ký ức</Badge>
-      <Badge variant="secondary">
-        {isTrash ? "Thùng rác" : "Đang lưu giữ"}
-      </Badge>
+      {result.meta.totalItems} ký ức{" "}
+      {isTrash ? "trong Thùng rác." : "đang được lưu giữ."}
     </>
   );
 }
@@ -159,25 +162,25 @@ export default async function MemoriesPage({
   });
 
   return (
-    <section className="flex flex-col gap-7" aria-labelledby="memories-heading">
-      <ContextHero
+    <section className="flex flex-col gap-8" aria-labelledby="memories-heading">
+      <PageHeading
         id="memories-heading"
-        icon={Archive}
-        eyebrow="Reflection · Archive"
+        eyebrow="Reflection"
         title="Ký ức"
-        description="Những khoảnh khắc đã thực sự được sống, nguyên vẹn như ngày đầu tiên."
-        meta={
-          <Suspense fallback={<MemoryMetaSkeleton />}>
-            <MemoriesMeta memoriesPromise={memoriesPromise} isTrash={isTrash} />
+        description={
+          <Suspense
+            fallback={
+              <span className="inline-block h-5 w-48 animate-pulse rounded bg-muted align-middle" />
+            }
+          >
+            <MemoriesSummary
+              memoriesPromise={memoriesPromise}
+              isTrash={isTrash}
+            />
           </Suspense>
         }
         actions={
-          <Link
-            href="/memories/new"
-            className={buttonVariants({
-              size: "lg",
-            })}
-          >
+          <Link href="/memories/new" className={buttonVariants()}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Lưu một ký ức
           </Link>
@@ -186,7 +189,7 @@ export default async function MemoriesPage({
 
       <section
         aria-label="Tìm kiếm và sắp xếp ký ức"
-        className="rounded-2xl border bg-card/55 p-3 shadow-sm sm:p-4"
+        className="rounded-2xl border bg-card/55 p-3 sm:p-4"
       >
         <div className="mb-3 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />

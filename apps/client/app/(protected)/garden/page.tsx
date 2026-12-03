@@ -2,10 +2,9 @@ import type { GardenResponse } from "@repo/contracts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Sprout } from "lucide-react";
 
-import { ContextHero } from "@/components/system/context-hero";
 import { EmptyState } from "@/components/system/empty-state";
+import { PageHeading } from "@/components/system/page-heading";
 import { getGarden } from "@/features/garden/api/garden";
 import { GardenView } from "@/features/garden/components/garden-view";
 import { getToday } from "@/features/today/api/today";
@@ -65,10 +64,9 @@ export default async function GardenPage({
   const isTimeTravel = Boolean(rawAt && garden.today < ownerToday);
 
   return (
-    <section className="flex flex-col gap-7" aria-labelledby="garden-heading">
-      <ContextHero
+    <section className="flex flex-col gap-8" aria-labelledby="garden-heading">
+      <PageHeading
         id="garden-heading"
-        icon={Sprout}
         eyebrow="Garden"
         title="Khu vườn"
         description="Mỗi thói quen là một cây, mọc lên từ những tuần đã chăm. Nghỉ thì đứng yên, quay lại thì mọc tiếp."

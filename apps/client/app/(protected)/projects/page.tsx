@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/system/empty-state";
+import { PageHeading } from "@/components/system/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/account/api/current-user";
 import { getProjects } from "@/features/project/api/project";
@@ -164,29 +165,21 @@ export default async function ProjectsPage({
       className="flex flex-col gap-10"
       aria-labelledby="projects-heading"
     >
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="flex max-w-3xl flex-col gap-3.5">
-          <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
-            Crucible
-          </p>
-          <h1
-            id="projects-heading"
-            className="font-display text-5xl leading-[1.02] font-normal tracking-[-0.025em] sm:text-[64px]"
-          >
-            Project
-          </h1>
-          {/* div, không phải p: skeleton là <div>, nằm trong <p> thì HTML
-              không hợp lệ, trình duyệt tách ra và hydrate lệch. */}
-          <div className="text-base text-muted-foreground sm:text-[17px]">
-            <Suspense fallback={<ProjectMetaSkeleton />}>
-              <Summary runningPromise={runningPromise} />
-            </Suspense>
-          </div>
-        </div>
-        <Link href="/projects/new" className={buttonVariants({ size: "lg" })}>
-          <Plus aria-hidden="true" /> Tạo Project
-        </Link>
-      </header>
+      <PageHeading
+        id="projects-heading"
+        eyebrow="Crucible"
+        title="Project"
+        description={
+          <Suspense fallback={<ProjectMetaSkeleton />}>
+            <Summary runningPromise={runningPromise} />
+          </Suspense>
+        }
+        actions={
+          <Link href="/projects/new" className={buttonVariants({ size: "lg" })}>
+            <Plus aria-hidden="true" /> Tạo Project
+          </Link>
+        }
+      />
 
       {showRunning ? (
         <Suspense fallback={<ProjectRunningSkeleton />}>
