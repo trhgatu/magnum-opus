@@ -257,7 +257,10 @@ describe('garden outbox handlers', () => {
 
   // Cây đổi tên theo Habit (Q-GDN-10).
   it('renames the tree of a renamed Habit', async () => {
-    await new RenameHabitTreeHandler(ledger).handle({
+    const timeZoneReader = {
+      getForUser: jest.fn().mockResolvedValue('Asia/Ho_Chi_Minh'),
+    };
+    await new RenameHabitTreeHandler(ledger, timeZoneReader).handle({
       eventId: 'event-id',
       occurredAt: at,
       payload: {
@@ -272,6 +275,14 @@ describe('garden outbox handlers', () => {
       'habit-id',
       'Evening walk',
     );
+    expect(ledger.record).toHaveBeenCalledWith({
+      subjectKind: 'HABIT',
+      subjectId: 'habit-id',
+      kind: 'RENAMED',
+      detail: { name: 'Evening walk' },
+      occurredOn: new Date('2026-11-18T00:00:00.000Z'),
+      sourceEventId: 'event-id',
+    });
   });
 
   // Ngày niêm phong theo múi giờ tài khoản lúc niêm phong (BR-GDN-SB-002).
@@ -351,17 +362,34 @@ describe('garden outbox handlers', () => {
   });
 
   it('hides the tree of a trashed Habit and shows it again on restore', async () => {
+    const timeZoneReader = {
+      getForUser: jest.fn().mockResolvedValue('Asia/Ho_Chi_Minh'),
+    };
     const message = {
       eventId: 'event-id',
       occurredAt: at,
       payload: { habitId: 'habit-id', ownerId: 'owner-id' },
     };
 
-    await new HideTrashedHabitHandler(ledger).handle(message);
-    await new ShowRestoredHabitHandler(ledger).handle(message);
+    await new HideTrashedHabitHandler(ledger, timeZoneReader).handle(message);
+    await new ShowRestoredHabitHandler(ledger, timeZoneReader).handle(message);
 
     expect(ledger.hide).toHaveBeenCalledWith('HABIT', 'habit-id', at);
     expect(ledger.show).toHaveBeenCalledWith('HABIT', 'habit-id');
+    expect(ledger.record).toHaveBeenCalledWith({
+      subjectKind: 'HABIT',
+      subjectId: 'habit-id',
+      kind: 'HIDDEN',
+      occurredOn: new Date('2026-11-18T00:00:00.000Z'),
+      sourceEventId: 'event-id',
+    });
+    expect(ledger.record).toHaveBeenCalledWith({
+      subjectKind: 'HABIT',
+      subjectId: 'habit-id',
+      kind: 'SHOWN',
+      occurredOn: new Date('2026-11-18T00:00:00.000Z'),
+      sourceEventId: 'event-id',
+    });
   });
 });
 

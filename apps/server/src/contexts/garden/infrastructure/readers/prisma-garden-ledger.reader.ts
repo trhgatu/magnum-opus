@@ -9,15 +9,23 @@ import type {
   GardenSubjectLedger,
   GardenLanternRow,
 } from '../../application/ports/garden-ledger-reader.port';
-import type { GardenSchedule } from '../../domain/garden-entry';
+import type { GardenRename, GardenSchedule } from '../../domain/garden-entry';
+import {
+  isSubjectVisibleAt,
+  subjectNameAt,
+} from '../../domain/garden-subject-history';
 
 @Injectable()
 export class PrismaGardenLedgerReader implements GardenLedgerReader {
   constructor(private readonly prisma: PrismaService) {}
 
-  async visibleSubjectsOf(ownerId: string): Promise<GardenSubjectLedger[]> {
+  async visibleSubjectsOf(
+    ownerId: string,
+    at: CalendarDay,
+  ): Promise<GardenSubjectLedger[]> {
+    const cutoff = calendarDayToDate(at);
     const subjects = await this.prisma.gardenSubject.findMany({
-      where: { ownerId, hiddenAt: null },
+      where: { ownerId, plantedOn: { lte: cutoff } },
       orderBy: [{ plantedOn: 'asc' }, { createdAt: 'asc' }],
       select: {
         id: true,
@@ -26,9 +34,16 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
         variant: true,
         name: true,
         nameAtPlanting: true,
+        hiddenAt: true,
         simVersion: true,
         plantedOn: true,
         entries: {
+          where: {
+            OR: [
+              { occurredOn: { lte: cutoff } },
+              { kind: { in: ['HIDDEN', 'SHOWN', 'RENAMED'] } },
+            ],
+          },
           orderBy: { sequence: 'asc' },
           select: { kind: true, occurredOn: true, mark: true, detail: true },
         },
@@ -37,18 +52,40 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
       },
     });
 
-    return subjects.map(
-      ({ plantedOn, entries, bedId, bedName, ...subject }) => ({
-        ...subject,
-        plantedOn: calendarDayOf(plantedOn),
-        bed: bedId && bedName ? { id: bedId, name: bedName } : null,
-        entries: entries.map((entry) => ({
+    return subjects.flatMap(
+      ({ plantedOn, entries, bedId, bedName, hiddenAt, name, ...subject }) => {
+        const mappedEntries = entries.map((entry) => ({
           kind: entry.kind,
           occurredOn: calendarDayOf(entry.occurredOn),
           mark: entry.mark,
-          detail: entry.detail as GardenSchedule | null,
-        })),
-      }),
+          detail: entry.detail as GardenSchedule | GardenRename | null,
+        }));
+
+        if (
+          !isSubjectVisibleAt({
+            entries: mappedEntries,
+            at,
+            currentHidden: hiddenAt !== null,
+          })
+        ) {
+          return [];
+        }
+
+        return [
+          {
+            ...subject,
+            name: subjectNameAt({
+              entries: mappedEntries,
+              at,
+              nameAtPlanting: subject.nameAtPlanting,
+              currentName: name,
+            }),
+            plantedOn: calendarDayOf(plantedOn),
+            bed: bedId && bedName ? { id: bedId, name: bedName } : null,
+            entries: mappedEntries.filter((entry) => entry.occurredOn <= at),
+          },
+        ];
+      },
     );
   }
 
@@ -70,7 +107,11 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
     return row ? calendarDayOf(row.occurredOn) : null;
   }
 
-  async visibleLanternsOf(ownerId: string): Promise<GardenLanternRow[]> {
+  async visibleLanternsOf(
+    ownerId: string,
+    at: CalendarDay,
+  ): Promise<GardenLanternRow[]> {
+    const cutoff = calendarDayToDate(at);
     const rows = await this.prisma.gardenLantern.findMany({
       where: { ownerId, hiddenAt: null },
       orderBy: [
@@ -86,6 +127,7 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
           where: {
             ownerId,
             kind: 'REFLECTED',
+            occurredOn: { lte: cutoff },
             sourceRef: { in: rows.map((row) => row.memoryId) },
           },
           _max: { occurredOn: true },

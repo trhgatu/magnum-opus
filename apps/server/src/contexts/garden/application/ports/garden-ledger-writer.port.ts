@@ -5,6 +5,7 @@ import type {
 import {
   GardenEntryKind,
   GardenMark,
+  GardenRename,
   GardenSchedule,
 } from '../../domain/garden-entry';
 
@@ -28,12 +29,16 @@ export type LedgerEntry = {
   sourceEventId: string;
 } & (
   | {
-      kind: Exclude<GardenEntryKind, 'MARKED' | 'RHYTHM_SET' | 'REFLECTED'>;
+      kind: Exclude<
+        GardenEntryKind,
+        'MARKED' | 'RHYTHM_SET' | 'REFLECTED' | 'RENAMED'
+      >;
       mark?: never;
       detail?: never;
     }
   | { kind: 'MARKED'; mark: GardenMark; detail?: never }
   | { kind: 'RHYTHM_SET'; detail: GardenSchedule; mark?: never }
+  | { kind: 'RENAMED'; detail: GardenRename; mark?: never }
 );
 
 export interface GardenLedgerWriter {

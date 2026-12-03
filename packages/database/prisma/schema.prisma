@@ -831,6 +831,9 @@ enum GardenEntryKind {
   RESUMED
   RHYTHM_SET
   REFLECTED
+  HIDDEN
+  SHOWN
+  RENAMED
 }
 
 enum GardenMark {

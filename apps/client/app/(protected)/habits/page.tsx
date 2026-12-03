@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/system/empty-state";
+import { PageHeading } from "@/components/system/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { getHabitOverview, getHabits } from "@/features/habit/api/habit";
 import { HabitArchivedList } from "@/features/habit/components/habit-archived-list";
@@ -252,33 +253,27 @@ export default async function HabitsPage({
 
   return (
     <section className="flex flex-col gap-8" aria-labelledby="habits-heading">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex flex-col gap-2.5">
-          <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
-            Forge
-          </p>
-          <h1
-            id="habits-heading"
-            className="font-display text-4xl leading-[1.05] font-medium tracking-[-0.02em] sm:text-[46px]"
-          >
-            Thói quen
-          </h1>
-          <p className="text-base text-muted-foreground sm:text-[17px]">
-            {overviewPromise ? (
-              <Suspense fallback={<HabitSummarySkeleton />}>
-                <ActiveSummary overviewPromise={overviewPromise} />
-              </Suspense>
-            ) : location.status === "TRASHED" ? (
-              "Thói quen chờ xóa hẳn. Khôi phục thì mọi dấu vết còn nguyên."
-            ) : (
-              "Những thói quen đã dừng, giữ lại cùng dấu vết của chúng."
-            )}
-          </p>
-        </div>
-        <Link href="/habits/new" className={buttonVariants({ size: "lg" })}>
-          <Plus aria-hidden="true" /> Tạo thói quen
-        </Link>
-      </header>
+      <PageHeading
+        id="habits-heading"
+        eyebrow="Forge"
+        title="Thói quen"
+        description={
+          overviewPromise ? (
+            <Suspense fallback={<HabitSummarySkeleton />}>
+              <ActiveSummary overviewPromise={overviewPromise} />
+            </Suspense>
+          ) : location.status === "TRASHED" ? (
+            "Thói quen chờ xóa hẳn. Khôi phục thì mọi dấu vết còn nguyên."
+          ) : (
+            "Những thói quen đã dừng, giữ lại cùng dấu vết của chúng."
+          )
+        }
+        actions={
+          <Link href="/habits/new" className={buttonVariants({ size: "lg" })}>
+            <Plus aria-hidden="true" /> Tạo thói quen
+          </Link>
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {listed ? (

@@ -34,10 +34,10 @@ describe('GardenController', () => {
       ],
     });
 
-    const response = await controller.get('owner-id');
+    const response = await controller.get('owner-id', {});
 
     expect(queryBus.execute).toHaveBeenCalledWith(
-      new GetGardenQuery('owner-id'),
+      new GetGardenQuery('owner-id', undefined),
     );
     expect(response).toEqual({
       today: '2026-11-16',
@@ -66,5 +66,20 @@ describe('GardenController', () => {
         },
       ],
     });
+  });
+
+  it('forwards the requested time-travel date to the query', async () => {
+    queryBus.execute.mockResolvedValue({
+      today: '2026-11-09',
+      light: 0,
+      lanterns: [],
+      trees: [],
+    });
+
+    await controller.get('owner-id', { at: '2026-11-09' });
+
+    expect(queryBus.execute).toHaveBeenCalledWith(
+      new GetGardenQuery('owner-id', '2026-11-09'),
+    );
   });
 });

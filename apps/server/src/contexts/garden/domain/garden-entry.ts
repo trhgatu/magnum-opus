@@ -5,11 +5,18 @@ export type GardenEntryKind =
   | 'RESTED'
   | 'RESUMED'
   | 'RHYTHM_SET'
-  | 'REFLECTED';
+  | 'REFLECTED'
+  | 'HIDDEN'
+  | 'SHOWN'
+  | 'RENAMED';
 
 export type GardenMark = 'SCAR';
 
 export type GardenSchedule = {
   type: 'DAILY' | 'WEEKLY';
   days: number[];
+};
+
+export type GardenRename = {
+  name: string;
 };
