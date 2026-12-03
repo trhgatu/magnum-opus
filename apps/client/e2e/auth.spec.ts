@@ -245,7 +245,6 @@ test.describe("Client authentication boundary", () => {
         name: "Không gian sản phẩm",
       }),
     ).toBeVisible();
-    await mobileNavigation.getByText("Phản chiếu", { exact: true }).click();
     await expect(
       mobileNavigation.getByRole("link", { name: "Nhật ký" }),
     ).toBeVisible();

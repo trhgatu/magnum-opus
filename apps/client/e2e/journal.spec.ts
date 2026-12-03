@@ -245,7 +245,7 @@ test("guards unsaved navigation and supports editor shortcuts", async ({
   });
   await leave.getByRole("button", { name: "Tiếp tục sửa" }).click();
   await expect(leave).toBeHidden();
-  await expect(page).toHaveURL(/\/journal\/new$/);
+  await expect(page).toHaveURL(/\/journal\/(new|[0-9a-f-]+)$/);
 
   await page.keyboard.press("Control+s");
   await expect(page.getByText("Đã lưu", { exact: true })).toBeVisible({

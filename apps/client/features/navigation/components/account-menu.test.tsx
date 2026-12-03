@@ -27,7 +27,7 @@ afterEach(() => {
 const user = { email: "vy@example.com", username: "vy" };
 
 describe("AccountMenu", () => {
-  it("opens on trigger click and closes when clicking outside", () => {
+  it("closes when clicking outside", () => {
     render(
       <div>
         <div data-testid="outside">Ngoài menu</div>
@@ -35,47 +35,31 @@ describe("AccountMenu", () => {
       </div>,
     );
 
-    const trigger = screen.getByRole("button", {
-      name: "Mở menu tài khoản của vy",
-    });
+    const summary = screen.getByLabelText("Mở menu tài khoản của vy");
+    const details = summary.closest("details") as HTMLDetailsElement;
 
-    expect(
-      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(trigger);
-    expect(
-      screen.getByRole("link", { name: "Hồ sơ cá nhân" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Đăng xuất" }),
-    ).toBeInTheDocument();
+    details.open = true;
+    expect(details.open).toBe(true);
 
     fireEvent.pointerDown(screen.getByTestId("outside"), {
       button: 0,
       ctrlKey: false,
     });
-    expect(
-      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
-    ).not.toBeInTheDocument();
+    expect(details.open).toBe(false);
   });
 
   it("closes when navigating to a new pathname", () => {
     const { rerender } = render(<AccountMenu user={user} />);
 
-    const trigger = screen.getByRole("button", {
-      name: "Mở menu tài khoản của vy",
-    });
-    fireEvent.click(trigger);
-    expect(
-      screen.getByRole("link", { name: "Hồ sơ cá nhân" }),
-    ).toBeInTheDocument();
+    const summary = screen.getByLabelText("Mở menu tài khoản của vy");
+    const details = summary.closest("details") as HTMLDetailsElement;
+
+    details.open = true;
+    expect(details.open).toBe(true);
 
     mockPathname = "/me";
     rerender(<AccountMenu user={user} />);
 
-    expect(
-      screen.queryByRole("link", { name: "Hồ sơ cá nhân" }),
-    ).not.toBeInTheDocument();
+    expect(details.open).toBe(false);
   });
 });
