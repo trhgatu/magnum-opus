@@ -17,6 +17,34 @@ export type JournalDeleteResult = { status: "success" } | MutationError;
 export type JournalEmptyTrashResult =
   { status: "success"; deletedCount: number } | MutationError;
 
+export async function createJournalEntryDraft(input: {
+  title: string | null;
+  content: string;
+}): Promise<JournalMutationResult> {
+  if (
+    (input.title !== null && input.title.length > 200) ||
+    typeof input.content !== "string"
+  ) {
+    return { status: "error", message: "Dữ liệu bản ghi không hợp lệ." };
+  }
+
+  try {
+    const entry = await apiFetch<JournalEntryResponse>("/journal/entries", {
+      method: "POST",
+      body: JSON.stringify({
+        title: input.title,
+        content: input.content,
+      }),
+    });
+    revalidatePath("/journal");
+    revalidatePath("/today");
+    revalidatePath(`/journal/${entry.id}`);
+    return { status: "success", entry };
+  } catch (error) {
+    return toMutationError(error);
+  }
+}
+
 export async function createJournalEntry(): Promise<void> {
   let entry: JournalEntryResponse | undefined;
   try {

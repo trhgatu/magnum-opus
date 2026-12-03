@@ -56,4 +56,22 @@ describe("ContextNavigation", () => {
     expect(screen.getByRole("link", { name: "Nhật ký" }).title).toBe("Nhật ký");
     expect(screen.getByRole("link", { name: "Ký ức" }).title).toBe("Ký ức");
   });
+
+  it("keeps all capability links open in collapsed mode even if a space was closed", () => {
+    navigation.pathname = "/me";
+    const { rerender } = render(<ContextNavigation collapsed={false} />);
+
+    const summary = screen.getByText("Phản chiếu").closest("summary")!;
+    const details = summary.closest("details") as HTMLDetailsElement;
+
+    fireEvent.click(summary);
+    expect(details.open).toBe(false);
+
+    rerender(<ContextNavigation collapsed />);
+    expect(details.open).toBe(true);
+    expect(screen.getByRole("link", { name: "Nhật ký" })).toBeTruthy();
+
+    rerender(<ContextNavigation collapsed={false} />);
+    expect(details.open).toBe(false);
+  });
 });

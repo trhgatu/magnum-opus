@@ -3,11 +3,10 @@ import type {
   MemoryResponse,
   OnThisDayItemResponse,
 } from "@repo/contracts";
+import { PenLine } from "lucide-react";
 import Link from "next/link";
 
-import { createJournalEntry } from "@/features/journal/actions/journal";
 import { OnThisDayLink } from "@/features/today/components/on-this-day-link";
-import { WriteTodayButton } from "@/features/today/components/write-today-button";
 import { describeDaysAgo } from "@/features/today/lib/today-focus";
 import { cn } from "@/lib/utils";
 
@@ -132,9 +131,10 @@ export function TodayReflection({
             Mở trang hôm nay
           </Link>
         ) : (
-          <form action={createJournalEntry}>
-            <WriteTodayButton className={PILL} />
-          </form>
+          <Link href="/journal/new" className={PILL}>
+            <PenLine className="size-4" aria-hidden="true" />
+            Viết trang hôm nay
+          </Link>
         )}
       </div>
     </section>

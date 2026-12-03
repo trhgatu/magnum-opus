@@ -187,7 +187,7 @@ describe("useJournalDraft", () => {
 
     act(() => result.current.acceptPersistedEntry(sealed));
 
-    await waitFor(() => expect(result.current.entry.state).toBe("SEALED"));
+    await waitFor(() => expect(result.current.entry?.state).toBe("SEALED"));
     expect(result.current.editable).toBe(false);
     expect(result.current.revision).toBe(3);
     expect(result.current.getRevision()).toBe(3);
@@ -239,8 +239,82 @@ describe("useJournalDraft", () => {
     );
 
     expect(result.current.content).toBe("Local version");
-    expect(result.current.entry.state).toBe("TRASHED");
+    expect(result.current.entry?.state).toBe("TRASHED");
     expect(result.current.saveState).toBe("remote_state");
     expect(result.current.isDirty).toBe(true);
+  });
+
+  it("does not create a DB entry until meaningful content is written", async () => {
+    vi.useFakeTimers();
+    const createDraft = vi.fn();
+    const saveDraft = vi.fn();
+    const onCreated = vi.fn();
+    const { result } = renderHook(() =>
+      useJournalDraft(undefined, { createDraft, saveDraft, onCreated }),
+    );
+
+    act(() => {
+      result.current.setContent("   ");
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(result.current.entry).toBeNull();
+
+    createDraft.mockResolvedValueOnce({
+      status: "success",
+      entry: {
+        ...entry,
+        title: null,
+        content: "Một dòng đầu tiên",
+        revision: 1,
+      },
+    });
+
+    act(() => {
+      result.current.setContent("Một dòng đầu tiên");
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+
+    expect(createDraft).toHaveBeenCalledWith({
+      title: null,
+      content: "Một dòng đầu tiên",
+    });
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(result.current.entry?.id).toBe(entry.id);
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("persists an entry on demand when mood is saved before writing text", async () => {
+    const created: JournalEntryResponse = {
+      ...entry,
+      title: null,
+      content: "",
+      revision: 1,
+    };
+    const createDraft = vi.fn().mockResolvedValueOnce({
+      status: "success",
+      entry: created,
+    });
+    const onCreated = vi.fn();
+    const { result } = renderHook(() =>
+      useJournalDraft(undefined, { createDraft, onCreated }),
+    );
+
+    let ensured: JournalEntryResponse | null = null;
+    await act(async () => {
+      ensured = await result.current.ensurePersistedEntry();
+    });
+
+    expect(createDraft).toHaveBeenCalledWith({ title: null, content: "" });
+    expect(onCreated).toHaveBeenCalledWith(created);
+    expect(ensured).toEqual(created);
+    expect(result.current.entry).toEqual(created);
   });
 });

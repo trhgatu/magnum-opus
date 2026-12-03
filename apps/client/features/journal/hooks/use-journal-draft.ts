@@ -4,6 +4,7 @@ import type { JournalEntryResponse } from "@repo/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  createJournalEntryDraft,
   updateJournalEntry,
   type JournalMutationResult,
 } from "@/features/journal/actions/journal";
@@ -35,9 +36,21 @@ type SaveDraft = (input: {
   expectedRevision: number;
 }) => Promise<JournalMutationResult>;
 
+type CreateDraft = (input: {
+  title: string | null;
+  content: string;
+}) => Promise<JournalMutationResult>;
+
 interface UseJournalDraftOptions {
+  createDraft?: CreateDraft;
   saveDraft?: SaveDraft;
+  onCreated?: (entry: JournalEntryResponse) => void;
 }
+
+const EMPTY_SNAPSHOT: DraftSnapshot = {
+  title: null,
+  content: "",
+};
 
 const snapshotOf = (title: string, content: string): DraftSnapshot => ({
   title: title.trim() || null,
@@ -49,27 +62,42 @@ const snapshotOfEntry = (entry: JournalEntryResponse): DraftSnapshot => ({
   content: entry.content,
 });
 
+const hasMeaningfulDraft = (snapshot: DraftSnapshot) =>
+  Boolean(snapshot.title?.trim() || snapshot.content.trim());
+
 const sameDraft = (left: DraftSnapshot, right: DraftSnapshot) =>
   left.title === right.title && left.content === right.content;
 
 export function useJournalDraft(
-  initialEntry: JournalEntryResponse,
-  { saveDraft = updateJournalEntry }: UseJournalDraftOptions = {},
+  initialEntry?: JournalEntryResponse,
+  {
+    createDraft = createJournalEntryDraft,
+    saveDraft = updateJournalEntry,
+    onCreated,
+  }: UseJournalDraftOptions = {},
 ) {
-  const [entry, setEntry] = useState(initialEntry);
-  const [title, setTitleState] = useState(initialEntry.title ?? "");
-  const [content, setContentState] = useState(initialEntry.content);
+  const initialSnapshot = initialEntry
+    ? snapshotOfEntry(initialEntry)
+    : EMPTY_SNAPSHOT;
+  const [entry, setEntry] = useState<JournalEntryResponse | null>(
+    initialEntry ?? null,
+  );
+  const [title, setTitleState] = useState(initialEntry?.title ?? "");
+  const [content, setContentState] = useState(initialEntry?.content ?? "");
   const [saveState, setSaveState] = useState<JournalSaveState>("saved");
   const [message, setMessage] = useState<string>();
-  const [revision, setRevision] = useState(initialEntry.revision);
-  const [persistedSnapshot, setPersistedSnapshot] = useState(() =>
-    snapshotOfEntry(initialEntry),
-  );
+  const [revision, setRevision] = useState(initialEntry?.revision ?? 0);
+  const [persistedSnapshot, setPersistedSnapshot] = useState(initialSnapshot);
 
-  const latestDraft = useRef(snapshotOfEntry(initialEntry));
-  const persistedDraft = useRef(snapshotOfEntry(initialEntry));
-  const revisionRef = useRef(initialEntry.revision);
+  const entryRef = useRef<JournalEntryResponse | null>(initialEntry ?? null);
+  const latestDraft = useRef(initialSnapshot);
+  const persistedDraft = useRef(initialSnapshot);
+  const revisionRef = useRef(initialEntry?.revision ?? 0);
   const activeSave = useRef<Promise<boolean> | null>(null);
+  const onCreatedRef = useRef(onCreated);
+  useEffect(() => {
+    onCreatedRef.current = onCreated;
+  }, [onCreated]);
 
   const setTitle = useCallback((value: string) => {
     setTitleState(value);
@@ -84,78 +112,107 @@ export function useJournalDraft(
     };
   }, []);
 
-  const flush = useCallback((): Promise<boolean> => {
-    if (terminalSaveStates.has(saveState)) return Promise.resolve(false);
-    if (entry.state !== "DRAFT") return Promise.resolve(true);
-    if (activeSave.current) return activeSave.current;
+  const persistSnapshot = useCallback(
+    async (allowEmptyCreate: boolean): Promise<boolean> => {
+      if (terminalSaveStates.has(saveState)) return false;
+      const currentEntry = entryRef.current;
+      if (currentEntry && currentEntry.state !== "DRAFT") return true;
+      if (activeSave.current) return activeSave.current;
 
-    const saveLatest = async () => {
-      while (!sameDraft(latestDraft.current, persistedDraft.current)) {
-        const snapshot = { ...latestDraft.current };
-        setSaveState("saving");
-        setMessage(undefined);
+      const saveLatest = async () => {
+        while (
+          (!entryRef.current &&
+            (allowEmptyCreate || hasMeaningfulDraft(latestDraft.current))) ||
+          (entryRef.current &&
+            !sameDraft(latestDraft.current, persistedDraft.current))
+        ) {
+          const snapshot = { ...latestDraft.current };
+          setSaveState("saving");
+          setMessage(undefined);
 
-        let result: JournalMutationResult;
-        try {
-          result = await saveDraft({
-            id: entry.id,
-            title: snapshot.title,
-            content: snapshot.content,
-            expectedRevision: revisionRef.current,
-          });
-        } catch {
-          setSaveState("error");
-          setMessage(
-            "Không thể gửi nội dung tới server. Phần đang gõ vẫn được giữ; hãy kiểm tra kết nối rồi thử lại.",
-          );
-          return false;
+          let result: JournalMutationResult;
+          try {
+            const targetEntry = entryRef.current;
+            result = targetEntry
+              ? await saveDraft({
+                  id: targetEntry.id,
+                  title: snapshot.title,
+                  content: snapshot.content,
+                  expectedRevision: revisionRef.current,
+                })
+              : await createDraft({
+                  title: snapshot.title,
+                  content: snapshot.content,
+                });
+          } catch {
+            setSaveState("error");
+            setMessage(
+              "Không thể gửi nội dung tới server. Phần đang gõ vẫn được giữ; hãy kiểm tra kết nối rồi thử lại.",
+            );
+            return false;
+          }
+
+          if (result.status === "error") {
+            const conflict = result.code === "JOURNAL_ENTRY_REVISION_CONFLICT";
+            const missing = result.code === "JOURNAL_ENTRY_NOT_FOUND";
+            const sessionExpired = result.kind === "unauthenticated";
+            setSaveState(
+              conflict
+                ? "conflict"
+                : missing
+                  ? "missing"
+                  : sessionExpired
+                    ? "session"
+                    : "error",
+            );
+            setMessage(
+              conflict
+                ? "Trang đã thay đổi ở nơi khác. Nội dung đang gõ vẫn được giữ; hãy tải lại để đối chiếu trước khi tiếp tục."
+                : missing
+                  ? "Trang không còn tồn tại trên server. Nội dung đang gõ vẫn được giữ trên màn hình."
+                  : sessionExpired
+                    ? "Phiên đăng nhập đã hết hạn. Nội dung đang gõ vẫn được giữ trên màn hình."
+                    : result.message,
+            );
+            return false;
+          }
+
+          const wasCreated = entryRef.current === null;
+          entryRef.current = result.entry;
+          revisionRef.current = result.entry.revision;
+          setRevision(result.entry.revision);
+          persistedDraft.current = snapshot;
+          setPersistedSnapshot(snapshot);
+          setEntry(result.entry);
+
+          if (wasCreated) {
+            onCreatedRef.current?.(result.entry);
+          }
         }
 
-        if (result.status === "error") {
-          const conflict = result.code === "JOURNAL_ENTRY_REVISION_CONFLICT";
-          const missing = result.code === "JOURNAL_ENTRY_NOT_FOUND";
-          const sessionExpired = result.kind === "unauthenticated";
-          setSaveState(
-            conflict
-              ? "conflict"
-              : missing
-                ? "missing"
-                : sessionExpired
-                  ? "session"
-                  : "error",
-          );
-          setMessage(
-            conflict
-              ? "Trang đã thay đổi ở nơi khác. Nội dung đang gõ vẫn được giữ; hãy tải lại để đối chiếu trước khi tiếp tục."
-              : missing
-                ? "Trang không còn tồn tại trên server. Nội dung đang gõ vẫn được giữ trên màn hình."
-                : sessionExpired
-                  ? "Phiên đăng nhập đã hết hạn. Nội dung đang gõ vẫn được giữ trên màn hình."
-                  : result.message,
-          );
-          return false;
-        }
+        setSaveState("saved");
+        return true;
+      };
 
-        revisionRef.current = result.entry.revision;
-        setRevision(result.entry.revision);
-        persistedDraft.current = snapshot;
-        setPersistedSnapshot(snapshot);
-        setEntry(result.entry);
-      }
+      const promise = saveLatest().finally(() => {
+        activeSave.current = null;
+      });
+      activeSave.current = promise;
+      return promise;
+    },
+    [createDraft, saveDraft, saveState],
+  );
 
-      setSaveState("saved");
-      return true;
-    };
+  const flush = useCallback(() => persistSnapshot(false), [persistSnapshot]);
 
-    const promise = saveLatest().finally(() => {
-      activeSave.current = null;
-    });
-    activeSave.current = promise;
-    return promise;
-  }, [entry.id, entry.state, saveDraft, saveState]);
+  const ensurePersistedEntry = useCallback(async () => {
+    const ok = await persistSnapshot(true);
+    return ok ? entryRef.current : null;
+  }, [persistSnapshot]);
 
   const acceptPersistedEntry = useCallback((next: JournalEntryResponse) => {
     const snapshot = snapshotOfEntry(next);
+    entryRef.current = next;
     revisionRef.current = next.revision;
     latestDraft.current = snapshot;
     persistedDraft.current = snapshot;
@@ -170,6 +227,7 @@ export function useJournalDraft(
 
   const rebaseOnto = useCallback((next: JournalEntryResponse) => {
     const snapshot = snapshotOfEntry(next);
+    entryRef.current = next;
     revisionRef.current = next.revision;
     persistedDraft.current = snapshot;
     setPersistedSnapshot(snapshot);
@@ -181,6 +239,7 @@ export function useJournalDraft(
 
   const preserveLocalOnto = useCallback((next: JournalEntryResponse) => {
     const snapshot = snapshotOfEntry(next);
+    entryRef.current = next;
     revisionRef.current = next.revision;
     persistedDraft.current = snapshot;
     setPersistedSnapshot(snapshot);
@@ -193,17 +252,24 @@ export function useJournalDraft(
   }, []);
 
   const isDirty = !sameDraft(snapshotOf(title, content), persistedSnapshot);
+  const editable = entry ? entry.state === "DRAFT" : true;
+  const hasMeaningfulContent = hasMeaningfulDraft(snapshotOf(title, content));
 
   useEffect(() => {
-    if (
-      entry.state !== "DRAFT" ||
-      !isDirty ||
-      terminalSaveStates.has(saveState)
-    )
-      return;
+    if (!editable || !isDirty || terminalSaveStates.has(saveState)) return;
+    if (!entry && !hasMeaningfulContent) return;
     const timer = window.setTimeout(() => void flush(), 800);
     return () => window.clearTimeout(timer);
-  }, [content, entry.state, flush, isDirty, saveState, title]);
+  }, [
+    content,
+    editable,
+    entry,
+    flush,
+    hasMeaningfulContent,
+    isDirty,
+    saveState,
+    title,
+  ]);
 
   const getRevision = useCallback(() => revisionRef.current, []);
 
@@ -215,10 +281,11 @@ export function useJournalDraft(
     saveState,
     message,
     isDirty,
-    editable: entry.state === "DRAFT",
+    editable,
     setTitle,
     setContent,
     flush,
+    ensurePersistedEntry,
     retry: flush,
     getRevision,
     acceptPersistedEntry,

@@ -1,19 +1,18 @@
 import type { JournalEntryState } from "@repo/contracts";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, PenLine, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/system/empty-state";
+import { PageHeading } from "@/components/system/page-heading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/account/api/current-user";
-import { createJournalEntry } from "@/features/journal/actions/journal";
 import {
   getJournalEntries,
   getJournalSummary,
 } from "@/features/journal/api/journal";
-import { CreateEntryButton } from "@/features/journal/components/create-entry-button";
 import { JournalDayRow } from "@/features/journal/components/journal-day-row";
 import { JournalPagination } from "@/features/journal/components/journal-pagination";
 import { JournalSearch } from "@/features/journal/components/journal-search";
@@ -149,14 +148,28 @@ async function JournalToday({
           >
             Mở trang hôm nay
           </Link>
-          <form action={createJournalEntry}>
-            <CreateEntryButton />
-          </form>
+          <Link
+            href="/journal/new"
+            className={buttonVariants({
+              size: "lg",
+              className: "w-full sm:w-auto",
+            })}
+          >
+            <PenLine data-icon="inline-start" aria-hidden="true" />
+            Viết trang mới
+          </Link>
         </div>
       ) : (
-        <form action={createJournalEntry}>
-          <CreateEntryButton label="Viết trang hôm nay" />
-        </form>
+        <Link
+          href="/journal/new"
+          className={buttonVariants({
+            size: "lg",
+            className: "w-full sm:w-auto",
+          })}
+        >
+          <PenLine data-icon="inline-start" aria-hidden="true" />
+          Viết trang hôm nay
+        </Link>
       )}
     </section>
   );
@@ -273,19 +286,11 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
 
   return (
     <section className="flex flex-col gap-8" aria-labelledby="journal-heading">
-      <header className="flex max-w-3xl flex-col gap-2.5">
-        <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
-          Reflection
-        </p>
-        <h1
-          id="journal-heading"
-          className="font-display text-4xl leading-[1.05] font-medium tracking-[-0.02em] sm:text-[46px]"
-        >
-          {state === "TRASHED" ? "Nhật ký trong Thùng rác" : "Nhật ký"}
-        </h1>
-        {/* div, không phải p: skeleton là <div>, nằm trong <p> thì HTML
-            không hợp lệ, trình duyệt tách ra và hydrate lệch. */}
-        <div className="text-base text-muted-foreground sm:text-[17px]">
+      <PageHeading
+        id="journal-heading"
+        eyebrow="Reflection"
+        title={state === "TRASHED" ? "Nhật ký trong Thùng rác" : "Nhật ký"}
+        description={
           <Suspense fallback={<JournalMetaSkeleton />}>
             <JournalSummary
               entriesPromise={entriesPromise}
@@ -293,8 +298,8 @@ export default async function JournalPage({ searchParams }: JournalPageProps) {
               state={state}
             />
           </Suspense>
-        </div>
-      </header>
+        }
+      />
 
       {createFailed ? (
         <Alert variant="destructive" role="alert">
