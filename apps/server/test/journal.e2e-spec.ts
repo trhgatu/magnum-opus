@@ -238,6 +238,24 @@ describe('Journal (E2E)', () => {
     const felt = await write('Một ngày yên');
     const plain = await write('Một ngày thường');
 
+    const strangerToken = await registerAndLogin('stranger');
+    const strangerEntryId = (
+      await request(app.getHttpServer())
+        .post('/journal/entries')
+        .set('Authorization', 'Bearer ' + strangerToken)
+        .send({ title: 'Trang người khác', content: 'Riêng tư' })
+        .expect(HttpStatus.CREATED)
+    ).body.id as string;
+    await request(app.getHttpServer())
+      .post('/memories')
+      .set('Authorization', 'Bearer ' + strangerToken)
+      .send({
+        title: 'Ký ức người khác',
+        content: 'Riêng tư',
+        sourceJournalEntryId: strangerEntryId,
+      })
+      .expect(HttpStatus.CREATED);
+
     await request(app.getHttpServer())
       .put(`/journal/entries/${felt}/mood`)
       .set('Authorization', 'Bearer ' + token)
@@ -266,6 +284,7 @@ describe('Journal (E2E)', () => {
     );
     expect(byId.get(felt)).toMatchObject({ mood: 'CALM', memoryCount: 2 });
     expect(byId.get(plain)).toMatchObject({ mood: null, memoryCount: 0 });
+    expect(byId.has(strangerEntryId)).toBe(false);
 
     // Hai trang cùng hôm nay là một ngày đã viết.
     await request(app.getHttpServer())

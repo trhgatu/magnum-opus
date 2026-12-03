@@ -44,14 +44,24 @@ export class PrismaJournalListReader implements JournalListReader {
   }
 
   async writtenDaysLast7(ownerId: string, now: Date): Promise<number> {
+    // Mọi múi giờ nằm trong UTC-12..UTC+14, nên 7 ngày lịch địa phương kết
+    // thúc ở `now` không bao giờ vượt quá 8 ngày UTC trước `now`.
+    const earliest = new Date(now.getTime() - 8 * 86_400_000);
     const [row] = await this.prisma.$queryRaw<{ days: bigint }[]>`
-      SELECT COUNT(DISTINCT (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE u.time_zone)::date) AS days
+      SELECT COUNT(DISTINCT (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE tz.name)::date) AS days
       FROM journal_entries e
       JOIN users u ON u.id = e.owner_id
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(
+          (SELECT name FROM pg_timezone_names WHERE name = u.time_zone),
+          'UTC'
+        ) AS name
+      ) tz
       WHERE e.owner_id = ${ownerId}
         AND e.state <> 'TRASHED'
-        AND (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE u.time_zone)::date
-          > (${now}::timestamptz AT TIME ZONE u.time_zone)::date - 7
+        AND e.created_at >= ${earliest}
+        AND (e.created_at AT TIME ZONE 'UTC' AT TIME ZONE tz.name)::date
+          > (${now}::timestamptz AT TIME ZONE tz.name)::date - 7
     `;
     return Number(row?.days ?? 0);
   }

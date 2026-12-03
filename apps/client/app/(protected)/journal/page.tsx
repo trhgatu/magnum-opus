@@ -93,7 +93,6 @@ async function JournalToday({
   timeZone: string;
 }) {
   const latest = await latestPromise.catch(() => null);
-  const entry = journalEntryToday(latest?.data[0], today, timeZone);
   const dateLabel = new Intl.DateTimeFormat("vi-VN", {
     weekday: "long",
     day: "2-digit",
@@ -102,6 +101,29 @@ async function JournalToday({
   })
     .format(new Date(`${today}T12:00:00.000Z`))
     .replace(",", " ·");
+
+  if (!latest) {
+    return (
+      <section
+        aria-label="Hôm nay"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border bg-ember-soft px-5 py-5 sm:px-7"
+      >
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground uppercase">
+            {dateLabel}
+          </p>
+          <h2 className="font-display text-2xl">
+            Chưa tải được trạng thái hôm nay.
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Tải lại trang để kiểm tra trước khi bắt đầu một trang mới.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const entry = journalEntryToday(latest.data[0], today, timeZone);
 
   return (
     <section

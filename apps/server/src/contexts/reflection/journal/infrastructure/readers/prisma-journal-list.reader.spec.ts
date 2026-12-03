@@ -50,11 +50,22 @@ describe('PrismaJournalListReader', () => {
     expect(memory.groupBy).not.toHaveBeenCalled();
   });
 
-  it('returns the written day count as a number', async () => {
+  it('scopes the last-7-days summary query to the owner, non-trashed entries, and normalized time zone', async () => {
     $queryRaw.mockResolvedValue([{ days: 5n }]);
+    const now = new Date('2026-11-25T03:00:00Z');
+    const earliest = new Date(now.getTime() - 8 * 86_400_000);
 
-    await expect(
-      reader.writtenDaysLast7('owner-1', new Date('2026-11-25T03:00:00Z')),
-    ).resolves.toBe(5);
+    await expect(reader.writtenDaysLast7('owner-1', now)).resolves.toBe(5);
+
+    const [strings, ...params] = $queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    const sql = strings.join('?');
+    expect(sql).toContain('pg_timezone_names');
+    expect(sql).toContain("e.state <> 'TRASHED'");
+    expect(sql).toContain('e.created_at >= ?');
+    expect(sql).toContain('e.owner_id = ?');
+    expect(params).toEqual(['owner-1', earliest, now]);
   });
 });

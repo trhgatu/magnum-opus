@@ -34,7 +34,7 @@ export function JournalDayRow({ day }: { day: JournalDay }) {
         </span>
         <span className="flex min-w-0 max-w-3xl flex-1 flex-col gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="font-display text-xl tracking-[-0.01em] transition-colors group-hover:text-primary">
+            <span className="font-display min-w-0 break-words text-xl tracking-[-0.01em] transition-colors group-hover:text-primary">
               {entry.title || "Không có tiêu đề"}
             </span>
             {mood ? (

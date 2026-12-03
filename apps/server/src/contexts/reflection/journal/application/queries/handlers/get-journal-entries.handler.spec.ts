@@ -67,10 +67,11 @@ describe('GetJournalEntriesHandler', () => {
       entries,
       total: 2,
     });
-    listReader.extrasFor.mockResolvedValue(extras);
+    listReader.extrasFor.mockResolvedValueOnce(extras);
 
     const result = await handler.execute(new GetJournalEntriesQuery('owner-1'));
 
+    expect(listReader.extrasFor).toHaveBeenCalledTimes(1);
     expect(listReader.extrasFor).toHaveBeenCalledWith('owner-1', [
       'entry-1',
       'entry-2',
