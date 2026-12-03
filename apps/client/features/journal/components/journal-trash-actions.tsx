@@ -1,20 +1,10 @@
 "use client";
 
 import { RotateCcw, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +12,14 @@ import {
   emptyJournalTrash,
 } from "@/features/journal/actions/journal";
 import { notifySuccess } from "@/lib/toast";
+
+const JournalEmptyTrashDialog = dynamic(
+  () =>
+    import("./journal-empty-trash-dialog").then(
+      (module) => module.JournalEmptyTrashDialog,
+    ),
+  { ssr: false },
+);
 
 export function JournalTrashRestoreButton({
   entryId,
@@ -83,10 +81,12 @@ export function JournalEmptyTrashButton({
   disabled?: boolean;
 }) {
   const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
 
   const handleEmptyTrash = () => {
+    setConfirmOpen(false);
     setError(undefined);
     startTransition(async () => {
       const result = await emptyJournalTrash();
@@ -107,34 +107,23 @@ export function JournalEmptyTrashButton({
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={disabled || isPending}
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-            {isPending ? "Đang dọn…" : "Dọn sạch thùng rác"}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Dọn sạch thùng rác?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Tất cả trang nhật ký trong thùng rác sẽ bị xóa vĩnh viễn và không
-              thể khôi phục.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Giữ lại</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={handleEmptyTrash}>
-              Xóa vĩnh viễn tất cả
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Button
+        type="button"
+        variant="destructive"
+        size="sm"
+        disabled={disabled || isPending}
+        onClick={() => setConfirmOpen(true)}
+      >
+        <Trash2 className="size-3.5" aria-hidden="true" />
+        {isPending ? "Đang dọn…" : "Dọn sạch thùng rác"}
+      </Button>
+      {confirmOpen ? (
+        <JournalEmptyTrashDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          onConfirm={handleEmptyTrash}
+        />
+      ) : null}
       {error ? (
         <Alert variant="destructive" role="alert" className="max-w-md">
           <AlertDescription>{error}</AlertDescription>

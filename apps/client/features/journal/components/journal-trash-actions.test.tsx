@@ -80,7 +80,7 @@ describe("JournalEmptyTrashButton", () => {
     expect(emptyJournalTrash).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Xóa vĩnh viễn tất cả" }),
+      await screen.findByRole("button", { name: "Xóa vĩnh viễn tất cả" }),
     );
 
     await waitFor(() => expect(emptyJournalTrash).toHaveBeenCalledOnce());
