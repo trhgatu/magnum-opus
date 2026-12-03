@@ -22,6 +22,7 @@ import {
   JournalTodaySkeleton,
 } from "@/features/journal/components/journal-skeletons";
 import { JournalStateFilter } from "@/features/journal/components/journal-state-filter";
+import { JournalEmptyTrashButton } from "@/features/journal/components/journal-trash-actions";
 import { groupJournalByMonth } from "@/features/journal/lib/journal-groups";
 import { buildJournalHref } from "@/features/journal/lib/journal-url";
 import { journalEntryToday } from "@/features/today/lib/today-focus";
@@ -219,6 +220,14 @@ async function JournalList({
       <p aria-live="polite" className="sr-only">
         {result.meta.totalItems} kết quả
       </p>
+      {state === "TRASHED" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 px-4 py-3">
+          <p className="text-sm text-muted-foreground">
+            Khôi phục từng trang hoặc dọn sạch toàn bộ thùng rác.
+          </p>
+          <JournalEmptyTrashButton />
+        </div>
+      ) : null}
       {groupJournalByMonth(result.data, timeZone).map((month) => (
         <section
           key={month.label}

@@ -34,6 +34,7 @@ import {
   SealJournalEntryCommand,
   TrashJournalEntryCommand,
   UpdateJournalEntryCommand,
+  EmptyJournalTrashCommand,
 } from '../../application/commands';
 import {
   GetJournalEntriesQuery,
@@ -190,6 +191,18 @@ export class JournalController {
     return this.executeLifecycle(
       new RestoreJournalEntryCommand(entryId, ownerId, body.expectedRevision),
     );
+  }
+
+  @Delete('trash')
+  @ApiOperation({ summary: 'Permanently delete all entries in trash' })
+  public async emptyTrash(
+    @GetUser('id') ownerId: string,
+  ): Promise<{ deletedCount: number }> {
+    const result = await this.commandBus.execute(
+      new EmptyJournalTrashCommand(ownerId),
+    );
+
+    return { deletedCount: result.unwrap() };
   }
 
   @Delete(':id')

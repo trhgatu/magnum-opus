@@ -34,4 +34,6 @@ export interface JournalEntryRepository {
     ownerId: string,
     expectedRevision: number,
   ): Promise<boolean>;
+
+  deleteAllTrashedForOwner(ownerId: string): Promise<number>;
 }

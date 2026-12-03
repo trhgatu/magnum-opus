@@ -17,6 +17,7 @@ import { ApiError } from "@/lib/api";
 import {
   changeJournalEntryState,
   deleteJournalEntryPermanently,
+  emptyJournalTrash,
   reloadJournalEntry,
   updateJournalEntry,
 } from "./journal";
@@ -122,5 +123,20 @@ describe("Journal Server Actions", () => {
     );
     expect(revalidatePath).toHaveBeenCalledWith("/journal");
     expect(redirect).toHaveBeenCalledWith("/journal?state=TRASHED");
+  });
+
+  it("empties all trashed entries and revalidates journal and today", async () => {
+    apiFetch.mockResolvedValue({ deletedCount: 3 });
+
+    await expect(emptyJournalTrash()).resolves.toEqual({
+      status: "success",
+      deletedCount: 3,
+    });
+
+    expect(apiFetch).toHaveBeenCalledWith("/journal/entries/trash", {
+      method: "DELETE",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/journal");
+    expect(revalidatePath).toHaveBeenCalledWith("/today");
   });
 });
