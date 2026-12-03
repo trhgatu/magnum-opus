@@ -2,8 +2,8 @@ import { cn } from "@/lib/utils";
 
 interface PageHeadingProps {
   eyebrow?: string;
-  title: string;
-  description?: string;
+  title: React.ReactNode;
+  description?: React.ReactNode;
   id?: string;
   actions?: React.ReactNode;
   className?: string;
@@ -20,29 +20,33 @@ export function PageHeading({
   return (
     <header
       className={cn(
-        "flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-wrap items-end justify-between gap-5",
         className,
       )}
     >
-      <div className="max-w-2xl space-y-2">
+      <div className="flex max-w-2xl flex-col gap-2.5">
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+          <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
             {eyebrow}
           </p>
         ) : null}
         <h1
           id={id}
-          className="font-display text-4xl font-semibold leading-none tracking-[-0.025em] sm:text-5xl"
+          className="font-display text-4xl leading-[1.05] font-medium tracking-[-0.02em] sm:text-[46px]"
         >
           {title}
         </h1>
         {description ? (
-          <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+          <div className="text-base text-muted-foreground sm:text-[17px]">
             {description}
-          </p>
+          </div>
         ) : null}
       </div>
-      {actions ? <div className="shrink-0">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {actions}
+        </div>
+      ) : null}
     </header>
   );
 }

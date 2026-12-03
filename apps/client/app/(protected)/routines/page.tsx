@@ -1,21 +1,17 @@
-import { ListChecks, Plus, SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ContextHero } from "@/components/system/context-hero";
 import { EmptyState } from "@/components/system/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { PageHeading } from "@/components/system/page-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { getRoutines } from "@/features/routine/api/routine";
 import { RoutineCard } from "@/features/routine/components/routine-card";
 import { RoutineCollectionControls } from "@/features/routine/components/routine-collection-controls";
 import { RoutinePagination } from "@/features/routine/components/routine-pagination";
 import { RoutineSearch } from "@/features/routine/components/routine-search";
-import {
-  RoutineListSkeleton,
-  RoutineMetaSkeleton,
-} from "@/features/routine/components/routine-skeletons";
+import { RoutineListSkeleton } from "@/features/routine/components/routine-skeletons";
 import { parseRoutineLocation } from "@/features/routine/lib/routine-url";
 
 export const metadata: Metadata = {
@@ -23,7 +19,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-async function RoutinesMeta({
+async function RoutinesSummary({
   routinesPromise,
   archived,
 }: {
@@ -31,12 +27,19 @@ async function RoutinesMeta({
   archived: boolean;
 }) {
   const result = await routinesPromise;
+  if (result.meta.totalItems === 0) {
+    return (
+      <>
+        {archived
+          ? "Chưa có Nếp sinh hoạt nào trong kho lưu trữ."
+          : "Xếp những Thói quen riêng lẻ thành một nghi thức có nhịp điệu rõ ràng."}
+      </>
+    );
+  }
   return (
     <>
-      <Badge variant="outline">{result.meta.totalItems} Nếp sinh hoạt</Badge>
-      <Badge variant="secondary">
-        {archived ? "Kho lưu trữ" : "Đang rèn luyện"}
-      </Badge>
+      {result.meta.totalItems} Nếp sinh hoạt{" "}
+      {archived ? "đang lưu trữ." : "đang rèn luyện."}
     </>
   );
 }
@@ -123,30 +126,32 @@ export default async function RoutinesPage({
   const routinesPromise = getRoutines({ ...location, limit: 20 });
 
   return (
-    <section className="flex flex-col gap-7" aria-labelledby="routines-heading">
-      <ContextHero
+    <section className="flex flex-col gap-8" aria-labelledby="routines-heading">
+      <PageHeading
         id="routines-heading"
-        icon={ListChecks}
-        eyebrow="Forge · Nếp sinh hoạt"
+        eyebrow="Forge"
         title="Nếp sinh hoạt"
-        description="Xếp những Thói quen riêng lẻ thành một nghi thức có điểm bắt đầu, nhịp chuyển tiếp và khoảnh khắc hoàn thành rõ ràng."
-        meta={
-          <Suspense fallback={<RoutineMetaSkeleton />}>
-            <RoutinesMeta
+        description={
+          <Suspense
+            fallback={
+              <span className="inline-block h-5 w-48 animate-pulse rounded bg-muted align-middle" />
+            }
+          >
+            <RoutinesSummary
               routinesPromise={routinesPromise}
               archived={archived}
             />
           </Suspense>
         }
         actions={
-          <Link href="/routines/new" className={buttonVariants({ size: "lg" })}>
+          <Link href="/routines/new" className={buttonVariants()}>
             <Plus aria-hidden="true" /> Tạo Nếp sinh hoạt
           </Link>
         }
       />
       <section
         aria-label="Tìm kiếm và sắp xếp Nếp sinh hoạt"
-        className="rounded-2xl border bg-card/55 p-3 shadow-sm sm:p-4"
+        className="rounded-2xl border bg-card/55 p-3 sm:p-4"
       >
         <div className="mb-3 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />

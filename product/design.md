@@ -109,28 +109,26 @@ Nếu thêm context mới, trước tiên xác định ẩn dụ chức năng c�
 
 Một trang danh sách thường có bốn tầng:
 
-1. `ContextHero`: context, title, lời giải thích, metadata và primary action.
+1. `PageHeading`: eyebrow (`font-mono`), title (`font-display`), lời giải thích hoặc tóm tắt trực tiếp, và primary action đặt bên phải. Không đóng khung header thành một card riêng hoặc dùng badge đếm số lượng.
 2. Workbench/filter surface: search, filter và sort nằm trong một vùng duy nhất.
 3. Section divider: một label nhỏ cùng đường kẻ để chuyển từ control sang content.
-4. Collection: card grid hoặc timeline, sau đó mới đến pagination.
+4. Collection: danh sách hàng hoặc card grid / timeline, sau đó mới đến pagination.
 
 Ví dụ:
 
 ```tsx
-<section className="flex flex-col gap-7" aria-labelledby="feature-heading">
-  <ContextHero
+<section className="flex flex-col gap-8" aria-labelledby="feature-heading">
+  <PageHeading
     id="feature-heading"
-    icon={FeatureIcon}
-    eyebrow="Context · Capability"
+    eyebrow="Context"
     title="Feature"
-    description="Một câu giải thích giá trị của màn hình."
-    meta={<Badge variant="outline">{total} mục</Badge>}
+    description="Một câu giải thích hoặc tóm tắt giá trị của màn hình."
     actions={<PrimaryAction />}
   />
 
   <section
     aria-label="Tìm kiếm và lọc"
-    className="rounded-2xl border bg-card/55 p-3 shadow-sm sm:p-4"
+    className="rounded-2xl border bg-card/55 p-3 sm:p-4"
   >
     <FilterControls />
   </section>
@@ -146,7 +144,7 @@ Ví dụ:
 </section>
 ```
 
-Không render số lượng kết quả thành một metric card riêng. Metadata thuộc hero hoặc section label.
+Không render số lượng kết quả thành một metric card riêng hay badge đếm số. Metadata dạng câu tóm tắt đặt trực tiếp trong `description` của `PageHeading` hoặc section label.
 
 ## 7. Card pattern
 

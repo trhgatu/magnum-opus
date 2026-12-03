@@ -1,10 +1,9 @@
 import type { ChronicleResponse, ForgeTodayResponse } from "@repo/contracts";
-import { Clock3, Lock, ScrollText } from "lucide-react";
+import { Clock3, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { ContextHero } from "@/components/system/context-hero";
-import { Badge } from "@/components/ui/badge";
+import { PageHeading } from "@/components/system/page-heading";
 import { getChronicle } from "@/features/chronicle/api/chronicle";
 import { ChronicleMonthNav } from "@/features/chronicle/components/chronicle-month-nav";
 import { ChronicleMonthPicker } from "@/features/chronicle/components/chronicle-month-picker";
@@ -115,30 +114,36 @@ export default async function ChronicleMonthPage({
 
   return (
     <section
-      className="flex flex-col gap-7"
+      className="flex flex-col gap-8"
       aria-labelledby="chronicle-heading"
     >
-      <ContextHero
+      <PageHeading
         id="chronicle-heading"
-        icon={ScrollText}
         eyebrow="Chronicle · Nhìn lại"
         title={formatChronicleMonth(requested)}
-        description="Bức tranh một tháng: thói quen, nếp sinh hoạt, project và những gì đã ghi lại."
-        meta={
-          isCurrentMonth ? (
-            <Badge variant="secondary">
-              <Clock3 aria-hidden="true" />
-              Đang diễn ra · tính tới hôm nay
-            </Badge>
-          ) : (
-            <Badge variant="outline">
-              <Lock aria-hidden="true" />
-              Đã khép lại · chốt lúc {frozenAt}
-            </Badge>
-          )
+        description={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              Bức tranh một tháng: thói quen, nếp sinh hoạt, project và những gì
+              đã ghi lại.
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground/85">
+              {isCurrentMonth ? (
+                <>
+                  <Clock3 className="size-3.5" aria-hidden="true" />
+                  Đang diễn ra · tính tới hôm nay
+                </>
+              ) : (
+                <>
+                  <Lock className="size-3.5" aria-hidden="true" />
+                  Đã khép lại · chốt lúc {frozenAt}
+                </>
+              )}
+            </span>
+          </span>
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <ChronicleMonthNav
               month={requested}
               isCurrentMonth={isCurrentMonth}
@@ -147,7 +152,7 @@ export default async function ChronicleMonthPage({
               month={requested}
               currentMonth={currentMonth}
             />
-          </div>
+          </>
         }
       />
 

@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
-import { Clock3 } from "lucide-react";
 import { Suspense } from "react";
 
-import { ContextHero } from "@/components/system/context-hero";
 import { EmptyState } from "@/components/system/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { PageHeading } from "@/components/system/page-heading";
 import { getTimelineEntries } from "@/features/timeline/api/timeline";
 import { TimelineEntryCard } from "@/features/timeline/components/timeline-entry-card";
-import {
-  TimelineListSkeleton,
-  TimelineMetaSkeleton,
-} from "@/features/timeline/components/timeline-skeleton";
+import { TimelineListSkeleton } from "@/features/timeline/components/timeline-skeleton";
 import { TimelinePagination } from "@/features/timeline/components/timeline-pagination";
 import { parseTimelineLocation } from "@/features/timeline/lib/timeline-url";
 
@@ -26,18 +21,21 @@ interface TimelinePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function TimelineMeta({
+async function TimelineSummary({
   entriesPromise,
 }: {
   entriesPromise: ReturnType<typeof getTimelineEntries>;
 }) {
   const result = await entriesPromise;
-  return (
-    <>
-      <Badge variant="outline">{result.meta.totalItems} dấu mốc</Badge>
-      <Badge variant="secondary">Theo dòng thời gian</Badge>
-    </>
-  );
+  if (result.meta.totalItems === 0) {
+    return (
+      <>
+        Từng trang viết được niêm phong, từng mảnh ký ức ở lại đúng vị trí của
+        thời gian.
+      </>
+    );
+  }
+  return <>{result.meta.totalItems} dấu mốc dọc theo dòng thời gian.</>;
 }
 
 async function TimelineList({
@@ -102,16 +100,18 @@ export default async function TimelinePage({
   });
 
   return (
-    <section className="flex flex-col gap-7" aria-labelledby="timeline-heading">
-      <ContextHero
+    <section className="flex flex-col gap-8" aria-labelledby="timeline-heading">
+      <PageHeading
         id="timeline-heading"
-        icon={Clock3}
-        eyebrow="Reflection · Chronology"
+        eyebrow="Reflection"
         title="Dòng thời gian"
-        description="Từng trang viết được niêm phong, từng mảnh ký ức ở lại đúng vị trí của thời gian."
-        meta={
-          <Suspense fallback={<TimelineMetaSkeleton />}>
-            <TimelineMeta entriesPromise={entriesPromise} />
+        description={
+          <Suspense
+            fallback={
+              <span className="inline-block h-5 w-48 animate-pulse rounded bg-muted align-middle" />
+            }
+          >
+            <TimelineSummary entriesPromise={entriesPromise} />
           </Suspense>
         }
       />
