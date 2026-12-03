@@ -226,9 +226,8 @@ export function HabitEditor(props: HabitEditorProps) {
     });
   };
 
-  return (
-    <form onSubmit={submit} className="space-y-4" aria-busy={isPending}>
-      {leaveDialog}
+  const alertsSection = (
+    <>
       {hasConflict ? (
         <ConflictAlert
           title="Thói quen đã được thay đổi ở nơi khác"
@@ -243,242 +242,254 @@ export function HabitEditor(props: HabitEditorProps) {
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ) : null}
-      <section
-        className={
-          inSheet
-            ? "space-y-6"
-            : "overflow-hidden rounded-3xl bg-card/70 shadow-sm ring-1 ring-foreground/10"
-        }
-      >
-        {inSheet ? null : (
-          <header className="border-b px-5 py-5 sm:px-7 sm:py-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full border border-primary/20 bg-primary/10 text-primary">
-                <span
-                  className="font-mono text-xs font-semibold"
-                  aria-hidden="true"
-                >
-                  01
-                </span>
-              </span>
-              <div>
-                <h2 className="font-display text-xl font-semibold">
-                  Định nghĩa thực hành
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Viết rõ hành động và lý do khiến nó đáng được quay lại.
-                </p>
-              </div>
-            </div>
-          </header>
-        )}
-        <div
-          className={cn("space-y-6", !inSheet && "px-5 py-6 sm:px-7 sm:py-7")}
-        >
-          {/* Loại thói quen không đổi được sau khi tạo: sửa thì không hiện. */}
-          {inSheet ? null : (
-            <div className="space-y-3">
-              <Label>Loại thói quen</Label>
-              <div
-                role="radiogroup"
-                aria-label="Loại thói quen"
-                className="grid gap-2 sm:grid-cols-2"
+    </>
+  );
+
+  const primaryFields = (
+    <>
+      {/* Loại thói quen không đổi được sau khi tạo: sửa thì không hiện. */}
+      {inSheet ? null : (
+        <div className="space-y-3">
+          <Label className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
+            Loại thói quen
+          </Label>
+          <div
+            role="radiogroup"
+            aria-label="Loại thói quen"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {(
+              [
+                {
+                  value: "BUILD",
+                  title: "Xây dựng điều tốt",
+                  description: "Lặp lại một hành động theo lịch.",
+                },
+                {
+                  value: "QUIT",
+                  title: "Từ bỏ điều xấu",
+                  description: "Đếm số ngày không tái phạm.",
+                },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={type === option.value}
+                aria-label={option.title}
+                disabled={isPending}
+                onClick={() => setType(option.value)}
+                className={cn(
+                  "rounded-2xl border p-4 text-left transition-colors",
+                  type === option.value
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:bg-muted/50",
+                )}
               >
-                {(
-                  [
-                    {
-                      value: "BUILD",
-                      title: "Xây dựng điều tốt",
-                      description: "Lặp lại một hành động theo lịch.",
-                    },
-                    {
-                      value: "QUIT",
-                      title: "Từ bỏ điều xấu",
-                      description: "Đếm số ngày không tái phạm.",
-                    },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.value}
+                <p className="font-medium">{option.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {option.description}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3 border-b border-border/70 pb-7">
+        <div className="flex items-center justify-between gap-3">
+          <Label
+            htmlFor={titleId}
+            className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase"
+          >
+            Tên thói quen
+          </Label>
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+            {title.length}/200
+          </span>
+        </div>
+        <Input
+          id={titleId}
+          autoFocus={inSheet}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={200}
+          required
+          disabled={isPending}
+          placeholder={
+            type === "BUILD" ? "Ví dụ: Thiền 10 phút" : "Ví dụ: Bỏ hút thuốc"
+          }
+          className={
+            inSheet
+              ? "h-12 text-base"
+              : "h-auto rounded-none border-0 bg-transparent px-0 py-1 font-display text-3xl font-medium tracking-[-0.02em] shadow-none placeholder:font-normal placeholder:text-muted-foreground/35 focus-visible:ring-0 sm:text-4xl md:text-4xl dark:bg-transparent"
+          }
+        />
+      </div>
+
+      <div className="space-y-3 pt-1">
+        <Label
+          htmlFor={descriptionId}
+          className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase"
+        >
+          Ý nghĩa
+        </Label>
+        <Textarea
+          id={descriptionId}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          disabled={isPending}
+          placeholder="Vì sao thói quen này đáng được duy trì?"
+          className={cn(
+            "resize-y",
+            inSheet
+              ? "min-h-28"
+              : "min-h-40 rounded-none border-0 bg-transparent px-0 py-1 font-display text-base leading-8 shadow-none placeholder:font-normal placeholder:text-muted-foreground/40 focus-visible:ring-0 sm:text-lg md:text-lg dark:bg-transparent",
+          )}
+        />
+      </div>
+    </>
+  );
+
+  const scheduleSection = (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
+          {type === "BUILD" ? "Nhịp thực hiện" : "Mốc bắt đầu"}
+        </p>
+        {!inSheet ? (
+          <p className="text-sm text-muted-foreground">
+            {type === "BUILD"
+              ? "Chọn lịch có thể duy trì trong đời sống thực."
+              : "Ngày bắt đầu từ bỏ — có thể sửa lại sau này."}
+          </p>
+        ) : null}
+      </div>
+
+      {type === "BUILD" ? (
+        <>
+          <div className="space-y-2">
+            <Label>Lịch thực hiện</Label>
+            <Select
+              value={frequencyType}
+              onValueChange={(value) => {
+                setFrequencyType(value as HabitFrequencyType);
+                if (value === "DAILY") setDays([]);
+              }}
+              disabled={isPending}
+            >
+              <SelectTrigger
+                className={cn(
+                  "data-[size=default]:h-10 w-full bg-background",
+                  inSheet && "sm:w-72",
+                )}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DAILY">Mỗi ngày</SelectItem>
+                <SelectItem value="WEEKLY">Theo ngày trong tuần</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {frequencyType === "WEEKLY" ? (
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-medium">
+                Chọn ít nhất một ngày
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {ISO_WEEKDAYS.map((day) => (
+                  <Button
+                    key={day.value}
                     type="button"
-                    role="radio"
-                    aria-checked={type === option.value}
-                    aria-label={option.title}
+                    size="icon-lg"
+                    variant={days.includes(day.value) ? "default" : "outline"}
+                    aria-pressed={days.includes(day.value)}
                     disabled={isPending}
-                    onClick={() => setType(option.value)}
-                    className={cn(
-                      "rounded-2xl border p-4 text-left transition-colors",
-                      type === option.value
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted",
-                    )}
+                    onClick={() => toggleDay(day.value)}
+                    className="rounded-full"
                   >
-                    <p className="font-medium">{option.title}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {option.description}
-                    </p>
-                  </button>
+                    {day.shortLabel}
+                  </Button>
                 ))}
               </div>
-            </div>
-          )}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor={titleId}>Tên thói quen</Label>
-              <span className="font-mono text-[11px] text-muted-foreground">
-                {title.length}/200
-              </span>
-            </div>
-            <Input
-              id={titleId}
-              autoFocus={inSheet}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={200}
-              required
-              disabled={isPending}
-              placeholder={
-                type === "BUILD"
-                  ? "Ví dụ: Thiền 10 phút"
-                  : "Ví dụ: Bỏ hút thuốc"
-              }
-              className="h-12 text-base"
-            />
-          </div>
-          <div className="space-y-3">
-            <Label htmlFor={descriptionId}>Ý nghĩa</Label>
-            <Textarea
-              id={descriptionId}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              disabled={isPending}
-              placeholder="Vì sao thói quen này đáng được duy trì?"
-              className="min-h-28 resize-y"
-            />
-          </div>
+            </fieldset>
+          ) : null}
+        </>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="habit-quit-started-at">Bắt đầu từ ngày</Label>
+          <HabitQuitStartedAtPicker
+            value={quitStartedAt}
+            disabled={isPending}
+            onChange={setQuitStartedAt}
+          />
         </div>
+      )}
+    </div>
+  );
 
-        <div
-          className={
-            inSheet ? undefined : "border-y bg-muted/20 px-5 py-5 sm:px-7"
-          }
+  const actionButtons = (
+    <>
+      {props.initialHabit !== undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={isPending}
+          onClick={props.onCancel}
         >
-          {inSheet ? null : (
-            <div className="mb-5 flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
-                <span
-                  className="font-mono text-xs font-semibold"
-                  aria-hidden="true"
-                >
-                  02
-                </span>
-              </span>
-              <div>
-                <p className="font-display text-lg font-semibold">
-                  {type === "BUILD" ? "Nhịp thực hiện" : "Mốc bắt đầu"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {type === "BUILD"
-                    ? "Chọn lịch có thể duy trì trong đời sống thực."
-                    : "Ngày bắt đầu từ bỏ — có thể sửa lại sau này."}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {type === "BUILD" ? (
-            <>
-              <div className="space-y-3">
-                <Label>Lịch thực hiện</Label>
-                <Select
-                  value={frequencyType}
-                  onValueChange={(value) => {
-                    setFrequencyType(value as HabitFrequencyType);
-                    if (value === "DAILY") setDays([]);
-                  }}
-                  disabled={isPending}
-                >
-                  <SelectTrigger className="data-[size=default]:h-10 w-full bg-background sm:w-72">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DAILY">Mỗi ngày</SelectItem>
-                    <SelectItem value="WEEKLY">Theo ngày trong tuần</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {frequencyType === "WEEKLY" ? (
-                <fieldset className="mt-5 space-y-3">
-                  <legend className="text-sm font-medium">
-                    Chọn ít nhất một ngày
-                  </legend>
-                  <div className="flex flex-wrap gap-2">
-                    {ISO_WEEKDAYS.map((day) => (
-                      <Button
-                        key={day.value}
-                        type="button"
-                        size="icon-lg"
-                        variant={
-                          days.includes(day.value) ? "default" : "outline"
-                        }
-                        aria-pressed={days.includes(day.value)}
-                        disabled={isPending}
-                        onClick={() => toggleDay(day.value)}
-                        className="rounded-full"
-                      >
-                        {day.shortLabel}
-                      </Button>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
-            </>
-          ) : (
-            <div className="space-y-3">
-              <Label htmlFor="habit-quit-started-at">Bắt đầu từ ngày</Label>
-              <HabitQuitStartedAtPicker
-                value={quitStartedAt}
-                disabled={isPending}
-                onChange={setQuitStartedAt}
-              />
-            </div>
-          )}
-        </div>
-
-        <footer
-          className={cn(
-            "flex flex-col-reverse gap-3 sm:flex-row sm:justify-end",
-            inSheet ? "border-t pt-4" : "bg-muted/30 px-5 py-4 sm:px-7",
-          )}
+          Hủy
+        </Button>
+      ) : (
+        <Link
+          href="/habits"
+          className={buttonVariants({ variant: "outline", size: "lg" })}
         >
-          {props.initialHabit !== undefined ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={isPending}
-              onClick={props.onCancel}
-            >
-              Hủy
-            </Button>
-          ) : (
-            <Link
-              href="/habits"
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              Hủy
-            </Link>
-          )}
-          <Button type="submit" size="lg" disabled={isPending || !isEditable}>
-            <Save aria-hidden="true" />
-            {isPending
-              ? "Đang lưu…"
-              : inSheet
-                ? "Lưu thay đổi"
-                : "Tạo thói quen"}
-          </Button>
+          Hủy
+        </Link>
+      )}
+      <Button type="submit" size="lg" disabled={isPending || !isEditable}>
+        <Save aria-hidden="true" />
+        {isPending ? "Đang lưu…" : inSheet ? "Lưu thay đổi" : "Tạo thói quen"}
+      </Button>
+    </>
+  );
+
+  if (inSheet) {
+    return (
+      <form onSubmit={submit} className="space-y-6" aria-busy={isPending}>
+        {leaveDialog}
+        {alertsSection}
+        {primaryFields}
+        <div className="border-t border-border/70 pt-6">{scheduleSection}</div>
+        <footer className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+          {actionButtons}
         </footer>
-      </section>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8"
+      aria-busy={isPending}
+    >
+      {leaveDialog}
+
+      <div className="min-w-0 space-y-6 rounded-3xl border bg-card/70 p-6 shadow-sm sm:p-10">
+        {alertsSection}
+        {primaryFields}
+      </div>
+
+      <aside className="space-y-6 rounded-2xl border bg-card/70 p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
+        {scheduleSection}
+        <footer className="flex flex-col-reverse gap-2.5 border-t border-border/70 pt-5 [&>*]:w-full">
+          {actionButtons}
+        </footer>
+      </aside>
     </form>
   );
 }

@@ -1,8 +1,9 @@
 import type { User } from "@repo/types";
-import { LogOut, UserRound, Settings } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { logout } from "@/features/auth/actions/auth";
+import { AutoCloseDetails } from "@/features/navigation/components/auto-close-details";
 
 interface AccountMenuProps {
   user: Pick<User, "email" | "username">;
@@ -10,7 +11,7 @@ interface AccountMenuProps {
 
 export function AccountMenu({ user }: AccountMenuProps) {
   return (
-    <details className="group relative">
+    <AutoCloseDetails className="group relative">
       <summary
         className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-2 py-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
         aria-label={`Mở menu tài khoản của ${user.username}`}
@@ -65,6 +66,6 @@ export function AccountMenu({ user }: AccountMenuProps) {
           </button>
         </form>
       </div>
-    </details>
+    </AutoCloseDetails>
   );
 }

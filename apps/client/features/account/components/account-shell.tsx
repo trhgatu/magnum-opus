@@ -26,7 +26,7 @@ export function AccountShell({ children, user }: AccountShellProps) {
 
         <div className="min-w-0 flex-1">
           <header className="surface-bar sticky top-0 z-40 border-b">
-            <div className="flex min-h-17 items-center gap-3 px-4 sm:px-6">
+            <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
               <MobileNavigation />
               <div className="hidden min-w-0 sm:block">
                 <HeaderBreadcrumb />

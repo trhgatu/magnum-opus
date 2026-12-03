@@ -72,12 +72,15 @@ export function JournalEditor({
   linkedMemories,
   linkedMemoriesTotal,
 }: {
-  initialEntry: JournalEntryResponse;
+  initialEntry?: JournalEntryResponse;
   initialMood: MoodResponse | null;
   linkedMemories: MemoryResponse[];
   linkedMemoriesTotal: number;
 }) {
   const router = useRouter();
+  const handleCreated = useCallback((created: JournalEntryResponse) => {
+    window.history.replaceState(null, "", `/journal/${created.id}`);
+  }, []);
   const {
     entry,
     title,
@@ -89,16 +92,17 @@ export function JournalEditor({
     setTitle,
     setContent,
     flush,
+    ensurePersistedEntry,
     retry,
     getRevision,
     acceptPersistedEntry,
     rebaseOnto,
     preserveLocalOnto,
-  } = useJournalDraft(initialEntry);
+  } = useJournalDraft(initialEntry, { onCreated: handleCreated });
   const [lifecycleMessage, setLifecycleMessage] = useState<string>();
   const [focusMode, setFocusMode] = useState(false);
   const [viewMode, setViewMode] = useState<JournalViewMode>(
-    initialEntry.state === "DRAFT" ? "write" : "preview",
+    (initialEntry?.state ?? "DRAFT") === "DRAFT" ? "write" : "preview",
   );
   const [isChangingState, setIsChangingState] = useState(false);
   const [isResolvingConflict, setIsResolvingConflict] = useState(false);
@@ -142,6 +146,7 @@ export function JournalEditor({
   });
 
   const resolveConflict = async (keepLocal: boolean) => {
+    if (!entry) return;
     setIsResolvingConflict(true);
     setLifecycleMessage(undefined);
     try {
@@ -171,6 +176,7 @@ export function JournalEditor({
   };
 
   const changeState = async (action: JournalLifecycleAction) => {
+    if (!entry) return;
     setIsChangingState(true);
     setLifecycleMessage(undefined);
     try {
@@ -206,6 +212,7 @@ export function JournalEditor({
   };
 
   const deletePermanently = async () => {
+    if (!entry) return;
     setIsChangingState(true);
     try {
       const result = await deleteJournalEntryPermanently({
@@ -227,6 +234,7 @@ export function JournalEditor({
   };
 
   const createMemoryFromEntry = async () => {
+    if (!entry) return;
     setLifecycleMessage(undefined);
 
     if (!(await flush())) {
@@ -237,6 +245,8 @@ export function JournalEditor({
       `/memories/new?sourceJournalEntryId=${encodeURIComponent(entry.id)}`,
     );
   };
+
+  const entryState = entry?.state ?? "DRAFT";
 
   return (
     <article
@@ -249,10 +259,11 @@ export function JournalEditor({
       {leaveDialog}
       <div className="flex flex-col gap-5">
         <JournalEditorToolbar
-          state={entry.state}
+          state={entryState}
           saveState={saveState}
           dirty={isDirty}
           editable={editable}
+          persisted={Boolean(entry)}
           viewMode={viewMode}
           focusMode={focusMode}
           busy={busy}
@@ -269,7 +280,7 @@ export function JournalEditor({
           onCreateMemory={() => void createMemoryFromEntry()}
         />
 
-        {recoveryReason ? (
+        {recoveryReason && entry ? (
           <JournalDraftRecoveryAlert
             reason={recoveryReason}
             entryId={entry.id}
@@ -303,40 +314,68 @@ export function JournalEditor({
           </Alert>
         ) : null}
 
-        <section className="rounded-3xl border bg-card/70 p-6 shadow-sm sm:p-10 lg:p-14">
-          <JournalEntryContent
-            title={title}
-            content={content}
-            editable={editable}
-            viewMode={viewMode}
-            onTitleChange={setTitle}
-            onContentChange={setContent}
-          />
-        </section>
-
-        <MoodPanel
-          key={`${initialMood?.id ?? "none"}:${initialMood?.revision ?? 0}:${entry.state}`}
-          journalEntryId={entry.id}
-          initialMood={initialMood}
-          editable={editable}
-          disabled={lifecycleBusy}
-          onBusyChange={setIsMoodBusy}
-        />
-
-        <JournalLinkedMemories
-          memories={linkedMemories}
-          totalCount={linkedMemoriesTotal}
-          canCreateMemory={entry.state !== "TRASHED"}
-          createDisabled={
-            busy || saveState === "conflict" || recoveryReason !== undefined
+        <div
+          className={
+            focusMode
+              ? "mx-auto flex w-full max-w-3xl flex-col gap-6"
+              : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8"
           }
-          onCreateMemory={() => void createMemoryFromEntry()}
-        />
+        >
+          <section className="min-w-0 rounded-3xl border bg-card/70 p-6 shadow-sm sm:p-10 lg:p-12">
+            <JournalEntryContent
+              title={title}
+              content={content}
+              editable={editable}
+              viewMode={viewMode}
+              onTitleChange={setTitle}
+              onContentChange={setContent}
+            />
+          </section>
+
+          <aside
+            className={
+              focusMode
+                ? "flex flex-col gap-6"
+                : "flex flex-col gap-6 lg:sticky lg:top-24"
+            }
+          >
+            <MoodPanel
+              key={`${entry?.id ?? "new"}:${initialMood?.id ?? "none"}:${initialMood?.revision ?? 0}:${entryState}`}
+              journalEntryId={entry?.id ?? null}
+              initialMood={initialMood}
+              editable={editable}
+              disabled={lifecycleBusy}
+              onBusyChange={setIsMoodBusy}
+              onEnsureEntry={async () =>
+                (await ensurePersistedEntry())?.id ?? null
+              }
+            />
+
+            <JournalLinkedMemories
+              memories={linkedMemories}
+              totalCount={linkedMemoriesTotal}
+              canCreateMemory={Boolean(entry) && entryState !== "TRASHED"}
+              createDisabled={
+                !entry ||
+                busy ||
+                saveState === "conflict" ||
+                recoveryReason !== undefined
+              }
+              onCreateMemory={() => void createMemoryFromEntry()}
+            />
+          </aside>
+        </div>
 
         <footer className="flex flex-col gap-1 border-t pt-5 font-mono text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <time dateTime={entry.updatedAt}>
-            Cập nhật {formatUpdatedAt(entry.updatedAt)}
-          </time>
+          {entry ? (
+            <time dateTime={entry.updatedAt}>
+              Cập nhật {formatUpdatedAt(entry.updatedAt)}
+            </time>
+          ) : (
+            <span>
+              Bản nháp mới · Tự lưu khi bắt đầu viết hoặc chọn tâm trạng
+            </span>
+          )}
 
           <span>Magnum Opus · Reflection</span>
         </footer>

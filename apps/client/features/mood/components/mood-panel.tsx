@@ -35,11 +35,12 @@ import { notifySuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 interface MoodPanelProps {
-  journalEntryId: string;
+  journalEntryId: string | null;
   initialMood: MoodResponse | null;
   editable: boolean;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onEnsureEntry?: () => Promise<string | null>;
 }
 
 export function MoodPanel({
@@ -48,6 +49,7 @@ export function MoodPanel({
   editable,
   disabled = false,
   onBusyChange,
+  onEnsureEntry,
 }: MoodPanelProps) {
   const router = useRouter();
   const [mood, setCurrentMood] = useState(initialMood);
@@ -87,8 +89,17 @@ export function MoodPanel({
     setMessage(undefined);
     setIsConflict(false);
     startTransition(async () => {
+      let targetEntryId = journalEntryId;
+      if (!targetEntryId) {
+        targetEntryId = (await onEnsureEntry?.()) ?? null;
+        if (!targetEntryId) {
+          setMessage("Chưa thể tạo trang nhật ký để lưu tâm trạng.");
+          return;
+        }
+      }
+
       const result = await setMood({
-        journalEntryId,
+        journalEntryId: targetEntryId,
         label,
         intensity,
         note,
@@ -111,7 +122,7 @@ export function MoodPanel({
   };
 
   const remove = () => {
-    if (!mood) return;
+    if (!mood || !journalEntryId) return;
 
     setMessage(undefined);
     setIsConflict(false);

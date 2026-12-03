@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -23,58 +24,79 @@ export function ContextNavigation({
   collapsed = false,
 }: ContextNavigationProps) {
   const pathname = usePathname();
+  const [openSpaces, setOpenSpaces] = useState<Record<string, boolean>>({});
+
+  function toggleSpace(spaceId: string) {
+    setOpenSpaces((prev) => ({
+      ...prev,
+      [spaceId]: !(prev[spaceId] ?? true),
+    }));
+  }
 
   return (
-    <nav aria-label="Không gian sản phẩm" className="space-y-3">
-      {availableProductNavigation.map((space) => {
+    <nav
+      aria-label="Không gian sản phẩm"
+      className={cn("space-y-5", collapsed && "space-y-3")}
+    >
+      {availableProductNavigation.map((space, index) => {
         const isSpaceActive = isProductSpaceActive(pathname, space);
+        const isSpaceOpen = openSpaces[space.id] ?? true;
         const SpaceIcon = space.icon;
 
         return (
           <details
             key={space.id}
-            open={isSpaceActive || undefined}
+            open={collapsed || isSpaceOpen}
             className={cn(
-              "group rounded-2xl border border-sidebar-border/70 bg-sidebar/55 open:bg-sidebar-accent/25",
+              "group",
               collapsed &&
-                "border-transparent bg-transparent open:bg-transparent",
+                index > 0 &&
+                "border-t border-sidebar-border/60 pt-3",
             )}
           >
             <summary
               title={space.label}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!collapsed) {
+                  toggleSpace(space.id);
+                }
+              }}
               className={cn(
-                "flex cursor-pointer list-none items-center gap-3 rounded-2xl px-3 py-3 outline-none transition-colors hover:bg-sidebar-accent/45 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&::-webkit-details-marker]:hidden",
-                collapsed && "justify-center px-0",
+                "flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 outline-none transition-colors hover:bg-sidebar-accent/45 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&::-webkit-details-marker]:hidden",
+                collapsed && "sr-only",
               )}
             >
-              <span
-                className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-xl border bg-background/70 text-muted-foreground",
-                  isSpaceActive &&
-                    "border-sidebar-primary/30 bg-sidebar-primary/10 text-sidebar-primary",
-                )}
-              >
-                <SpaceIcon className="size-4" aria-hidden="true" />
+              <span className="flex min-w-0 items-center gap-2">
+                <SpaceIcon
+                  className={cn(
+                    "size-3.5 shrink-0 text-muted-foreground",
+                    isSpaceActive && "text-sidebar-primary",
+                  )}
+                  aria-hidden="true"
+                />
+                <span
+                  className={cn(
+                    "truncate text-xs font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/80",
+                    isSpaceActive && "text-sidebar-primary",
+                  )}
+                >
+                  {space.label}
+                </span>
               </span>
-              {!collapsed ? (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">
-                      {space.label}
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">
-                      {space.description}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                    aria-hidden="true"
-                  />
-                </>
-              ) : null}
+              <ChevronDown
+                className="size-3.5 shrink-0 text-muted-foreground/75 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
             </summary>
 
-            <div className={cn("space-y-1 px-2 pb-2", collapsed && "px-0")}>
+            <div
+              className={cn(
+                "mt-1 ml-3 space-y-0.5 border-l border-sidebar-border/70 pl-2.5",
+                collapsed &&
+                  "mt-0 ml-0 flex flex-col items-center gap-1 border-l-0 pl-0",
+              )}
+            >
               {space.items.map((item) => {
                 const isActive = isNavigationItemActive(pathname, item);
                 const ItemIcon = item.icon;
@@ -88,14 +110,22 @@ export function ContextNavigation({
                     aria-current={isActive ? "page" : undefined}
                     onClick={onNavigate}
                     className={cn(
-                      "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                      collapsed && "justify-center px-0",
+                      "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                      collapsed && "size-10 justify-center px-0",
                       isActive &&
-                        "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
+                        "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent",
                     )}
                   >
-                    <ItemIcon className="size-4" aria-hidden="true" />
-                    {!collapsed ? <span>{item.label}</span> : null}
+                    <ItemIcon
+                      className={cn(
+                        "size-4 shrink-0",
+                        isActive && "text-sidebar-primary",
+                      )}
+                      aria-hidden="true"
+                    />
+                    {!collapsed ? (
+                      <span className="truncate">{item.label}</span>
+                    ) : null}
                   </Link>
                 );
               })}
