@@ -236,7 +236,7 @@ features/project-work/
 └── lib/          state labels/sorting helpers nếu thực sự cần
 ```
 
-Project detail page tải Project và Work Item list ở server, sau đó render phần work trong ngữ cảnh Project. Server Actions gọi API bằng `apiFetch`, trả mutation result phân biệt success/error, và revalidate Project detail sau khi ghi. Không để access token trong browser; state hiển thị sau mutation lấy từ response authoritative hoặc refetch khi conflict.
+Project detail page tải Project và Work Item board ở server, sau đó render Kanban với một cột cho mỗi status trong ngữ cảnh Project. Kéo thẻ sang cột khác để thực hiện transition hợp lệ; kéo thẻ trong cột `TODO` để reorder backlog qua revision riêng. Nút transition và mũi tên reorder vẫn có mặt như lựa chọn không dùng kéo thả. Server Actions gọi API bằng `apiFetch`, trả mutation result phân biệt success/error, và revalidate Project detail sau khi ghi. Không để access token trong browser; state hiển thị sau mutation lấy từ response authoritative hoặc refetch khi conflict.
 
 Chưa thêm sidebar section, dashboard, notification hay realtime chỉ để quảng bá Work Item. Điểm truy cập đầu tiên là Project detail, phù hợp với ownership hiện tại.
 

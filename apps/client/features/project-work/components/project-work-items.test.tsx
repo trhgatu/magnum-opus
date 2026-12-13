@@ -17,15 +17,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProjectWorkItems } from "./project-work-items";
 
-const { createProjectWorkItem } = vi.hoisted(() => ({
+const {
+  changeProjectWorkItemStatus,
+  createProjectWorkItem,
+  reorderProjectWorkItemBacklog,
+} = vi.hoisted(() => ({
+  changeProjectWorkItemStatus: vi.fn(),
   createProjectWorkItem: vi.fn(),
+  reorderProjectWorkItemBacklog: vi.fn(),
 }));
 
 vi.mock("@/features/project-work/actions/project-work-item", () => ({
-  changeProjectWorkItemStatus: vi.fn(),
+  changeProjectWorkItemStatus,
   createProjectWorkItem,
   getProjectWorkItemHistory: vi.fn(),
-  reorderProjectWorkItemBacklog: vi.fn(),
+  reorderProjectWorkItemBacklog,
   updateProjectWorkItem: vi.fn(),
 }));
 
@@ -97,5 +103,121 @@ describe("ProjectWorkItems", () => {
       title: "Design API",
       description: "",
     });
+  });
+
+  it("renders status columns and moves a card by dragging it to a valid column", async () => {
+    const inProgressItem = {
+      ...created.workItem,
+      id: "d187a11d-54f0-4cd7-9754-b9789e229893",
+      title: "Implement endpoint",
+      status: "IN_PROGRESS" as const,
+      position: null,
+    };
+    const board: ProjectWorkItemBoardResponse = {
+      ...emptyBoard,
+      items: [created.workItem, inProgressItem],
+    };
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      setData: vi.fn(),
+      getData: vi.fn(() => created.workItem.id),
+    } as unknown as DataTransfer;
+
+    changeProjectWorkItemStatus.mockResolvedValue({
+      status: "success",
+      result: {
+        backlogRevision: 3,
+        workItem: {
+          ...created.workItem,
+          status: "IN_PROGRESS",
+          position: null,
+          revision: 2,
+        },
+      },
+    });
+
+    render(<ProjectWorkItems initialBoard={board} canMutate />);
+
+    expect(
+      screen.getByRole("heading", { name: "Cần làm" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Đang làm" }),
+    ).toBeInTheDocument();
+
+    const todoCard = screen
+      .getByRole("heading", { name: "Design API" })
+      .closest("li");
+    const inProgressColumn = screen.getByRole("list", { name: "Đang làm" });
+    expect(todoCard).not.toBeNull();
+
+    fireEvent.dragStart(todoCard!, { dataTransfer });
+    fireEvent.dragOver(inProgressColumn, { dataTransfer });
+    fireEvent.drop(inProgressColumn, { dataTransfer });
+
+    await waitFor(() =>
+      expect(changeProjectWorkItemStatus).toHaveBeenCalledWith({
+        projectId: board.projectId,
+        workItemId: created.workItem.id,
+        expectedRevision: created.workItem.revision,
+        status: "IN_PROGRESS",
+        blockedReason: undefined,
+      }),
+    );
+  });
+
+  it("reorders TODO cards by dropping one above another", async () => {
+    const secondTodoItem = {
+      ...created.workItem,
+      id: "d187a11d-54f0-4cd7-9754-b9789e229893",
+      title: "Write tests",
+      position: 2,
+    };
+    const board: ProjectWorkItemBoardResponse = {
+      ...emptyBoard,
+      backlogRevision: 7,
+      items: [{ ...created.workItem, position: 1 }, secondTodoItem],
+    };
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      setData: vi.fn(),
+      getData: vi.fn(() => secondTodoItem.id),
+    } as unknown as DataTransfer;
+
+    reorderProjectWorkItemBacklog.mockResolvedValue({
+      status: "success",
+      result: {
+        ...board,
+        backlogRevision: 8,
+        items: [secondTodoItem, { ...created.workItem, position: 2 }],
+      },
+    });
+
+    render(<ProjectWorkItems initialBoard={board} canMutate />);
+
+    const firstCard = screen
+      .getByRole("heading", { name: "Design API" })
+      .closest("li");
+    const secondCard = screen
+      .getByRole("heading", { name: "Write tests" })
+      .closest("li");
+    expect(firstCard).not.toBeNull();
+    expect(secondCard).not.toBeNull();
+
+    fireEvent.dragStart(secondCard!, { dataTransfer });
+    expect(secondCard).toHaveClass("opacity-50");
+    fireEvent.dragOver(firstCard!, { dataTransfer, clientY: 0 });
+    expect(firstCard).toHaveClass("ring-2");
+    fireEvent.drop(firstCard!, { dataTransfer, clientY: 0 });
+
+    await waitFor(() =>
+      expect(reorderProjectWorkItemBacklog).toHaveBeenCalledWith({
+        projectId: board.projectId,
+        expectedBacklogRevision: 7,
+        workItemIds: [secondTodoItem.id, created.workItem.id],
+      }),
+    );
   });
 });

@@ -8,7 +8,7 @@ import type {
   ProjectWorkItemTransitionResponse,
 } from "@repo/contracts";
 import { ArrowDown, ArrowUp, Pencil, Plus, Save } from "lucide-react";
-import { type FormEvent, useState, useTransition } from "react";
+import { type DragEvent, type FormEvent, useState, useTransition } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,14 @@ const STATUS_LABEL: Record<ProjectWorkItemStatus, string> = {
   DONE: "Hoàn tất",
   CANCELED: "Đã hủy",
 };
+
+const STATUS_ORDER: readonly ProjectWorkItemStatus[] = [
+  "TODO",
+  "IN_PROGRESS",
+  "BLOCKED",
+  "DONE",
+  "CANCELED",
+];
 
 const TRANSITIONS: Record<
   ProjectWorkItemStatus,
@@ -314,6 +322,10 @@ export function ProjectWorkItems({
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
+  const [dragOverStatus, setDragOverStatus] =
+    useState<ProjectWorkItemStatus | null>(null);
+  const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
 
   const applyAction = (
     operation: () => Promise<ProjectWorkItemActionResult>,
@@ -402,6 +414,96 @@ export function ProjectWorkItems({
       }),
     );
 
+  const handleDragStart = (
+    event: DragEvent<HTMLLIElement>,
+    item: ProjectWorkItemResponse,
+  ) => {
+    if (!canMutate || TRANSITIONS[item.status].length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", item.id);
+    setDraggedItemId(item.id);
+  };
+
+  const handleDragOver = (
+    event: DragEvent<HTMLElement>,
+    status: ProjectWorkItemStatus,
+    targetItemId?: string,
+  ) => {
+    const item = board.items.find((entry) => entry.id === draggedItemId);
+    if (
+      !canMutate ||
+      !item ||
+      (item.status !== status && !TRANSITIONS[item.status].includes(status)) ||
+      (item.status === status &&
+        (status !== "TODO" || item.id === targetItemId))
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDragOverStatus(status);
+    setDragOverItemId(targetItemId ?? null);
+  };
+
+  const handleDrop = (
+    event: DragEvent<HTMLElement>,
+    status: ProjectWorkItemStatus,
+    targetItemId?: string,
+    insertAfter = false,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const itemId = event.dataTransfer.getData("text/plain") || draggedItemId;
+    const item = board.items.find((entry) => entry.id === itemId);
+    setDraggedItemId(null);
+    setDragOverStatus(null);
+    setDragOverItemId(null);
+
+    if (!canMutate || !item) {
+      return;
+    }
+
+    if (item.status === status) {
+      if (status !== "TODO" || item.id === targetItemId) return;
+
+      const todoItems = board.items
+        .filter((entry) => entry.status === "TODO")
+        .sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
+      const remaining = todoItems.filter((entry) => entry.id !== item.id);
+      const targetIndex = targetItemId
+        ? remaining.findIndex((entry) => entry.id === targetItemId)
+        : remaining.length;
+      if (targetItemId && targetIndex === -1) return;
+      const insertIndex = targetIndex + (insertAfter && targetItemId ? 1 : 0);
+      remaining.splice(insertIndex, 0, item);
+
+      const workItemIds = remaining.map((entry) => entry.id);
+      if (workItemIds.every((id, index) => id === todoItems[index]?.id)) return;
+
+      applyAction(() =>
+        reorderProjectWorkItemBacklog({
+          projectId: board.projectId,
+          expectedBacklogRevision: board.backlogRevision,
+          workItemIds,
+        }),
+      );
+      return;
+    }
+
+    if (!TRANSITIONS[item.status].includes(status)) return;
+
+    changeStatus(
+      item,
+      status,
+      status === "BLOCKED" ? item.blockedReason : undefined,
+    );
+  };
+
   const reorder = (item: ProjectWorkItemResponse, direction: -1 | 1) => {
     const todoItems = board.items
       .filter((entry) => entry.status === "TODO")
@@ -482,61 +584,161 @@ export function ProjectWorkItems({
         </p>
       )}
 
-      {board.items.length === 0 ? (
-        <p className="rounded-2xl border border-dashed px-5 py-8 text-center text-sm text-muted-foreground">
-          Chưa có công việc nào trong Project này.
-        </p>
-      ) : (
-        <ol className="space-y-3">
-          {board.items.map((item) => (
-            <li
-              key={`${item.id}-${item.revision}`}
-              className="flex items-stretch gap-2"
+      <p className="text-sm text-muted-foreground">
+        Kéo thẻ sang cột khác để đổi trạng thái; kéo lên hoặc xuống trong cột
+        “Cần làm” để sắp xếp backlog. Các nút trên thẻ cũng hỗ trợ thao tác
+        không dùng kéo thả.
+      </p>
+      <div className="flex gap-4 overflow-x-auto pb-3">
+        {STATUS_ORDER.map((status) => {
+          const items = board.items
+            .filter((item) => item.status === status)
+            .sort((left, right) => {
+              if (left.position !== null && right.position !== null) {
+                return left.position - right.position;
+              }
+              return left.createdAt.localeCompare(right.createdAt);
+            });
+
+          return (
+            <section
+              key={status}
+              aria-labelledby={`work-items-column-${status}`}
+              className={`w-[min(82vw,20rem)] shrink-0 rounded-2xl border bg-muted/30 p-3 transition-colors ${
+                dragOverStatus === status ? "border-primary bg-primary/5" : ""
+              }`}
             >
-              {canMutate && item.status === "TODO" ? (
-                <div className="flex flex-col justify-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Đưa ${item.title} lên`}
-                    disabled={pending || item.position === 1}
-                    onClick={() => reorder(item, -1)}
-                  >
-                    <ArrowUp aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Đưa ${item.title} xuống`}
-                    disabled={
-                      pending ||
-                      item.position ===
-                        board.items.filter((entry) => entry.status === "TODO")
-                          .length
+              <header className="mb-3 flex items-center justify-between gap-2">
+                <h3 id={`work-items-column-${status}`} className="font-medium">
+                  {STATUS_LABEL[status]}
+                </h3>
+                <span
+                  aria-label={`${items.length} công việc`}
+                  className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground"
+                >
+                  {items.length}
+                </span>
+              </header>
+              <ul
+                aria-label={STATUS_LABEL[status]}
+                className="min-h-32 space-y-3 rounded-xl"
+                onDragOver={(event) => {
+                  const target =
+                    event.target instanceof Element
+                      ? event.target.closest<HTMLLIElement>(
+                          "[data-work-item-id]",
+                        )
+                      : null;
+                  handleDragOver(event, status, target?.dataset.workItemId);
+                }}
+                onDrop={(event) => {
+                  const target =
+                    event.target instanceof Element
+                      ? event.target.closest<HTMLLIElement>(
+                          "[data-work-item-id]",
+                        )
+                      : null;
+                  const bounds = target?.getBoundingClientRect();
+                  handleDrop(
+                    event,
+                    status,
+                    target?.dataset.workItemId,
+                    Boolean(
+                      bounds && event.clientY > bounds.top + bounds.height / 2,
+                    ),
+                  );
+                }}
+                onDragLeave={(event) => {
+                  const target = event.relatedTarget;
+                  if (
+                    !(target instanceof Node) ||
+                    !event.currentTarget.contains(target)
+                  ) {
+                    setDragOverStatus(null);
+                  }
+                }}
+              >
+                {items.map((item) => (
+                  <li
+                    key={`${item.id}-${item.revision}`}
+                    data-work-item-id={item.id}
+                    draggable={canMutate && TRANSITIONS[item.status].length > 0}
+                    title={
+                      canMutate
+                        ? "Kéo sang cột khác để đổi trạng thái hoặc sắp xếp backlog"
+                        : undefined
                     }
-                    onClick={() => reorder(item, 1)}
+                    className={`flex items-stretch gap-1 ${
+                      canMutate && TRANSITIONS[item.status].length > 0
+                        ? "cursor-grab active:cursor-grabbing"
+                        : ""
+                    } ${
+                      dragOverItemId === item.id && draggedItemId !== item.id
+                        ? "rounded-xl ring-2 ring-primary/40"
+                        : ""
+                    } ${draggedItemId === item.id ? "opacity-50" : ""}`}
+                    onDragStart={(event) => handleDragStart(event, item)}
+                    onDragEnd={() => {
+                      setDraggedItemId(null);
+                      setDragOverStatus(null);
+                      setDragOverItemId(null);
+                    }}
                   >
-                    <ArrowDown aria-hidden="true" />
-                  </Button>
-                </div>
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <WorkItemCard
-                  item={item}
-                  projectId={board.projectId}
-                  canMutate={canMutate}
-                  pending={pending}
-                  onChangeStatus={changeStatus}
-                  onError={setError}
-                  onBoardChange={applyBoardResult}
-                />
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+                    {canMutate && item.status === "TODO" ? (
+                      <div className="flex flex-col justify-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Đưa ${item.title} lên`}
+                          disabled={pending || item.position === 1}
+                          onClick={() => reorder(item, -1)}
+                        >
+                          <ArrowUp aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Đưa ${item.title} xuống`}
+                          disabled={
+                            pending ||
+                            item.position ===
+                              board.items.filter(
+                                (entry) => entry.status === "TODO",
+                              ).length
+                          }
+                          onClick={() => reorder(item, 1)}
+                        >
+                          <ArrowDown aria-hidden="true" />
+                        </Button>
+                      </div>
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <WorkItemCard
+                        item={item}
+                        projectId={board.projectId}
+                        canMutate={canMutate}
+                        pending={pending}
+                        onChangeStatus={changeStatus}
+                        onError={setError}
+                        onBoardChange={applyBoardResult}
+                      />
+                    </div>
+                  </li>
+                ))}
+                {items.length === 0 ? (
+                  <li className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                    {status === "TODO" && board.items.length === 0
+                      ? "Chưa có công việc nào trong Project này."
+                      : "Chưa có công việc"}
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </section>
   );
 }
