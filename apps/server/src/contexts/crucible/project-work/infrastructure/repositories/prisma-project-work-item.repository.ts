@@ -481,7 +481,7 @@ export class PrismaProjectWorkItemRepository implements ProjectWorkItemRepositor
   ): Promise<void> {
     if (workItemIds.length === 0) return;
     const cases = workItemIds.map(
-      (id, index) => Prisma.sql`WHEN ${id} THEN ${index + 1}`,
+      (id, index) => Prisma.sql`WHEN ${id} THEN ${index + 1}::integer`,
     );
     await transaction.$executeRaw(Prisma.sql`
       UPDATE "project_work_items"
