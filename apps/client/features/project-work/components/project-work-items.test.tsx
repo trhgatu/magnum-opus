@@ -163,6 +163,15 @@ describe("ProjectWorkItems", () => {
       .closest("li");
     const inProgressColumn = screen.getByRole("list", { name: "Đang làm" });
     expect(todoCard).not.toBeNull();
+    expect(todoCard!.closest("section")).toHaveClass(
+      "h-[min(70vh,36rem)]",
+      "min-h-[24rem]",
+    );
+    expect(inProgressColumn).toHaveClass("flex-1", "overflow-y-auto");
+    expect(inProgressColumn.closest("section")).toHaveClass(
+      "h-[min(70vh,36rem)]",
+      "min-h-[24rem]",
+    );
 
     fireEvent.dragStart(todoCard!, { dataTransfer });
     fireEvent.dragOver(inProgressColumn, { dataTransfer });

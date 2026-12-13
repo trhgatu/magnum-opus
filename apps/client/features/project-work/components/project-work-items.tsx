@@ -488,11 +488,11 @@ export function ProjectWorkItems({
             <section
               key={status}
               aria-labelledby={`work-items-column-${status}`}
-              className={`w-[min(82vw,20rem)] shrink-0 rounded-2xl border bg-muted/30 p-3 transition-colors ${
+              className={`flex h-[min(70vh,36rem)] min-h-[24rem] w-[min(82vw,20rem)] shrink-0 flex-col rounded-2xl border bg-muted/30 p-3 transition-colors ${
                 dragOverStatus === status ? "border-primary bg-primary/5" : ""
               }`}
             >
-              <header className="mb-3 flex items-center justify-between gap-2">
+              <header className="mb-3 flex shrink-0 items-center justify-between gap-2">
                 <h3 id={`work-items-column-${status}`} className="font-medium">
                   {STATUS_LABEL[status]}
                 </h3>
@@ -505,7 +505,7 @@ export function ProjectWorkItems({
               </header>
               <ul
                 aria-label={STATUS_LABEL[status]}
-                className="min-h-32 space-y-3 rounded-xl"
+                className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl"
                 onDragOver={(event) => {
                   const target =
                     event.target instanceof Element
