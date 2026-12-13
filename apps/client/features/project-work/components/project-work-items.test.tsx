@@ -146,8 +146,13 @@ describe("ProjectWorkItems", () => {
       screen.getByRole("heading", { name: "Đang làm" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Đang làm" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Đang làm" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Thao tác trạng thái: Design API",
+      }),
+    ).not.toBeInTheDocument();
 
     const todoCard = screen
       .getByRole("heading", { name: "Design API" })

@@ -217,37 +217,6 @@ function WorkItemCard({
             </div>
           ) : null}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-            {canMutate &&
-              TRANSITIONS[item.status].map((status) => (
-                <Button
-                  key={status}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() =>
-                    onChangeStatus(
-                      item,
-                      status,
-                      status === "BLOCKED" ? blockedReason : undefined,
-                    )
-                  }
-                >
-                  {status === "BLOCKED" ? "Chặn…" : STATUS_LABEL[status]}
-                </Button>
-              ))}
-            {canMutate && item.status === "IN_PROGRESS" ? (
-              <Input
-                aria-label={`Lý do chờ: ${item.title}`}
-                className="h-8 max-w-56"
-                value={blockedReason}
-                onChange={(event) => setBlockedReason(event.target.value)}
-                placeholder="Lý do chờ (tùy chọn)"
-                disabled={pending}
-              />
-            ) : null}
-          </div>
           <details
             className="mt-3 border-t pt-3"
             onToggle={(event) => {
@@ -583,8 +552,7 @@ export function ProjectWorkItems({
 
       <p className="text-sm text-muted-foreground">
         Kéo thẻ sang cột khác để đổi trạng thái; kéo lên hoặc xuống trong cột
-        “Cần làm” để sắp xếp backlog. Các nút trên thẻ cũng hỗ trợ thao tác
-        không dùng kéo thả.
+        “Cần làm” để sắp xếp backlog.
       </p>
       <div className="flex gap-4 overflow-x-auto pb-3">
         {STATUS_ORDER.map((status) => {
