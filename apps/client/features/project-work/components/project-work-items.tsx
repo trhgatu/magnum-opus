@@ -218,9 +218,6 @@ function WorkItemCard({
           ) : null}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs">
-              {STATUS_LABEL[item.status]}
-            </span>
             {canMutate &&
               TRANSITIONS[item.status].map((status) => (
                 <Button
