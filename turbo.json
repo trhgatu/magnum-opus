@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "agentGuidance": false,
   "globalDependencies": [".env", "pnpm-lock.yaml"],
   "globalEnv": [
     "NODE_ENV",

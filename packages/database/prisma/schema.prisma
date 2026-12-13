@@ -25,14 +25,14 @@ model User {
   habits   Habit[]
   routines Routine[]
 
-  projects Project[]
+  projects               Project[]
   integrationConnections IntegrationConnection[]
-  activityFeeds ActivityFeed[]
+  activityFeeds          ActivityFeed[]
 
   chronicleSnapshots ChronicleSnapshot[]
-  gardenSubjects GardenSubject[]
-  gardenEntries GardenEntry[]
-  gardenLanterns GardenLantern[]
+  gardenSubjects     GardenSubject[]
+  gardenEntries      GardenEntry[]
+  gardenLanterns     GardenLantern[]
 
   userRoles               UserRole[]
   notifications           Notification[]
@@ -193,7 +193,8 @@ model OutboxEvent {
   lastError     String?   @map("last_error")
   correlationId String?   @map("correlation_id")
   createdAt     DateTime  @default(now()) @map("created_at")
-  sequence BigInt @default(autoincrement())
+  sequence      BigInt    @default(autoincrement())
+
   @@index([status, availableAt])
   @@index([aggregateId, sequence])
   @@map("outbox_events")
@@ -331,25 +332,25 @@ enum ForgeLifecycleAction {
 // 20261113130000_habit_lifecycle_check_not_null —
 // Prisma không biểu diễn được, đừng bỏ khi sửa model.
 model Habit {
-  id            String              @id @default(uuid())
-  ownerId       String              @map("owner_id")
-  title         String              @db.VarChar(200)
-  description   String?             @db.Text
-  type          HabitType           @default(BUILD) @map("type")
-  frequencyType HabitFrequencyType? @map("frequency_type")
-  frequencyDays Int[]               @default([]) @map("frequency_days")
-  quitStartedAt DateTime?           @map("quit_started_at") @db.Date
-  state HabitState @default(ACTIVE)
-  stateBeforeTrash HabitState? @map("state_before_trash")
-  trashedAt DateTime? @map("trashed_at")
-  revision      Int                 @default(1)
-  createdAt     DateTime            @default(now()) @map("created_at")
-  createdOn     DateTime            @map("created_on") @db.Date
-  updatedAt     DateTime            @updatedAt @map("updated_at")
+  id               String              @id @default(uuid())
+  ownerId          String              @map("owner_id")
+  title            String              @db.VarChar(200)
+  description      String?             @db.Text
+  type             HabitType           @default(BUILD) @map("type")
+  frequencyType    HabitFrequencyType? @map("frequency_type")
+  frequencyDays    Int[]               @default([]) @map("frequency_days")
+  quitStartedAt    DateTime?           @map("quit_started_at") @db.Date
+  state            HabitState          @default(ACTIVE)
+  stateBeforeTrash HabitState?         @map("state_before_trash")
+  trashedAt        DateTime?           @map("trashed_at")
+  revision         Int                 @default(1)
+  createdAt        DateTime            @default(now()) @map("created_at")
+  createdOn        DateTime            @map("created_on") @db.Date
+  updatedAt        DateTime            @updatedAt @map("updated_at")
 
-  owner                User                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  checkIns             HabitCheckIn[]
-  relapses             HabitRelapse[]
+  owner                    User                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  checkIns                 HabitCheckIn[]
+  relapses                 HabitRelapse[]
   routineLinks             RoutineHabit[]
   lifecycleTransitions     HabitLifecycleTransition[]
   scheduleVersions         HabitScheduleVersion[]
@@ -526,19 +527,28 @@ enum ProjectLifecycleAction {
   REOPEN
 }
 
+enum WorkItemStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+  CANCELED
+}
+
 model Project {
-  id String @id @default(uuid())
-  ownerId String @map("owner_id")
-  title String @db.VarChar(200)
-  description String? @db.Text
-  lifecycleState ProjectLifecycleState @default(NOT_STARTED) @map("lifecycle_state")
-  revision Int @default(1)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @map("updated_at")
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  cycles ProjectCycle[]
-  transitions ProjectLifecycleTransition[]
+  id              String                       @id @default(uuid())
+  ownerId         String                       @map("owner_id")
+  title           String                       @db.VarChar(200)
+  description     String?                      @db.Text
+  lifecycleState  ProjectLifecycleState        @default(NOT_STARTED) @map("lifecycle_state")
+  revision        Int                          @default(1)
+  createdAt       DateTime                     @default(now()) @map("created_at")
+  updatedAt       DateTime                     @map("updated_at")
+  owner           User                         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  cycles          ProjectCycle[]
+  transitions     ProjectLifecycleTransition[]
   activitySources ProjectActivitySource[]
+  workItemBacklog ProjectWorkItemBacklog?
 
   @@unique([id, ownerId])
   @@index([ownerId, lifecycleState])
@@ -547,20 +557,20 @@ model Project {
 }
 
 model ProjectCycle {
-  id String @id @default(uuid())
-  projectId String @map("project_id")
-  ownerId String @map("owner_id")
-  cycleNumber Int @map("cycle_number")
-  startedAt DateTime @map("started_at")
-  endedAt DateTime? @map("ended_at")
-  endReason ProjectCycleEndReason? @map("end_reason")
-  closingNote String? @map("closing_note") @db.VarChar(2000)
-  targetEndAt DateTime? @map("target_end_at") @db.Date
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  transitions ProjectLifecycleTransition[]
-  outcomeEntries ProjectCycleOutcomeEntry[]
+  id               String                       @id @default(uuid())
+  projectId        String                       @map("project_id")
+  ownerId          String                       @map("owner_id")
+  cycleNumber      Int                          @map("cycle_number")
+  startedAt        DateTime                     @map("started_at")
+  endedAt          DateTime?                    @map("ended_at")
+  endReason        ProjectCycleEndReason?       @map("end_reason")
+  closingNote      String?                      @map("closing_note") @db.VarChar(2000)
+  targetEndAt      DateTime?                    @map("target_end_at") @db.Date
+  createdAt        DateTime                     @default(now()) @map("created_at")
+  updatedAt        DateTime                     @updatedAt @map("updated_at")
+  project          Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  transitions      ProjectLifecycleTransition[]
+  outcomeEntries   ProjectCycleOutcomeEntry[]
   activitySnapshot CycleActivitySnapshot?
 
   @@unique([projectId, cycleNumber])
@@ -569,35 +579,87 @@ model ProjectCycle {
 }
 
 model ProjectCycleOutcomeEntry {
-  id String @id @default(uuid())
-  cycleId String @map("cycle_id")
-  sequence Int
-  outcome String @db.Text
-  setAt DateTime @map("set_at")
+  id        String   @id @default(uuid())
+  cycleId   String   @map("cycle_id")
+  sequence  Int
+  outcome   String   @db.Text
+  setAt     DateTime @map("set_at")
   createdAt DateTime @default(now()) @map("created_at")
 
   cycle ProjectCycle @relation(fields: [cycleId], references: [id], onDelete: Restrict)
-  
+
   @@unique([cycleId, sequence])
   @@map("project_cycle_outcome_entries")
 }
 
 model ProjectLifecycleTransition {
-  id String @id @default(uuid())
-  projectId String @map("project_id")
-  cycleId String? @map("cycle_id")
-  action ProjectLifecycleAction
-  fromState ProjectLifecycleState @map("from_state")
-  toState ProjectLifecycleState @map("to_state")
-  occurredAt DateTime @map("occurred_at")
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String                 @id @default(uuid())
+  projectId  String                 @map("project_id")
+  cycleId    String?                @map("cycle_id")
+  action     ProjectLifecycleAction
+  fromState  ProjectLifecycleState  @map("from_state")
+  toState    ProjectLifecycleState  @map("to_state")
+  occurredAt DateTime               @map("occurred_at")
+  createdAt  DateTime               @default(now()) @map("created_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  cycle ProjectCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cycle   ProjectCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
 
   @@index([projectId, occurredAt(sort: Desc)])
   @@index([cycleId])
   @@map("project_lifecycle_transitions")
+}
+
+model ProjectWorkItemBacklog {
+  projectId String   @map("project_id")
+  ownerId   String   @map("owner_id")
+  revision  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project   Project           @relation(fields: [projectId, ownerId], references: [id, ownerId], onDelete: Cascade)
+  workItems ProjectWorkItem[]
+
+  @@id([projectId, ownerId])
+  @@map("project_work_item_backlogs")
+}
+
+model ProjectWorkItem {
+  id            String         @id @default(uuid())
+  projectId     String         @map("project_id")
+  ownerId       String         @map("owner_id")
+  title         String         @db.VarChar(200)
+  description   String?        @db.Text
+  status        WorkItemStatus @default(TODO)
+  blockedReason String?        @map("blocked_reason") @db.Text
+  position      Int?
+  revision      Int            @default(1)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  backlog     ProjectWorkItemBacklog      @relation(fields: [projectId, ownerId], references: [projectId, ownerId], onDelete: Cascade)
+  transitions ProjectWorkItemTransition[]
+
+  @@unique([id, projectId, ownerId])
+  @@unique([projectId, ownerId, position])
+  @@index([projectId, ownerId, status, position])
+  @@map("project_work_items")
+}
+
+model ProjectWorkItemTransition {
+  id         String         @id @default(uuid())
+  workItemId String         @map("work_item_id")
+  projectId  String         @map("project_id")
+  ownerId    String         @map("owner_id")
+  fromStatus WorkItemStatus @map("from_status")
+  toStatus   WorkItemStatus @map("to_status")
+  occurredAt DateTime       @map("occurred_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  workItem ProjectWorkItem @relation(fields: [workItemId, projectId, ownerId], references: [id, projectId, ownerId], onDelete: Cascade)
+
+  @@index([workItemId, occurredAt, id])
+  @@map("project_work_item_transitions")
 }
 
 enum ChroniclePeriodType {
@@ -673,18 +735,18 @@ enum ActivityKind {
 }
 
 model IntegrationConnection {
-  id String @id @default(uuid())
-  ownerId String @map("owner_id")
-  provider IntegrationProvider
-  externalAccountId String @map("external_account_id")
-  externalAccountNodeId String? @map("external_account_node_id")
-  displayName String @map("display_name") @db.VarChar(255)
-  credentials String @db.Text
-  status IntegrationConnectionStatus @default(ACTIVE)
-  expiresAt DateTime? @map("expires_at")
-  lastVerifiedAt DateTime @map("last_verified_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                    String                      @id @default(uuid())
+  ownerId               String                      @map("owner_id")
+  provider              IntegrationProvider
+  externalAccountId     String                      @map("external_account_id")
+  externalAccountNodeId String?                     @map("external_account_node_id")
+  displayName           String                      @map("display_name") @db.VarChar(255)
+  credentials           String                      @db.Text
+  status                IntegrationConnectionStatus @default(ACTIVE)
+  expiresAt             DateTime?                   @map("expires_at")
+  lastVerifiedAt        DateTime                    @map("last_verified_at")
+  createdAt             DateTime                    @default(now()) @map("created_at")
+  updatedAt             DateTime                    @updatedAt @map("updated_at")
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
@@ -693,22 +755,22 @@ model IntegrationConnection {
 }
 
 model ActivityFeed {
-  id String @id @default(uuid())
-  ownerId String @map("owner_id")
-  provider ActivityProvider
-  externalAccountId String @map("external_account_id")
-  externalResourceId String @map("external_resource_id")
-  displayName String @map("display_name") @db.VarChar(255)
-  coveredFrom DateTime? @map("covered_from")
-  syncedUntil DateTime? @map("synced_until")
-  lastSyncAt DateTime? @map("last_sync_at")
-  status ActivityFeedStatus @default(ACTIVE)
-  lastErrorCode String? @map("last_error_code") @db.VarChar(64)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                 String             @id @default(uuid())
+  ownerId            String             @map("owner_id")
+  provider           ActivityProvider
+  externalAccountId  String             @map("external_account_id")
+  externalResourceId String             @map("external_resource_id")
+  displayName        String             @map("display_name") @db.VarChar(255)
+  coveredFrom        DateTime?          @map("covered_from")
+  syncedUntil        DateTime?          @map("synced_until")
+  lastSyncAt         DateTime?          @map("last_sync_at")
+  status             ActivityFeedStatus @default(ACTIVE)
+  lastErrorCode      String?            @map("last_error_code") @db.VarChar(64)
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  events ActivityEvent[]
+  owner          User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  events         ActivityEvent[]
   projectSources ProjectActivitySource[]
 
   @@unique([id, ownerId])
@@ -717,13 +779,13 @@ model ActivityFeed {
 }
 
 model ActivityEvent {
-  id String @id @default(uuid())
-  feedId String @map("feed_id")
-  kind ActivityKind
-  occurredAt DateTime @map("occurred_at")
-  quantity Int @default(1)
-  dedupeKey String @map("dedupe_key") @db.VarChar(128)
-  ingestedAt DateTime @default(now()) @map("ingested_at")
+  id         String       @id @default(uuid())
+  feedId     String       @map("feed_id")
+  kind       ActivityKind
+  occurredAt DateTime     @map("occurred_at")
+  quantity   Int          @default(1)
+  dedupeKey  String       @map("dedupe_key") @db.VarChar(128)
+  ingestedAt DateTime     @default(now()) @map("ingested_at")
 
   feed ActivityFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
 
@@ -735,13 +797,13 @@ model ActivityEvent {
 }
 
 model ProjectActivitySource {
-  projectId String @map("project_id")
-  feedId String @map("feed_id")
-  ownerId String @map("owner_id")
-  linkedAt DateTime @default(now()) @map("linked_at")
+  projectId String   @map("project_id")
+  feedId    String   @map("feed_id")
+  ownerId   String   @map("owner_id")
+  linkedAt  DateTime @default(now()) @map("linked_at")
 
-  project Project @relation(fields: [projectId, ownerId], references: [id, ownerId], onDelete: Cascade)
-  feed ActivityFeed @relation(fields: [feedId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  project Project      @relation(fields: [projectId, ownerId], references: [id, ownerId], onDelete: Cascade)
+  feed    ActivityFeed @relation(fields: [feedId, ownerId], references: [id, ownerId], onDelete: Restrict)
 
   @@id([projectId, feedId])
   @@index([feedId])
@@ -749,20 +811,20 @@ model ProjectActivitySource {
 }
 
 model CycleActivitySnapshot {
-  id String @id @default(uuid())
-  cycleId String @unique @map("cycle_id")
-  activeDays Int @map("active_days")
-  pausedActiveDays Int @map("paused_active_days")
-  commits Int
-  prsOpened Int @map("prs_opened")
-  prsMerged Int @map("prs_merged")
-  codingSeconds Int? @map("coding_seconds")
-  lastActivityAt DateTime? @map("last_activity_at")
-  days Json
-  sources Json
-  timeZone String @map("time_zone") @db.VarChar(64)
-  dataUntil DateTime? @map("data_until")
-  capturedAt DateTime @default(now()) @map("captured_at")
+  id               String    @id @default(uuid())
+  cycleId          String    @unique @map("cycle_id")
+  activeDays       Int       @map("active_days")
+  pausedActiveDays Int       @map("paused_active_days")
+  commits          Int
+  prsOpened        Int       @map("prs_opened")
+  prsMerged        Int       @map("prs_merged")
+  codingSeconds    Int?      @map("coding_seconds")
+  lastActivityAt   DateTime? @map("last_activity_at")
+  days             Json
+  sources          Json
+  timeZone         String    @map("time_zone") @db.VarChar(64)
+  dataUntil        DateTime? @map("data_until")
+  capturedAt       DateTime  @default(now()) @map("captured_at")
 
   cycle ProjectCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
 
@@ -781,21 +843,22 @@ enum GardenVariant {
 }
 
 model GardenSubject {
-  id String @id @default(uuid())
-  ownerId String @map("owner_id")
-  subjectKind GardenSubjectKind @map("subject_kind")
-  subjectId String @map("subject_id")
-  variant GardenVariant
-  nameAtPlanting String @map("name_at_planting")
-  name String
+  id             String            @id @default(uuid())
+  ownerId        String            @map("owner_id")
+  subjectKind    GardenSubjectKind @map("subject_kind")
+  subjectId      String            @map("subject_id")
+  variant        GardenVariant
+  nameAtPlanting String            @map("name_at_planting")
+  name           String
   simVersion     Int               @map("sim_version")
-  entries GardenEntry[]
+  entries        GardenEntry[]
   plantedOn      DateTime          @map("planted_on") @db.Date
-  hiddenAt DateTime? @map("hidden_at")
-  bedId String? @map("bed_id")
-  bedName String? @map("bed_name")
-  createdAt DateTime @default(now()) @map("created_at")
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  hiddenAt       DateTime?         @map("hidden_at")
+  bedId          String?           @map("bed_id")
+  bedName        String?           @map("bed_name")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  owner          User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
   @@unique([subjectKind, subjectId])
   @@unique([id, ownerId])
   @@index([ownerId])
@@ -841,19 +904,19 @@ enum GardenMark {
 }
 
 model GardenEntry {
-  id String @id @default(uuid())
-  ownerId String @map("owner_id")
-  subjectId String? @map("subject_id")
-  kind GardenEntryKind
-  mark GardenMark?
-  detail Json?
-  occurredOn DateTime @map("occurred_on") @db.Date
-  sourceEventId String @unique @map("source_event_id")
-  sourceRef String? @map("source_ref")
-  recordedAt DateTime @default(now()) @map("recorded_at")
-  sequence BigInt @default(autoincrement())
+  id            String          @id @default(uuid())
+  ownerId       String          @map("owner_id")
+  subjectId     String?         @map("subject_id")
+  kind          GardenEntryKind
+  mark          GardenMark?
+  detail        Json?
+  occurredOn    DateTime        @map("occurred_on") @db.Date
+  sourceEventId String          @unique @map("source_event_id")
+  sourceRef     String?         @map("source_ref")
+  recordedAt    DateTime        @default(now()) @map("recorded_at")
+  sequence      BigInt          @default(autoincrement())
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade )
+  owner   User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   subject GardenSubject? @relation(fields: [subjectId, ownerId], references: [id, ownerId], onDelete: Cascade)
 
   @@index([ownerId, occurredOn])

@@ -2,6 +2,7 @@ import type {
   CycleActivitySnapshotResponse,
   ProjectCycleResponse,
   ProjectResponse,
+  ProjectWorkItemBoardResponse,
 } from "@repo/contracts";
 import type { User } from "@repo/types";
 import type { Metadata } from "next";
@@ -14,6 +15,7 @@ import {
   getProject,
 } from "@/features/project/api/project";
 import { ProjectDetail } from "@/features/project/components/project-detail";
+import { getProjectWorkItems } from "@/features/project-work/api/project-work-item";
 import { ProjectResumeInline } from "@/features/project/components/project-inline-fields";
 import {
   getCycleSnapshots,
@@ -47,22 +49,26 @@ export default async function ProjectDetailPage({
   // phần hoạt động báo lỗi, phần còn lại của trang vẫn hiện.
   const activity = getProjectActivity(id).catch(() => null);
   let project: ProjectResponse;
+  let workItemBoard: ProjectWorkItemBoardResponse;
   let closedCycles: ProjectCycleResponse[] | null;
   let snapshots: CycleActivitySnapshotResponse[] | null;
   let user: User;
 
   try {
-    [project, closedCycles, snapshots, user] = await Promise.all([
-      getProject(id),
-      // Lịch sử chỉ đọc, không phải đường chính của trang: lỗi tạm thời ở
-      // đây (5xx/timeout) chỉ làm mục "Những vòng đã khép" báo lỗi, không
-      // kéo sập cả trang. Project không tồn tại thì getProject đã 404 song
-      // song nên vẫn ra notFound() như cũ.
-      getClosedProjectCycles(id).catch(() => null),
-      // Phần phụ của lịch sử: lỗi thì các vòng chỉ thiếu mục hoạt động.
-      getCycleSnapshots(id).catch(() => null),
-      getCurrentUser(),
-    ]);
+    [project, workItemBoard, closedCycles, snapshots, user] = await Promise.all(
+      [
+        getProject(id),
+        getProjectWorkItems(id),
+        // Lịch sử chỉ đọc, không phải đường chính của trang: lỗi tạm thời ở
+        // đây (5xx/timeout) chỉ làm mục "Những vòng đã khép" báo lỗi, không
+        // kéo sập cả trang. Project không tồn tại thì getProject đã 404 song
+        // song nên vẫn ra notFound() như cũ.
+        getClosedProjectCycles(id).catch(() => null),
+        // Phần phụ của lịch sử: lỗi thì các vòng chỉ thiếu mục hoạt động.
+        getCycleSnapshots(id).catch(() => null),
+        getCurrentUser(),
+      ],
+    );
   } catch (error) {
     if (
       error instanceof ApiError &&
@@ -91,6 +97,7 @@ export default async function ProjectDetailPage({
   return (
     <ProjectDetail
       project={project}
+      workItemBoard={workItemBoard}
       closedCycles={closedCycles}
       timeZone={user.timeZone}
       activity={

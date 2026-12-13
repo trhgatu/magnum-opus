@@ -19,6 +19,7 @@ export * from './garden/garden.js';
 export * from './routine/routine.js';
 export * from './today/today.js';
 export * from './project/project.js';
+export * from './project-work/project-work-item.js';
 export * from './chronicle/chronicle.js';
 export * from './integration/github.js';
 export * from './integration/wakatime.js';

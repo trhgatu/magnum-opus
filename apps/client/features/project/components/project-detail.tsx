@@ -1,4 +1,8 @@
-import type { ProjectCycleResponse, ProjectResponse } from "@repo/contracts";
+import type {
+  ProjectCycleResponse,
+  ProjectResponse,
+  ProjectWorkItemBoardResponse,
+} from "@repo/contracts";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -14,6 +18,7 @@ import {
 } from "@/features/project/components/project-inline-fields";
 import { ProjectClosedCycles } from "@/features/project/components/project-closed-cycles";
 import { ProjectCycleStrip } from "@/features/project/components/project-cycle-strip";
+import { ProjectWorkItems } from "@/features/project-work/components/project-work-items";
 import { todayInTimeZone } from "@/features/project/lib/cycle-dates";
 
 const STATE_LABEL: Record<ProjectResponse["lifecycleState"], string> = {
@@ -26,6 +31,7 @@ const STATE_LABEL: Record<ProjectResponse["lifecycleState"], string> = {
 
 export function ProjectDetail({
   project,
+  workItemBoard,
   closedCycles,
   timeZone,
   activity,
@@ -34,6 +40,7 @@ export function ProjectDetail({
   sourcesAction,
 }: {
   project: ProjectResponse;
+  workItemBoard: ProjectWorkItemBoardResponse;
   /** null khi không tải được — xem page.tsx. */
   closedCycles: ProjectCycleResponse[] | null;
   timeZone: string;
@@ -119,6 +126,16 @@ export function ProjectDetail({
         cycles={closedCycles}
         timeZone={timeZone}
         activityByCycle={closedCycleActivity}
+      />
+      <ProjectWorkItems
+        key={`${workItemBoard.projectId}-${workItemBoard.backlogRevision}-${workItemBoard.items
+          .map((item) => `${item.id}-${item.revision}`)
+          .join(",")}`}
+        initialBoard={workItemBoard}
+        canMutate={
+          project.lifecycleState !== "STOPPED" &&
+          project.lifecycleState !== "COMPLETED"
+        }
       />
 
       <footer className="flex flex-wrap justify-end gap-2 border-t pt-4 font-mono text-xs text-muted-foreground">
