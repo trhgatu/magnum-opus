@@ -44,15 +44,16 @@ Mỗi domain đi qua các giai đoạn theo thứ tự:
 
 ## Trạng thái theo domain
 
-| Domain                                                            | overview | requirements | business-rules | state-model | use-cases | traceability |
-| ----------------------------------------------------------------- | -------- | ------------ | -------------- | ----------- | --------- | ------------ |
-| [Journal](contexts/reflection/journal/01-ba-overview.md)          | Xong     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         |
-| Mood                                                              | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         |
-| Memory                                                            | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         |
-| Habit & Routine (Forge)                                           | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         |
-| [Project (Crucible)](contexts/crucible/project/01-ba-overview.md) | Xong     | Xong         | Xong           | Xong        | Xong      | Chưa         |
-| [Garden](contexts/garden/01-ba-overview.md)                       | Nháp     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         |
+| Domain                                                            | overview | requirements | business-rules | state-model | use-cases | product-spec | domain-analysis | api-contract | database-schema | traceability |
+| ----------------------------------------------------------------- | -------- | ------------ | -------------- | ----------- | --------- | ------------ | --------------- | ------------ | --------------- | ------------ |
+| [Journal](contexts/reflection/journal/01-ba-overview.md)          | Xong     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Mood                                                              | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Memory                                                            | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Habit & Routine (Forge)                                           | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| [Project (Crucible)](contexts/crucible/project/01-ba-overview.md) | Xong     | Xong         | Xong           | Xong        | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
+| [Project Work](contexts/crucible/project-work/01-ba-overview.md)  | Xong     | Xong         | Xong           | Trong spec  | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
+| [Garden](contexts/garden/01-ba-overview.md)                       | Nháp     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
 
-Cập nhật bảng này mỗi khi một file mới được thêm cho một domain.
+Cập nhật bảng này mỗi khi một file mới được thêm cho một domain. Project Work API contract và database schema đã được duyệt; implementation đã bắt đầu. Migration đã được tạo nhưng chưa áp dụng vào database.
 
-`Project (Crucible)` đi theo pipeline mở rộng hơn 6 file gốc ở trên (`product/ba/contexts/crucible/project/01`–`08`: BA Overview → Lifecycle & Behavior Analysis → Functional Requirements & Business Rules → Use Cases & Acceptance Criteria → Product Specification → Domain Analysis → API Contract → Database Schema). Cấu trúc `product/ba/contexts/<context>/<module>/` này mới hơn `domains/<domain>/` mô tả ở mục "Cấu trúc" bên trên; mục đó chưa được cập nhật theo pipeline mới.
+`Project (Crucible)` và `Project Work` đi theo pipeline mở rộng hơn 6 file gốc ở trên. Project có tài liệu 01–08; Project Work có BA Overview → Requirements & Business Rules → Use Cases & Acceptance Criteria → Product Specification → Domain Analysis → API Contract → Database Schema. Cấu trúc `product/ba/contexts/<context>/<module>/` này mới hơn `domains/<domain>/` mô tả ở mục "Cấu trúc" bên trên; mục đó chưa được cập nhật theo pipeline mới. API contract và schema Project Work đã được duyệt; migration hiện có trong source nhưng chưa áp dụng vào database.

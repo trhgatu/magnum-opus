@@ -453,6 +453,46 @@ export const Errors = {
     translationKey: 'exceptions.project.deletion.not.allowed',
     statusCode: 409,
   },
+  INVALID_PROJECT_WORK_ITEM_TITLE: {
+    code: 'INVALID_PROJECT_WORK_ITEM_TITLE',
+    translationKey: 'exceptions.project.work.item.title.invalid',
+    statusCode: 400,
+  },
+  PROJECT_WORK_ITEM_BACKLOG_ORDER_INVALID: {
+    code: 'PROJECT_WORK_ITEM_BACKLOG_ORDER_INVALID',
+    translationKey: 'exceptions.project.work.item.backlog.order.invalid',
+    statusCode: 400,
+  },
+  PROJECT_WORK_ITEM_NOT_FOUND: {
+    code: 'PROJECT_WORK_ITEM_NOT_FOUND',
+    translationKey: 'exceptions.project.work.item.not.found',
+    statusCode: 404,
+  },
+  PROJECT_WORK_ITEM_REVISION_CONFLICT: {
+    code: 'PROJECT_WORK_ITEM_REVISION_CONFLICT',
+    translationKey: 'exceptions.project.work.item.revision.conflict',
+    statusCode: 409,
+  },
+  PROJECT_WORK_ITEM_BACKLOG_REVISION_CONFLICT: {
+    code: 'PROJECT_WORK_ITEM_BACKLOG_REVISION_CONFLICT',
+    translationKey: 'exceptions.project.work.item.backlog.revision.conflict',
+    statusCode: 409,
+  },
+  INVALID_PROJECT_WORK_ITEM_TRANSITION: {
+    code: 'INVALID_PROJECT_WORK_ITEM_TRANSITION',
+    translationKey: 'exceptions.project.work.item.transition.invalid',
+    statusCode: 409,
+  },
+  PROJECT_WORK_ITEM_MUTATION_NOT_ALLOWED_FOR_PROJECT_STATE: {
+    code: 'PROJECT_WORK_ITEM_MUTATION_NOT_ALLOWED_FOR_PROJECT_STATE',
+    translationKey: 'exceptions.project.work.item.project.state.read.only',
+    statusCode: 409,
+  },
+  INVALID_PROJECT_WORK_ITEM_BLOCKED_REASON: {
+    code: 'INVALID_PROJECT_WORK_ITEM_BLOCKED_REASON',
+    translationKey: 'exceptions.project.work.item.blocked.reason.invalid',
+    statusCode: 400,
+  },
 
   // Chronicle
   CHRONICLE_INVALID_MONTH: {

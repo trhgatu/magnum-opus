@@ -61,6 +61,38 @@ describe('Project (E2E)', () => {
       .expect(HttpStatus.UNAUTHORIZED);
   });
 
+  it('reorders Project Work backlog items', async () => {
+    const owner = as(ownerToken);
+    const project = await owner
+      .post('/projects')
+      .send({ title: 'Order backlog items' })
+      .expect(HttpStatus.CREATED);
+    const projectId = project.body.id as string;
+    const first = await owner
+      .post(`/projects/${projectId}/work-items`)
+      .send({ title: 'First item' })
+      .expect(HttpStatus.CREATED);
+    const second = await owner
+      .post(`/projects/${projectId}/work-items`)
+      .send({ title: 'Second item' })
+      .expect(HttpStatus.CREATED);
+
+    const reordered = await owner
+      .put(`/projects/${projectId}/work-items/backlog/order`)
+      .send({
+        expectedBacklogRevision: second.body.backlogRevision,
+        workItemIds: [second.body.workItem.id, first.body.workItem.id],
+      })
+      .expect(HttpStatus.OK);
+
+    expect(reordered.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: second.body.workItem.id, position: 1 }),
+        expect.objectContaining({ id: first.body.workItem.id, position: 2 }),
+      ]),
+    );
+  });
+
   it('runs a private Project through its lifecycle with V1.1 cycle flexibility', async () => {
     const owner = as(ownerToken);
 

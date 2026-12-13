@@ -20,8 +20,16 @@ export class PrismaProjectRepository implements ProjectRepository {
   public async create(project: Project): Promise<void> {
     const raw = PrismaProjectMapper.toPersistence(project);
 
-    await this.prisma.project.create({
-      data: raw.project,
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.project.create({
+        data: raw.project,
+      });
+      await transaction.projectWorkItemBacklog.create({
+        data: {
+          projectId: raw.project.id,
+          ownerId: raw.project.ownerId,
+        },
+      });
     });
   }
 

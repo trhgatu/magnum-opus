@@ -43,7 +43,7 @@ src/client.ts
 
 Không sửa migration đã chạy ở shared environment. Tạo migration mới. Check constraint business-critical như Mood intensity được ghi rõ trong SQL vì Prisma schema chưa biểu diễn mọi database constraint.
 
-Seed phải idempotent cho role, permission, menu và bootstrap admin. “Idempotent” nghĩa chạy lại không tạo duplicate. Seed cố ý không reset password admin đã tồn tại; reset password và seed success là hai việc khác nhau.
+Seed phải idempotent cho role, permission, menu, bootstrap admin và dữ liệu mẫu Project Work. Dữ liệu Project Work chỉ được thêm khi có seed admin và môi trường không phải test hoặc production; các ID ổn định giúp chạy lại không tạo duplicate và không ghi đè thay đổi của developer. Seed cố ý không reset password admin đã tồn tại; reset password và seed success là hai việc khác nhau.
 
 ## `@repo/types`
 

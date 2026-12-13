@@ -12,6 +12,140 @@ if (!connectionString) {
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
+const seedDevelopmentProjectWork = async (ownerId: string) => {
+  const projectId = '00000000-0000-4000-8000-000000000001';
+  const items = [
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      title: 'Hoàn thiện trải nghiệm backlog',
+      description: 'Sắp xếp các công việc cần thực hiện tiếp theo.',
+      status: 'TODO' as const,
+      blockedReason: null,
+      position: 1,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      title: 'Bổ sung kiểm thử đồng thời',
+      description: 'Kiểm tra revision khi nhiều thay đổi xảy ra cùng lúc.',
+      status: 'TODO' as const,
+      blockedReason: null,
+      position: 2,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000004',
+      title: 'Xây dựng API Work Item',
+      description: 'Tạo, cập nhật và chuyển trạng thái công việc.',
+      status: 'IN_PROGRESS' as const,
+      blockedReason: null,
+      position: null,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000005',
+      title: 'Xác thực luồng đồng bộ dữ liệu',
+      description: 'Đảm bảo danh sách công việc luôn nhất quán.',
+      status: 'BLOCKED' as const,
+      blockedReason: 'Chờ xác nhận hành vi khi dữ liệu bị thay đổi đồng thời.',
+      position: null,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000006',
+      title: 'Chốt hợp đồng API',
+      description: 'Hoàn tất request, response và quy ước lỗi.',
+      status: 'DONE' as const,
+      blockedReason: null,
+      position: null,
+    },
+  ];
+
+  await prisma.project.upsert({
+    where: { id: projectId },
+    update: {},
+    create: {
+      id: projectId,
+      ownerId,
+      title: 'Phát triển Project Work',
+      description:
+        'Không gian mẫu để khám phá backlog, trạng thái công việc và lịch sử thay đổi.',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+
+  await prisma.projectWorkItemBacklog.upsert({
+    where: {
+      projectId_ownerId: { projectId, ownerId },
+    },
+    update: {},
+    create: { projectId, ownerId },
+  });
+
+  for (const item of items) {
+    await prisma.projectWorkItem.upsert({
+      where: { id: item.id },
+      update: {},
+      create: {
+        ...item,
+        projectId,
+        ownerId,
+      },
+    });
+  }
+
+  const now = Date.now();
+  await prisma.projectWorkItemTransition.createMany({
+    skipDuplicates: true,
+    data: [
+      {
+        id: '00000000-0000-4000-8000-000000000011',
+        workItemId: items[2].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'IN_PROGRESS',
+        occurredAt: new Date(now - 2 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000012',
+        workItemId: items[3].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'IN_PROGRESS',
+        occurredAt: new Date(now - 3 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000013',
+        workItemId: items[3].id,
+        projectId,
+        ownerId,
+        fromStatus: 'IN_PROGRESS',
+        toStatus: 'BLOCKED',
+        occurredAt: new Date(now - 1 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000014',
+        workItemId: items[4].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'IN_PROGRESS',
+        occurredAt: new Date(now - 5 * 24 * 60 * 60 * 1000),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000015',
+        workItemId: items[4].id,
+        projectId,
+        ownerId,
+        fromStatus: 'IN_PROGRESS',
+        toStatus: 'DONE',
+        occurredAt: new Date(now - 4 * 24 * 60 * 60 * 1000),
+      },
+    ],
+  });
+
+  console.log('Seeded development Project Work sample data.');
+};
+
 // Seeding a production database must be an explicit, deliberate action.
 if (
   process.env.NODE_ENV === 'production' &&
@@ -239,6 +373,13 @@ async function main() {
         roleId: adminRole.id,
       },
     });
+
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      process.env.NODE_ENV !== 'test'
+    ) {
+      await seedDevelopmentProjectWork(adminUserId);
+    }
   }
 
   // 5. Seed Dynamic Menus with matching PERMISSIONS.

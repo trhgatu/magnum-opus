@@ -22,6 +22,7 @@ Handbook này giải thích cách Magnum Opus được tổ chức và chạy. N
 | [10 — Bản đồ file](10-file-map.md)                                | Mở một file bất kỳ thì biết nó thuộc vùng nào, được ai gọi và được phép phụ thuộc vào đâu?       |
 | [11 — Cách xây module](11-building-a-module.md)                   | Viết một vertical slice mới theo thứ tự nào, kiểm tra gì ở mỗi bước và tránh lỗi gì?             |
 | [12 — Garden](modules/garden.md)                                  | Garden nhận sự kiện từ module khác, ghi sổ và dựng vườn thế nào?                                 |
+| [Project Work — Technical Design](modules/project-work.md)        | Technical direction cho capability Work Item/backlog dựa trên baseline sản phẩm đã chấp nhận.    |
 
 ## Bản đồ repository
 

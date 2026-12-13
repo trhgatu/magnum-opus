@@ -332,8 +332,9 @@ export function ProjectLifecycleControls({
                 <AlertDialogTitle>Xóa vĩnh viễn Project này?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Project sẽ biến mất khỏi Magnum Opus và không thể khôi phục.
-                  Chỉ những Project chưa từng có Project Cycle nào mới thực sự
-                  xóa được.
+                  Toàn bộ công việc và lịch sử trạng thái cũng sẽ bị xóa cùng
+                  Project. Chỉ những Project chưa từng có Project Cycle nào mới
+                  thực sự xóa được.
                 </AlertDialogDescription>
               </AlertDialogHeader>
 

@@ -12,7 +12,11 @@ import { PrismaProjectRepository } from './prisma-project.repository';
 describe('PrismaProjectRepository', () => {
   const transactionClient = {
     project: {
+      create: jest.fn(),
       updateMany: jest.fn(),
+    },
+    projectWorkItemBacklog: {
+      create: jest.fn(),
     },
     projectCycle: {
       upsert: jest.fn(),
@@ -58,13 +62,13 @@ describe('PrismaProjectRepository', () => {
     Project.create({ ownerId: 'owner-id', title: 'Build Magnum Opus' });
 
   describe('create', () => {
-    it('persists a freshly created Project with no Cycles, outside a transaction', async () => {
+    it('creates the Project and its empty Work Item backlog atomically', async () => {
       const project = createProject();
 
       await repository.create(project);
 
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-      expect(projectModel.create).toHaveBeenCalledWith({
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(transactionClient.project.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           id: project.id,
           ownerId: 'owner-id',
@@ -72,6 +76,14 @@ describe('PrismaProjectRepository', () => {
           lifecycleState: 'NOT_STARTED',
           revision: 1,
         }),
+      });
+      expect(
+        transactionClient.projectWorkItemBacklog.create,
+      ).toHaveBeenCalledWith({
+        data: {
+          projectId: project.id,
+          ownerId: 'owner-id',
+        },
       });
     });
   });
