@@ -20,17 +20,19 @@ import { ProjectWorkItems } from "./project-work-items";
 const {
   changeProjectWorkItemStatus,
   createProjectWorkItem,
+  getProjectWorkItemHistory,
   reorderProjectWorkItemBacklog,
 } = vi.hoisted(() => ({
   changeProjectWorkItemStatus: vi.fn(),
   createProjectWorkItem: vi.fn(),
+  getProjectWorkItemHistory: vi.fn(),
   reorderProjectWorkItemBacklog: vi.fn(),
 }));
 
 vi.mock("@/features/project-work/actions/project-work-item", () => ({
   changeProjectWorkItemStatus,
   createProjectWorkItem,
-  getProjectWorkItemHistory: vi.fn(),
+  getProjectWorkItemHistory,
   reorderProjectWorkItemBacklog,
   updateProjectWorkItem: vi.fn(),
 }));
@@ -153,6 +155,8 @@ describe("ProjectWorkItems", () => {
         name: "Thao tác trạng thái: Design API",
       }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("Lịch sử trạng thái")).not.toBeInTheDocument();
+    expect(getProjectWorkItemHistory).not.toHaveBeenCalled();
 
     const todoCard = screen
       .getByRole("heading", { name: "Design API" })

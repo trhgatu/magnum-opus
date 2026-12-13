@@ -5,7 +5,6 @@ import type {
   ProjectWorkItemMutationResponse,
   ProjectWorkItemResponse,
   ProjectWorkItemStatus,
-  ProjectWorkItemTransitionResponse,
 } from "@repo/contracts";
 import { ArrowDown, ArrowUp, Pencil, Plus, Save } from "lucide-react";
 import { type DragEvent, type FormEvent, useState, useTransition } from "react";
@@ -19,7 +18,6 @@ import {
   type ProjectWorkItemActionResult,
   changeProjectWorkItemStatus,
   createProjectWorkItem,
-  getProjectWorkItemHistory,
   reorderProjectWorkItemBacklog,
   updateProjectWorkItem,
 } from "@/features/project-work/actions/project-work-item";
@@ -78,12 +76,6 @@ function WorkItemCard({
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description ?? "");
   const [blockedReason, setBlockedReason] = useState(item.blockedReason ?? "");
-  const [history, setHistory] = useState<
-    ProjectWorkItemTransitionResponse[] | null
-  >(null);
-  const [historyTotal, setHistoryTotal] = useState(0);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [historyPending, setHistoryPending] = useState(false);
   const [saving, startSaving] = useTransition();
 
   const save = (event: FormEvent<HTMLFormElement>) => {
@@ -104,25 +96,6 @@ function WorkItemCard({
       setEditing(false);
       onBoardChange(result.result);
     });
-  };
-
-  const loadHistory = async (page = 1) => {
-    setHistoryError(null);
-    setHistoryPending(true);
-    const result = await getProjectWorkItemHistory({
-      projectId,
-      workItemId: item.id,
-      page,
-    });
-    setHistoryPending(false);
-    if (!("data" in result)) {
-      setHistoryError(result.message);
-      return;
-    }
-    setHistory((current) =>
-      page === 1 ? result.data : [...(current ?? []), ...result.data],
-    );
-    setHistoryTotal(result.total);
   };
 
   return (
@@ -216,60 +189,6 @@ function WorkItemCard({
               ) : null}
             </div>
           ) : null}
-
-          <details
-            className="mt-3 border-t pt-3"
-            onToggle={(event) => {
-              if (event.currentTarget.open && history === null) {
-                void loadHistory();
-              }
-            }}
-          >
-            <summary className="cursor-pointer text-sm text-muted-foreground">
-              Lịch sử trạng thái
-            </summary>
-            {historyPending ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Đang tải lịch sử…
-              </p>
-            ) : null}
-            {historyError ? (
-              <p className="mt-2 text-sm text-destructive">{historyError}</p>
-            ) : null}
-            {history && history.length > 0 ? (
-              <ol className="mt-2 space-y-1 text-sm text-muted-foreground">
-                {history.map((transition) => (
-                  <li key={transition.id}>
-                    {STATUS_LABEL[transition.fromStatus]} →{" "}
-                    {STATUS_LABEL[transition.toStatus]} ·{" "}
-                    {new Intl.DateTimeFormat("vi-VN", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }).format(new Date(transition.occurredAt))}
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-            {history?.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Chưa có thay đổi trạng thái.
-              </p>
-            ) : null}
-            {history && history.length < historyTotal ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="mt-2"
-                disabled={historyPending}
-                onClick={() =>
-                  void loadHistory(Math.floor(history.length / 20) + 1)
-                }
-              >
-                Tải thêm lịch sử
-              </Button>
-            ) : null}
-          </details>
         </>
       )}
     </article>
