@@ -656,7 +656,7 @@ model ProjectWorkItemTransition {
   occurredAt DateTime       @map("occurred_at")
   createdAt  DateTime       @default(now()) @map("created_at")
 
-  workItem ProjectWorkItem @relation(fields: [workItemId, projectId, ownerId], references: [id, projectId, ownerId], onDelete: Cascade)
+  workItem ProjectWorkItem @relation(fields: [workItemId, projectId, ownerId], references: [id, projectId, ownerId], onDelete: Cascade, map: "project_work_item_transitions_work_item_id_project_id_owner_id_")
 
   @@index([workItemId, occurredAt, id])
   @@map("project_work_item_transitions")
