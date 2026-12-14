@@ -70,10 +70,21 @@ describe("ProjectCycleStrip", () => {
       screen.getByText("3 vòng · từ 1 tháng 10, 2026"),
     ).toBeInTheDocument();
     expect(items()).toEqual([
-      "Cycle 101/10 – 12/10 · Hoàn thành",
-      "Cycle 213/10 – 20/10 · Dừng",
-      "Cycle 329/10 → dự kiến 30/11 · đang chạy · ngày 5",
+      "Cycle 101/10 – 12/10",
+      "Cycle 213/10 – 20/10",
+      "Cycle 329/10 → dự kiến 30/11 · ngày 5",
     ]);
+    expect(screen.queryByText(/Hoàn thành|Dừng|đang chạy/)).toBeNull();
+    const [completedCycle, stoppedCycle, openCycle] = within(
+      screen.getByRole("list"),
+    ).getAllByRole("listitem");
+    const colorBar = (item: HTMLElement) => item.querySelector("span");
+    expect(colorBar(completedCycle!)).toHaveClass("bg-ember/35");
+    expect(colorBar(stoppedCycle!)).toHaveClass(
+      "border-trace-missed",
+      "border-dashed",
+    );
+    expect(colorBar(openCycle!)).toHaveClass("bg-ember");
   });
 
   it("sizes each cycle by its days", () => {
@@ -104,7 +115,13 @@ describe("ProjectCycleStrip", () => {
       />,
     );
 
-    expect(items()).toEqual(["Cycle 1từ 01/11 · tạm dừng · ngày 2"]);
+    expect(items()).toEqual(["Cycle 1từ 01/11 · ngày 2"]);
+    expect(screen.queryByText(/tạm dừng|đang chạy/)).toBeNull();
+    expect(
+      within(screen.getByRole("list"))
+        .getByRole("listitem")
+        .querySelector("span"),
+    ).toHaveClass("border-ember", "border-dashed", "bg-ember/10");
   });
 
   it("renders nothing for a Project that never started", () => {

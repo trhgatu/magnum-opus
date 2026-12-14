@@ -105,6 +105,7 @@ export function ProjectDetail({
             <ProjectLifecycleControlsInline />
           </div>
         </header>
+        {activityNotes}
         <ProjectDetailTabs
           workCount={workItemBoard.items.length}
           lifecycleSummary={cycleSummary}
@@ -122,7 +123,6 @@ export function ProjectDetail({
           }
           lifecycleContent={
             <div className="flex flex-col gap-6">
-              {activityNotes}
               {closedCycles ? (
                 <ProjectCycleStrip
                   closedCycles={closedCycles}

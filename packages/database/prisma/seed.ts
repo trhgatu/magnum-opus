@@ -20,11 +20,11 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
   const cycle1Id = '00000000-0000-4000-8000-000000000021';
   const cycle2Id = '00000000-0000-4000-8000-000000000022';
   const cycle3Id = '00000000-0000-4000-8000-000000000023';
-  const cycle1Start = daysAgo(70);
-  const cycle1End = daysAgo(55);
-  const cycle2Start = daysAgo(50);
-  const cycle2Pause = daysAgo(43);
-  const cycle2End = daysAgo(36);
+  const cycle1Start = daysAgo(370);
+  const cycle1End = daysAgo(365);
+  const cycle2Start = daysAgo(360);
+  const cycle2Pause = daysAgo(355);
+  const cycle2End = daysAgo(350);
   const cycle3Start = daysAgo(30);
   const cycle3Pause = daysAgo(15);
   const cycle3Resume = daysAgo(13);
@@ -111,9 +111,9 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
     update: {
       title: 'Phát triển Project Work',
       description:
-        'Project mẫu có backlog Kanban, ba Cycle, lịch sử outcome và hoạt động GitHub/WakaTime để khám phá toàn bộ trang chi tiết.',
+        'Project mẫu có backlog Kanban, 25 Cycle đã khép, một Cycle đang chạy và hoạt động GitHub/WakaTime để thử giao diện cùng phân trang lịch sử.',
       lifecycleState: 'ACTIVE',
-      revision: 9,
+      revision: 55,
       createdAt: cycle1Start,
       updatedAt: now,
     },
@@ -122,12 +122,32 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       ownerId,
       title: 'Phát triển Project Work',
       description:
-        'Project mẫu có backlog Kanban, ba Cycle, lịch sử outcome và hoạt động GitHub/WakaTime để khám phá toàn bộ trang chi tiết.',
+        'Project mẫu có backlog Kanban, 25 Cycle đã khép, một Cycle đang chạy và hoạt động GitHub/WakaTime để thử giao diện cùng phân trang lịch sử.',
       lifecycleState: 'ACTIVE',
-      revision: 9,
+      revision: 55,
       createdAt: cycle1Start,
       updatedAt: now,
     },
+  });
+
+  const generatedClosedCycles = Array.from({ length: 23 }, (_, index) => {
+    const cycleNumber = index + 3;
+    const startedAt = daysAgo(350 - index * 10);
+    const endedAt = daysAgo(345 - index * 10);
+    const endReason = cycleNumber % 2 === 0 ? 'COMPLETED' : 'STOPPED';
+
+    return {
+      id: `00000000-0000-4000-8000-${String(1000 + cycleNumber).padStart(12, '0')}`,
+      cycleNumber,
+      startedAt,
+      endedAt,
+      endReason,
+      closingNote:
+        cycleNumber % 3 === 0
+          ? `Cycle ${cycleNumber}: khép lại sau khi hoàn thành mục tiêu chính; các việc còn lại được chuyển sang vòng sau.`
+          : null,
+      targetEndAt: null,
+    };
   });
 
   const cycles = [
@@ -151,9 +171,10 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         'Tạm khép vòng để điều chỉnh cách trình bày dữ liệu hoạt động và ưu tiên lại trải nghiệm.',
       targetEndAt: null,
     },
+    ...generatedClosedCycles,
     {
       id: cycle3Id,
-      cycleNumber: 3,
+      cycleNumber: 26,
       startedAt: cycle3Start,
       endedAt: null,
       endReason: null,
@@ -161,6 +182,13 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       targetEndAt: cycleTargetEnd,
     },
   ];
+
+  // Free the existing current Cycle number before inserting the historical
+  // mock Cycle rows; the same number is reassigned after those upserts.
+  await prisma.projectCycle.updateMany({
+    where: { id: cycle3Id, projectId, ownerId },
+    data: { cycleNumber: 9999 },
+  });
 
   for (const cycle of cycles) {
     await prisma.projectCycle.upsert({
@@ -216,11 +244,98 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
           'Đưa Kanban lên đầu trang và gom lịch sử Cycle cùng hoạt động vào một mục gọn.',
         setAt: daysAgo(8),
       },
+      ...generatedClosedCycles.flatMap((cycle) => {
+        const firstEntry = {
+          id: `00000000-0000-4000-8000-${String(2000 + cycle.cycleNumber * 2).padStart(12, '0')}`,
+          cycleId: cycle.id,
+          sequence: 1,
+          outcome: `Hoàn thành mục tiêu trọng tâm của Cycle ${cycle.cycleNumber}.`,
+          setAt: cycle.startedAt,
+        };
+        if (cycle.cycleNumber % 4 !== 0) return [firstEntry];
+
+        return [
+          firstEntry,
+          {
+            id: `00000000-0000-4000-8000-${String(2001 + cycle.cycleNumber * 2).padStart(12, '0')}`,
+            cycleId: cycle.id,
+            sequence: 2,
+            outcome: `Điều chỉnh phạm vi Cycle ${cycle.cycleNumber} sau khi xem lại tiến độ.`,
+            setAt: new Date(cycle.startedAt.getTime() + 2 * dayMs),
+          },
+        ];
+      }),
     ],
   });
 
+  let priorGeneratedCycleState: 'COMPLETED' | 'STOPPED' = 'STOPPED';
+  const generatedCycleTransitions = generatedClosedCycles.flatMap(
+    (cycle, index) => {
+      const start = {
+        id: `00000000-0000-4000-8000-${String(3000 + index * 4).padStart(12, '0')}`,
+        projectId,
+        cycleId: cycle.id,
+        action: 'REOPEN' as const,
+        fromState: priorGeneratedCycleState,
+        toState: 'ACTIVE' as const,
+        occurredAt: cycle.startedAt,
+      };
+      const transitions = [start];
+
+      if (cycle.cycleNumber % 5 === 0) {
+        transitions.push({
+          id: `00000000-0000-4000-8000-${String(3001 + index * 4).padStart(12, '0')}`,
+          projectId,
+          cycleId: cycle.id,
+          action: 'PAUSE',
+          fromState: 'ACTIVE',
+          toState: 'PAUSED',
+          occurredAt: new Date(cycle.startedAt.getTime() + dayMs),
+        });
+        transitions.push({
+          id: `00000000-0000-4000-8000-${String(3002 + index * 4).padStart(12, '0')}`,
+          projectId,
+          cycleId: cycle.id,
+          action: 'RESUME',
+          fromState: 'PAUSED',
+          toState: 'ACTIVE',
+          occurredAt: new Date(cycle.startedAt.getTime() + 2 * dayMs),
+        });
+      }
+
+      transitions.push({
+        id: `00000000-0000-4000-8000-${String(3003 + index * 4).padStart(12, '0')}`,
+        projectId,
+        cycleId: cycle.id,
+        action: cycle.endReason === 'COMPLETED' ? 'COMPLETE' : 'STOP',
+        fromState: 'ACTIVE',
+        toState: cycle.endReason,
+        occurredAt: cycle.endedAt!,
+      });
+      priorGeneratedCycleState = cycle.endReason;
+      return transitions;
+    },
+  );
+
+  const seededLifecycleTransitionIds = [
+    ...Array.from(
+      { length: 8 },
+      (_, index) =>
+        `00000000-0000-4000-8000-${String(31 + index).padStart(12, '0')}`,
+    ),
+    ...Array.from({ length: generatedClosedCycles.length }, (_, index) =>
+      Array.from(
+        { length: 4 },
+        (_, transitionIndex) =>
+          `00000000-0000-4000-8000-${String(3000 + index * 4 + transitionIndex).padStart(12, '0')}`,
+      ),
+    ).flat(),
+  ];
+  await prisma.projectLifecycleTransition.deleteMany({
+    where: { projectId, id: { in: seededLifecycleTransitionIds } },
+  });
+
   await prisma.projectLifecycleTransition.createMany({
-    skipDuplicates: true,
     data: [
       {
         id: '00000000-0000-4000-8000-000000000031',
@@ -294,6 +409,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         toState: 'ACTIVE',
         occurredAt: cycle3Resume,
       },
+      ...generatedCycleTransitions,
     ],
   });
 
@@ -429,6 +545,14 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
     },
   ];
 
+  const feedIdsByProvider: Record<
+    (typeof sourceData)[number]['provider'],
+    string | undefined
+  > = {
+    GITHUB: undefined,
+    WAKATIME: undefined,
+  };
+
   for (const source of sourceData) {
     const feed = await prisma.activityFeed.upsert({
       where: {
@@ -441,7 +565,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       },
       update: {
         displayName: source.displayName,
-        coveredFrom: daysAgo(75),
+        coveredFrom: daysAgo(375),
         syncedUntil: now,
         lastSyncAt: now,
         status: 'ACTIVE',
@@ -450,21 +574,25 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       create: {
         ...source,
         ownerId,
-        coveredFrom: daysAgo(75),
+        coveredFrom: daysAgo(375),
         syncedUntil: now,
         lastSyncAt: now,
         status: 'ACTIVE',
       },
     });
+    feedIdsByProvider[source.provider] = feed.id;
     await prisma.projectActivitySource.upsert({
       where: { projectId_feedId: { projectId, feedId: feed.id } },
-      update: { ownerId, linkedAt: daysAgo(75) },
-      create: { projectId, feedId: feed.id, ownerId, linkedAt: daysAgo(75) },
+      update: { ownerId, linkedAt: daysAgo(375) },
+      create: { projectId, feedId: feed.id, ownerId, linkedAt: daysAgo(375) },
     });
   }
 
-  const githubFeedId = sourceData[0].id;
-  const wakatimeFeedId = sourceData[1].id;
+  const githubFeedId = feedIdsByProvider.GITHUB;
+  const wakatimeFeedId = feedIdsByProvider.WAKATIME;
+  if (!githubFeedId || !wakatimeFeedId) {
+    throw new Error('Development seed activity feeds were not created.');
+  }
   const activityEvents = [
     {
       feedId: githubFeedId,
@@ -608,27 +736,33 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
     },
   ];
 
-  await prisma.activityEvent.createMany({
-    skipDuplicates: true,
-    data: activityEvents.map((event) => ({
-      id: `00000000-0000-4000-8000-${String(100 + activityEvents.indexOf(event)).padStart(12, '0')}`,
-      feedId: event.feedId,
-      kind: event.kind,
-      occurredAt: daysAgo(event.days),
-      quantity: event.quantity,
-      dedupeKey: event.key,
-    })),
-  });
+  for (const [index, event] of activityEvents.entries()) {
+    const occurredAt = daysAgo(event.days);
+    await prisma.activityEvent.upsert({
+      where: {
+        feedId_kind_dedupeKey: {
+          feedId: event.feedId,
+          kind: event.kind,
+          dedupeKey: event.key,
+        },
+      },
+      update: { occurredAt, quantity: event.quantity },
+      create: {
+        id: `00000000-0000-4000-8000-${String(100 + index).padStart(12, '0')}`,
+        feedId: event.feedId,
+        kind: event.kind,
+        occurredAt,
+        quantity: event.quantity,
+        dedupeKey: event.key,
+      },
+    });
+  }
 
-  const makeSnapshotDays = (start: Date, end: Date) => {
-    const states = [
-      'ACTIVE',
-      'IDLE',
-      'ACTIVE',
-      'PAUSED_ACTIVE',
-      'ACTIVE',
-      'IDLE',
-    ] as const;
+  const makeSnapshotDays = (
+    start: Date,
+    end: Date,
+    pauseIntervals: { startedAt: Date; endedAt: Date }[] = [],
+  ) => {
     const days = [];
     for (
       let day = new Date(
@@ -641,91 +775,106 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       day <= end;
       day = new Date(day.getTime() + dayMs)
     ) {
-      const state = states[days.length % states.length];
+      const dayIndex = days.length;
+      const dayEnd = new Date(day.getTime() + dayMs);
+      const isPaused = pauseIntervals.some(
+        ({ startedAt, endedAt }) => startedAt < dayEnd && endedAt > day,
+      );
+      const hasActivity = dayIndex % 3 !== 1;
+      const state = isPaused
+        ? hasActivity
+          ? 'PAUSED_ACTIVE'
+          : 'PAUSED_IDLE'
+        : hasActivity
+          ? 'ACTIVE'
+          : 'IDLE';
       days.push({
         date: day.toISOString().slice(0, 10),
         state,
-        codingSeconds: state === 'IDLE' ? 0 : 3600,
-        commits: days.length % 3 === 0 ? 2 : 0,
+        codingSeconds: hasActivity ? 3600 : 0,
+        commits: hasActivity && dayIndex % 4 === 0 ? 2 : 0,
       });
     }
     return days;
   };
 
-  for (const [cycleId, startedAt, endedAt, commits, prsOpened, prsMerged] of [
-    [cycle1Id, cycle1Start, cycle1End, 14, 3, 2],
-    [cycle2Id, cycle2Start, cycle2End, 9, 2, 1],
-  ] as const) {
-    const snapshotDays = makeSnapshotDays(startedAt, endedAt);
+  const closedCyclesForSnapshots = [
+    [cycle1Id, cycle1Start, cycle1End, []],
+    [
+      cycle2Id,
+      cycle2Start,
+      cycle2End,
+      [{ startedAt: cycle2Pause, endedAt: cycle2End }],
+    ],
+    ...generatedClosedCycles.map(
+      (cycle) =>
+        [
+          cycle.id,
+          cycle.startedAt,
+          cycle.endedAt!,
+          cycle.cycleNumber % 5 === 0
+            ? [
+                {
+                  startedAt: new Date(cycle.startedAt.getTime() + dayMs),
+                  endedAt: new Date(cycle.startedAt.getTime() + 2 * dayMs),
+                },
+              ]
+            : [],
+        ] as const,
+    ),
+  ] as const;
+
+  const sourceCoveredFrom = daysAgo(375).toISOString();
+  for (const [
+    cycleId,
+    startedAt,
+    endedAt,
+    pauseIntervals,
+  ] of closedCyclesForSnapshots) {
+    const snapshotDays = makeSnapshotDays(startedAt, endedAt, pauseIntervals);
     const activeDays = snapshotDays.filter(
       (day) => day.state === 'ACTIVE' || day.state === 'PAUSED_ACTIVE',
     ).length;
+    const snapshotSources = [
+      {
+        provider: 'GITHUB',
+        displayName: sourceData[0].displayName,
+        coveredFrom: sourceCoveredFrom,
+        dataUntil: endedAt.toISOString(),
+      },
+      {
+        provider: 'WAKATIME',
+        displayName: sourceData[1].displayName,
+        coveredFrom: sourceCoveredFrom,
+        dataUntil: endedAt.toISOString(),
+      },
+    ];
+    const snapshotMetrics = {
+      activeDays,
+      pausedActiveDays: snapshotDays.filter(
+        (day) => day.state === 'PAUSED_ACTIVE',
+      ).length,
+      commits: snapshotDays.reduce((sum, day) => sum + (day.commits ?? 0), 0),
+      prsOpened: 2,
+      prsMerged: 1,
+      codingSeconds: snapshotDays.reduce(
+        (sum, day) => sum + (day.codingSeconds ?? 0),
+        0,
+      ),
+      lastActivityAt: new Date(endedAt.getTime() - 3 * 60 * 60 * 1000),
+      days: snapshotDays,
+      sources: snapshotSources,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      dataUntil: endedAt,
+      capturedAt: endedAt,
+    };
+
     await prisma.cycleActivitySnapshot.upsert({
       where: { cycleId },
-      update: {
-        activeDays,
-        pausedActiveDays: snapshotDays.filter(
-          (day) => day.state === 'PAUSED_ACTIVE',
-        ).length,
-        commits,
-        prsOpened,
-        prsMerged,
-        codingSeconds: snapshotDays.reduce(
-          (sum, day) => sum + (day.codingSeconds ?? 0),
-          0,
-        ),
-        lastActivityAt: daysAgo(cycleId === cycle1Id ? 56 : 37),
-        days: snapshotDays,
-        sources: [
-          {
-            provider: 'GITHUB',
-            displayName: sourceData[0].displayName,
-            coveredFrom: cycle1Start.toISOString(),
-            dataUntil: endedAt.toISOString(),
-          },
-          {
-            provider: 'WAKATIME',
-            displayName: sourceData[1].displayName,
-            coveredFrom: cycle1Start.toISOString(),
-            dataUntil: endedAt.toISOString(),
-          },
-        ],
-        timeZone: 'Asia/Ho_Chi_Minh',
-        dataUntil: endedAt,
-        capturedAt: endedAt,
-      },
+      update: snapshotMetrics,
       create: {
         cycleId,
-        activeDays,
-        pausedActiveDays: snapshotDays.filter(
-          (day) => day.state === 'PAUSED_ACTIVE',
-        ).length,
-        commits,
-        prsOpened,
-        prsMerged,
-        codingSeconds: snapshotDays.reduce(
-          (sum, day) => sum + (day.codingSeconds ?? 0),
-          0,
-        ),
-        lastActivityAt: daysAgo(cycleId === cycle1Id ? 56 : 37),
-        days: snapshotDays,
-        sources: [
-          {
-            provider: 'GITHUB',
-            displayName: sourceData[0].displayName,
-            coveredFrom: cycle1Start.toISOString(),
-            dataUntil: endedAt.toISOString(),
-          },
-          {
-            provider: 'WAKATIME',
-            displayName: sourceData[1].displayName,
-            coveredFrom: cycle1Start.toISOString(),
-            dataUntil: endedAt.toISOString(),
-          },
-        ],
-        timeZone: 'Asia/Ho_Chi_Minh',
-        dataUntil: endedAt,
-        capturedAt: endedAt,
+        ...snapshotMetrics,
       },
     });
   }

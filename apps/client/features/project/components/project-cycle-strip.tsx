@@ -21,15 +21,12 @@ function shortDay(iso: string, timeZone: string): string {
   return `${date}/${month}`;
 }
 
-const END_LABEL = { COMPLETED: "Hoàn thành", STOPPED: "Dừng" } as const;
-
 interface Segment {
   id: string;
   title: string;
   dates: string;
-  status: string;
   days: number;
-  tone: "completed" | "stopped" | "open";
+  tone: "completed" | "stopped" | "open" | "paused";
 }
 
 /**
@@ -59,7 +56,6 @@ export function ProjectCycleStrip({
       id: cycle.id,
       title: `Cycle ${cycle.cycleNumber}`,
       dates: `${day(cycle.startedAt)} – ${day(cycle.endedAt!)}`,
-      status: cycle.endReason ? END_LABEL[cycle.endReason] : "Đã khép",
       days: daysBetween(cycle.startedAt, cycle.endedAt!, timeZone),
       tone: cycle.endReason === "STOPPED" ? "stopped" : "completed",
     }));
@@ -70,11 +66,10 @@ export function ProjectCycleStrip({
       id: currentCycle.id,
       title: `Cycle ${currentCycle.cycleNumber}`,
       dates: currentCycle.targetEndAt
-        ? `${day(currentCycle.startedAt)} → dự kiến ${shortDay(`${currentCycle.targetEndAt}T00:00:00.000Z`, "UTC")}`
-        : `từ ${day(currentCycle.startedAt)}`,
-      status: `${paused ? "tạm dừng" : "đang chạy"} · ngày ${dayNumber}`,
+        ? `${day(currentCycle.startedAt)} → dự kiến ${shortDay(`${currentCycle.targetEndAt}T00:00:00.000Z`, "UTC")} · ngày ${dayNumber}`
+        : `từ ${day(currentCycle.startedAt)} · ngày ${dayNumber}`,
       days: dayNumber,
-      tone: "open",
+      tone: paused ? "paused" : "open",
     });
   }
 
@@ -126,6 +121,8 @@ export function ProjectCycleStrip({
                   segment.tone === "stopped" &&
                     "border-[1.5px] border-dashed border-trace-missed",
                   segment.tone === "open" && "bg-ember",
+                  segment.tone === "paused" &&
+                    "border-[1.5px] border-dashed border-ember bg-ember/10",
                 )}
               />
               <span
@@ -137,7 +134,7 @@ export function ProjectCycleStrip({
                 {segment.title}
               </span>
               <span className="font-mono text-[11px] break-words text-muted-foreground">
-                {segment.dates} · {segment.status}
+                {segment.dates}
               </span>
             </li>
           ))}

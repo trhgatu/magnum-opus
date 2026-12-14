@@ -41,6 +41,7 @@ vi.mock("@/features/project-work/actions/project-work-item", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -209,6 +210,55 @@ describe("ProjectWorkItems", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not claim content was saved when only the blocked reason failed", async () => {
+    const blockedItem = {
+      ...created.workItem,
+      status: "BLOCKED" as const,
+      position: null,
+      blockedReason: "Waiting for review",
+    };
+    changeProjectWorkItemStatus.mockResolvedValue({
+      status: "error",
+      message: "Could not update the blocked reason.",
+    });
+
+    render(
+      <ProjectWorkItems
+        initialBoard={{ ...emptyBoard, items: [blockedItem] }}
+        canMutate
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+    fireEvent.change(screen.getByLabelText("Lý do đang chờ"), {
+      target: { value: "Waiting for security review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    const error = await screen.findByText(
+      "Could not update the blocked reason.",
+    );
+    expect(error).toBeInTheDocument();
+    expect(error).not.toHaveTextContent("đã lưu");
+    expect(updateProjectWorkItem).not.toHaveBeenCalled();
+  });
+
+  it("disables saving when the trimmed title is empty", async () => {
+    render(
+      <ProjectWorkItems
+        initialBoard={{ ...emptyBoard, items: [created.workItem] }}
+        canMutate
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+    await screen.findByRole("dialog", { name: "Chỉnh sửa công việc" });
+    fireEvent.change(screen.getByLabelText("Tên công việc"), {
+      target: { value: "   " },
+    });
+
+    expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
+    expect(updateProjectWorkItem).not.toHaveBeenCalled();
+  });
+
   it("renders status columns and moves a card by dragging it to a valid column", async () => {
     const inProgressItem = {
       ...created.workItem,
@@ -292,6 +342,65 @@ describe("ProjectWorkItems", () => {
         blockedReason: undefined,
       }),
     );
+  });
+
+  it("blocks dragging only when the text selection intersects that card", () => {
+    const otherTodoItem = {
+      ...created.workItem,
+      id: "d187a11d-54f0-4cd7-9754-b9789e229893",
+      title: "Write tests",
+      position: 2,
+    };
+    const dataTransfer = {
+      effectAllowed: "",
+      setData: vi.fn(),
+    } as unknown as DataTransfer;
+
+    render(
+      <ProjectWorkItems
+        initialBoard={{
+          ...emptyBoard,
+          items: [{ ...created.workItem, position: 1 }, otherTodoItem],
+        }}
+        canMutate
+      />,
+    );
+    const card = screen
+      .getByRole("heading", { name: "Design API" })
+      .closest("li");
+    expect(card).not.toBeNull();
+
+    const selection = window.getSelection();
+    expect(selection).not.toBeNull();
+    const range = document.createRange();
+    range.selectNodeContents(
+      screen.getByRole("heading", { name: "Write tests" }),
+    );
+    selection!.addRange(range);
+    const containsNode = vi.fn().mockReturnValue(false);
+    Object.defineProperty(selection, "containsNode", {
+      configurable: true,
+      value: containsNode,
+    });
+    vi.spyOn(window, "getSelection").mockReturnValue(selection);
+
+    fireEvent.dragStart(card!, { dataTransfer });
+    expect(dataTransfer.setData).toHaveBeenCalledWith(
+      "text/plain",
+      created.workItem.id,
+    );
+
+    selection!.removeAllRanges();
+    const cardRange = document.createRange();
+    cardRange.selectNodeContents(
+      screen.getByRole("heading", { name: "Design API" }),
+    );
+    selection!.addRange(cardRange);
+    containsNode.mockReturnValue(true);
+    fireEvent.dragStart(card!, { dataTransfer });
+    expect(containsNode).toHaveBeenLastCalledWith(card, true);
+    expect(dataTransfer.setData).toHaveBeenCalledTimes(1);
+    selection!.removeAllRanges();
   });
 
   it("reorders TODO cards by dropping one above another", async () => {
