@@ -127,7 +127,7 @@ export default async function ChronicleMonthPage({
               Bức tranh một tháng: thói quen, nếp sinh hoạt, project và những gì
               đã ghi lại.
             </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground/85">
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
               {isCurrentMonth ? (
                 <>
                   <Clock3 className="size-3.5" aria-hidden="true" />
