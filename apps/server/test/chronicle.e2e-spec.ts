@@ -477,6 +477,9 @@ describe('Chronicle (E2E)', () => {
         title: 'Entry',
         content: 'Content',
         state: options.state ?? JournalEntryState.SEALED,
+        ...(options.state === JournalEntryState.TRASHED
+          ? { stateBeforeTrash: JournalEntryState.SEALED, trashedAt: FIXED_NOW }
+          : {}),
         createdAt: new Date(createdAt),
         ...(options.mood ? { mood: { create: { label: options.mood } } } : {}),
       },
@@ -497,6 +500,7 @@ describe('Chronicle (E2E)', () => {
         title: 'Memory',
         content: 'Content',
         state,
+        trashedAt: state === MemoryState.TRASHED ? FIXED_NOW : null,
         createdAt: new Date(createdAt),
       },
     });

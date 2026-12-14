@@ -80,7 +80,9 @@ describe('On this day (E2E)', () => {
           ownerId: overrides.ownerId ?? owner.id,
           title,
           content: title,
-          occurredOn: dateOf(day),
+          occurredOn: dateOf(
+            overrides.precision === 'MONTH' ? day.slice(0, 7) + '-01' : day,
+          ),
           occurredOnPrecision: overrides.precision ?? 'DAY',
           state: overrides.state ?? 'ACTIVE',
           trashedAt: overrides.state === 'TRASHED' ? new Date() : null,
@@ -95,7 +97,16 @@ describe('On this day (E2E)', () => {
       state: 'DRAFT' | 'SEALED' | 'TRASHED' = 'SEALED',
     ) =>
       prisma.journalEntry.create({
-        data: { ownerId: owner.id, title, content, state, createdAt },
+        data: {
+          ownerId: owner.id,
+          title,
+          content,
+          state,
+          createdAt,
+          ...(state === 'TRASHED'
+            ? { stateBeforeTrash: 'SEALED', trashedAt: new Date() }
+            : {}),
+        },
       });
 
     // 06:30 sáng ở Việt Nam là 23:30 hôm trước ở UTC: vẫn là ngày hôm nay.
