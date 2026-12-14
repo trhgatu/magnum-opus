@@ -21,6 +21,22 @@ const login = async (page: Page) => {
 };
 
 test.describe("Client accessibility contract", () => {
+  test("tabs directly to visible links when the desktop sidebar is collapsed", async ({
+    page,
+  }) => {
+    await login(page);
+    const sidebar = page.getByRole("complementary");
+    const toggle = sidebar.getByRole("button", {
+      name: /Thu gọn hoặc mở rộng/,
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Tab");
+    await expect(sidebar.getByRole("link", { name: "Nhật ký" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/journal$/);
+  });
+
   test("keeps public and login pages free of automated WCAG A/AA violations", async ({
     page,
   }) => {

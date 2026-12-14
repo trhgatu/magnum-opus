@@ -61,6 +61,46 @@ describe('Project (E2E)', () => {
       .expect(HttpStatus.UNAUTHORIZED);
   });
 
+  it('preserves the latest Work Item when a stale edit or another owner tries to overwrite it', async () => {
+    const owner = as(ownerToken);
+    const project = await owner
+      .post('/projects')
+      .send({ title: 'Concurrent edits' })
+      .expect(HttpStatus.CREATED);
+    const boardUrl = `/projects/${project.body.id}/work-items`;
+    const created = await owner
+      .post(boardUrl)
+      .send({ title: 'Draft' })
+      .expect(HttpStatus.CREATED);
+    const { id, revision } = created.body.workItem;
+    const itemUrl = `${boardUrl}/${id}`;
+    const edit = {
+      title: 'Updated',
+      description: null,
+      expectedRevision: revision,
+    };
+    const saved = await owner.put(itemUrl).send(edit).expect(HttpStatus.OK);
+    const latest = saved.body.workItem.revision;
+    expect(latest).toBeGreaterThan(revision);
+
+    await owner
+      .put(itemUrl)
+      .send({ ...edit, title: 'Stale edit' })
+      .expect(HttpStatus.CONFLICT)
+      .expect(({ body }) =>
+        expect(body.code).toBe('PROJECT_WORK_ITEM_REVISION_CONFLICT'),
+      );
+    await as(otherToken)
+      .put(itemUrl)
+      .send({ ...edit, title: 'Foreign edit', expectedRevision: latest })
+      .expect(HttpStatus.NOT_FOUND);
+
+    const board = await owner.get(boardUrl).expect(HttpStatus.OK);
+    expect(board.body.items).toMatchObject([
+      { id, title: 'Updated', revision: latest },
+    ]);
+  });
+
   it('reorders Project Work backlog items', async () => {
     const owner = as(ownerToken);
     const project = await owner
@@ -91,6 +131,20 @@ describe('Project (E2E)', () => {
         expect.objectContaining({ id: first.body.workItem.id, position: 2 }),
       ]),
     );
+    const boardUrl = `/projects/${projectId}/work-items`;
+    await owner
+      .put(`${boardUrl}/backlog/order`)
+      .send({
+        expectedBacklogRevision: second.body.backlogRevision,
+        workItemIds: [first.body.workItem.id, second.body.workItem.id],
+      })
+      .expect(HttpStatus.CONFLICT)
+      .expect(({ body }) =>
+        expect(body.code).toBe('PROJECT_WORK_ITEM_BACKLOG_REVISION_CONFLICT'),
+      );
+    const board = await owner.get(boardUrl).expect(HttpStatus.OK);
+    expect(board.body.items).toEqual(reordered.body.items);
+    expect(board.body.backlogRevision).toBe(reordered.body.backlogRevision);
   });
 
   it('runs a private Project through its lifecycle with V1.1 cycle flexibility', async () => {

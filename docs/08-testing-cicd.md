@@ -1,5 +1,11 @@
 # 08 — Testing, CI/CD và deployment
 
+## Database cho E2E backend
+
+CI dùng PostgreSQL trống cho từng job. Sau khi kiểm tra migration, bước E2E đặt `E2E_USE_MIGRATED_DB=true` để chạy `db:deploy` và seed mà vẫn giữ các ràng buộc SQL. Ví dụ, ràng buộc trên `garden_entries.detail` kiểm tra dữ liệu của sự kiện đổi tên và thay đổi lịch.
+
+Để tái hiện ở máy cá nhân, tạo một database trống riêng có tên kết thúc bằng `_test`, trỏ `DATABASE_URL` đến đó, đặt `E2E_USE_MIGRATED_DB=true` và chạy `pnpm --filter server test:e2e`. Chế độ này giữ dữ liệu giữa các lần chạy. Hãy dùng database trống cho mỗi lần cần kết quả độc lập. Khi bỏ cờ, thiết lập mặc định chạy `db push --force-reset` và xóa dữ liệu test cũ.
+
 ## CI/CD là gì?
 
 Continuous Integration (CI) là việc mọi thay đổi được tích hợp qua một chuỗi kiểm tra tự động giống nhau. Nó trả lời: code có format/type đúng, test có pass, migration có khớp, artifact có build được và dependency có an toàn không?

@@ -2,16 +2,22 @@
 
 Feature index là danh sách capability theo trạng thái sản phẩm, không phải backlog kỹ thuật.
 
-| Capability            | Vai trò trong journey                                    | Trạng thái                                         |
-| --------------------- | -------------------------------------------------------- | -------------------------------------------------- |
-| Identity & access     | Bảo vệ không gian riêng tư và quyền sở hữu dữ liệu       | Foundation đang được sử dụng                       |
-| [Journal](journal.md) | Capture trải nghiệm và bắt đầu reflection                | Đã hoàn thành vertical slice v1                    |
-| [Mood](mood.md)       | Ghi nhận trạng thái cảm xúc trong bối cảnh Journal       | Đã hoàn thành vertical slice v1                    |
-| [Memory](memory.md)   | Giữ lại những trải nghiệm có ý nghĩa theo dòng thời gian | Đã hoàn thành vertical slice v1                    |
-| [Forge](forge.md)     | Chuyển insight thành hành vi lặp lại và cấu trúc sống    | Habit, Check-in, Routine và Today đã hoàn thành V1 |
-| Knowledge             | Chuyển trải nghiệm và nguồn bên ngoài thành hiểu biết    | Chưa thiết kế                                      |
-| Vitality              | Kết nối sự chuyển hóa với cơ thể vật lý                  | Chưa thiết kế                                      |
-| Gamification          | Phản chiếu tiến trình mà không thao túng người dùng      | Chưa thiết kế                                      |
+| Capability                                                    | Vai trò trong journey                                    | Trạng thái                                         |
+| ------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
+| Identity & access                                             | Bảo vệ không gian riêng tư và quyền sở hữu dữ liệu       | Foundation đang được sử dụng                       |
+| [Journal](journal.md)                                         | Capture trải nghiệm và bắt đầu reflection                | Đã hoàn thành vertical slice v1                    |
+| [Mood](mood.md)                                               | Ghi nhận trạng thái cảm xúc trong bối cảnh Journal       | Đã hoàn thành vertical slice v1                    |
+| [Memory](memory.md)                                           | Giữ lại những trải nghiệm có ý nghĩa theo dòng thời gian | Đã hoàn thành vertical slice v1                    |
+| [Forge](forge.md)                                             | Chuyển insight thành hành vi lặp lại và cấu trúc sống    | Habit, Check-in, Routine và Today đã hoàn thành V1 |
+| Knowledge                                                     | Chuyển trải nghiệm và nguồn bên ngoài thành hiểu biết    | Chưa thiết kế                                      |
+| Vitality                                                      | Kết nối sự chuyển hóa với cơ thể vật lý                  | Chưa thiết kế                                      |
+| Timeline và On This Day                                       | Xem lại nhật ký và ký ức                                 | Có API và giao diện                                |
+| [Crucible](../ba/contexts/crucible/project/01-ba-overview.md) | Theo dõi vòng đời và kết quả từng chu kỳ dự án           | Có API và giao diện                                |
+| [Project Work](../../docs/modules/project-work.md)            | Quản lý bảng công việc, lý do chờ và thứ tự backlog      | Đang nghiệm thu V1                                 |
+| Project Activity                                              | Xem hoạt động GitHub và WakaTime theo dự án              | Có mã tích hợp, cần xác minh với nguồn thật        |
+| [Chronicle](../ba/contexts/chronicle/01-ba-overview.md)       | Nhìn lại sáu nhóm dữ liệu theo tháng                     | Có API và giao diện                                |
+| [Garden](../../docs/modules/garden.md)                        | Phản chiếu thói quen và ký ức                            | Có API, mô phỏng và trang 3D                       |
+| Insight và Experiment                                         | Từ nhận xét cá nhân đến thử nghiệm thay đổi              | Đề xuất trong [lộ trình](../roadmap.md)            |
 
 Mỗi capability chuyển sang trạng thái “đã thiết kế” khi tài liệu của nó trả lời được:
 

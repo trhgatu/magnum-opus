@@ -18,10 +18,18 @@ module.exports = async () => {
   }
 
   try {
-    execSync(
-      `pnpm --dir ../../packages/database exec prisma db push --schema=prisma/schema.prisma --url="${dbTestUrl}" --force-reset`,
-      { stdio: 'inherit' },
-    );
+    // CI already migrated a fresh test database. A schema push would erase
+    // SQL-only constraints, including the Garden ledger consistency checks.
+    if (process.env.E2E_USE_MIGRATED_DB === 'true') {
+      execSync('pnpm --dir ../../packages/database db:deploy', {
+        stdio: 'inherit',
+      });
+    } else {
+      execSync(
+        'pnpm --dir ../../packages/database exec prisma db push --schema=prisma/schema.prisma --force-reset',
+        { stdio: 'inherit' },
+      );
+    }
     execSync(`pnpm --dir ../../packages/database db:seed`, {
       stdio: 'inherit',
       env: { ...process.env, DATABASE_URL: dbTestUrl },

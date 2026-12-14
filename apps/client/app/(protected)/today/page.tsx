@@ -40,7 +40,13 @@ type Load = Promise<
 async function Summary({ load }: { load: Load }) {
   const [today, overview] = await load;
   const habits = todayHabits(today, overview.habits);
-  if (habits.length === 0) return <>Hôm nay không có việc nào trong nhịp.</>;
+  if (today.emptyReason === "NO_ACTIVE_HABITS") {
+    return (
+      <>Bạn có thể bắt đầu bằng vài dòng nhật ký hoặc tạo một thói quen.</>
+    );
+  }
+  if (habits.length === 0)
+    return <>Hôm nay bạn không có thói quen nào theo lịch.</>;
   const left = habits.filter((habit) => !habit.checkedInToday).length;
   return (
     <>

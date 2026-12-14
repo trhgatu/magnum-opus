@@ -4,7 +4,7 @@
 >
 > **Context:** Crucible / Project Work
 >
-> **Phạm vi:** Technical direction và implementation cho lát cắt Work Item/backlog dựa trên product baseline đã chấp nhận. Migration đã được tạo nhưng chưa áp dụng vào database.
+> **Phạm vi** V1 gồm migration, API và giao diện bảng công việc. Trạng thái áp dụng migration phụ thuộc từng môi trường.
 
 ---
 

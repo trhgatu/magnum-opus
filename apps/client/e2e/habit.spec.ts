@@ -74,16 +74,19 @@ test("completes the private Habit lifecycle through the BFF", async ({
   // Lịch T2 · T4 · T6: hôm nay có thể là ngày nghỉ, nhóm đó gập sẵn.
   await page.goto("/habits");
   const ring = page.getByRole("button", { name: `Ghi dấu ${updatedTitle}` });
-  // Đợi danh sách stream xong (dòng có trong DOM, kể cả khi nằm trong nhóm gập:
-  // getByRole mặc định bỏ qua phần tử ẩn trong <details> đang đóng).
-  await expect(
-    page.getByRole("button", {
-      name: `Ghi dấu ${updatedTitle}`,
-      includeHidden: true,
-    }),
-  ).toHaveCount(1);
-  if (!(await ring.isVisible())) {
-    await page.getByText("Không có lịch hôm nay", { exact: true }).click();
+  // Khi stream, nút có thể đã có trong DOM nhưng cả danh sách vẫn đang ẩn.
+  // Chỉ mở nhóm gập nếu chính nó chứa thói quen vừa tạo.
+  const closedGroup = page
+    .locator("details:not([open])", {
+      has: page.getByRole("button", {
+        name: `Ghi dấu ${updatedTitle}`,
+        includeHidden: true,
+      }),
+    })
+    .locator("summary");
+  await expect(ring.or(closedGroup)).toBeVisible();
+  if (await closedGroup.isVisible()) {
+    await closedGroup.click();
   }
   await ring.click();
   // Dòng chuyển vào nhóm đã ghi dấu (gập sẵn): mở ra và tìm đúng trong đó.

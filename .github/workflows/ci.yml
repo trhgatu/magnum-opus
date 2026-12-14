@@ -156,6 +156,8 @@ jobs:
           EOF
 
       - name: Run backend E2E
+        env:
+          E2E_USE_MIGRATED_DB: 'true'
         run: pnpm --filter=server test:e2e
 
   admin-browser-e2e:
@@ -209,8 +211,9 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter=@repo/database db:generate
 
-      - name: Build server workspace dependencies
-        run: pnpm turbo run build --filter=server^...
+      - name: Build browser test workspace dependencies
+        # Next dev imports @repo/garden-sim from dist when the Garden route loads.
+        run: pnpm turbo run build --filter=server^... --filter=admin^... --filter=client^...
 
       - name: Prepare browser test database
         run: |

@@ -379,10 +379,19 @@ export function ProjectWorkItems({
         return left.createdAt.localeCompare(right.createdAt);
       });
 
+      // The API returns only the changed card. Mirror the server's contiguous
+      // TODO positions when a card leaves the backlog.
+      const compactBacklog =
+        current.items[index]?.status === "TODO" &&
+        result.workItem.status !== "TODO";
       return {
         ...current,
         backlogRevision: result.backlogRevision,
-        items,
+        items: compactBacklog
+          ? items.map((item, i) =>
+              item.status === "TODO" ? { ...item, position: i + 1 } : item,
+            )
+          : items,
       };
     });
   };

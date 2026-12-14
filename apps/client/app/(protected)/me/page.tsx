@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
-import { CheckCircle2, Mail, Shield, UserRound } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Mail,
+  Shield,
+  UserRound,
+} from "lucide-react";
 
 import { PageHeading } from "@/components/system/page-heading";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCurrentUser } from "@/features/account/api/current-user";
 
@@ -21,7 +29,13 @@ export default async function MePage() {
         id="profile-heading"
         eyebrow="Tài khoản"
         title="Hồ sơ cá nhân"
-        description="Thông tin định danh mà Magnum Opus đang sử dụng cho không gian riêng này."
+        description="Xem thông tin tài khoản hoặc mở Hôm nay để viết nhật ký và ghi dấu thói quen."
+        actions={
+          <Link href="/today" className={buttonVariants()}>
+            Mở Hôm nay
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        }
       />
 
       <Card className="overflow-hidden bg-card/70 py-0">
@@ -31,7 +45,7 @@ export default async function MePage() {
               { icon: Mail, label: "Email", value: user.email },
               {
                 icon: UserRound,
-                label: "Tên đăng nhập",
+                label: "Tên hiển thị",
                 value: "@" + user.username,
               },
               {
@@ -53,7 +67,9 @@ export default async function MePage() {
                   <Icon className="size-4 text-primary" aria-hidden="true" />
                   {label}
                 </dt>
-                <dd className="text-sm font-medium sm:text-right">{value}</dd>
+                <dd className="min-w-0 text-sm font-medium wrap-anywhere sm:text-right">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>

@@ -269,7 +269,16 @@ describe("ProjectWorkItems", () => {
     };
     const board: ProjectWorkItemBoardResponse = {
       ...emptyBoard,
-      items: [created.workItem, inProgressItem],
+      items: [
+        created.workItem,
+        {
+          ...created.workItem,
+          id: "remaining",
+          title: "Review API",
+          position: 2,
+        },
+        inProgressItem,
+      ],
     };
     const dataTransfer = {
       effectAllowed: "",
@@ -342,6 +351,14 @@ describe("ProjectWorkItems", () => {
         blockedReason: undefined,
       }),
     );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Đưa Review API lên" }),
+      ).toBeDisabled(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Đưa Review API xuống" }),
+    ).toBeDisabled();
   });
 
   it("blocks dragging only when the text selection intersects that card", () => {

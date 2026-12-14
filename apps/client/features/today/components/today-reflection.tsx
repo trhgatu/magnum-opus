@@ -93,7 +93,7 @@ export function TodayReflection({
       >
         {entryToday
           ? (entryToday.title ?? "Hôm nay đã có một trang.")
-          : "Điều gì đáng nhớ từ hôm qua?"}
+          : "Hôm nay bạn muốn ghi lại điều gì?"}
       </h2>
       {entryToday ? (
         <p className="line-clamp-3 font-display text-lg leading-relaxed">
