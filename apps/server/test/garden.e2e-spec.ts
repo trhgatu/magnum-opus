@@ -1,5 +1,6 @@
 import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { GardenResponse } from '@repo/contracts';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 
@@ -557,6 +558,159 @@ describe('Garden ledger (E2E)', () => {
       status: 'CARED',
       scarred: false,
     });
+  });
+
+  it('keeps a routine check-in consistent across Today, Chronicle and Garden', async () => {
+    const auth = `Bearer ${await registerAndLogin()}`;
+    const api = request(app.getHttpServer());
+    const read = (path: string) =>
+      api.get(path).set('Authorization', auth).expect(HttpStatus.OK);
+    const habit = await api
+      .post('/habits')
+      .set('Authorization', auth)
+      .send({
+        title: 'Walk',
+        type: 'BUILD',
+        frequencyType: 'DAILY',
+        frequencyDays: [],
+      })
+      .expect(HttpStatus.CREATED);
+    const id = habit.body.id as string;
+    const routine = await api
+      .post('/routines')
+      .set('Authorization', auth)
+      .send({ title: 'Morning' })
+      .expect(HttpStatus.CREATED);
+    await api
+      .post(`/routines/${routine.body.id}/habits`)
+      .set('Authorization', auth)
+      .send({ habitId: id, expectedRevision: 1 })
+      .expect(HttpStatus.CREATED);
+
+    const tree = async () => {
+      const garden: GardenResponse = (await read('/garden')).body;
+      return garden.trees.find((item) => item.subjectId === id);
+    };
+    const assertProgress = async (checkedIn: boolean) => {
+      const { body: today } = await read('/forge/today');
+      expect(today.routines).toMatchObject([
+        { id: routine.body.id, habits: [{ id, checkedIn }] },
+      ]);
+      expect(today.standaloneHabits).toEqual([]);
+      const [year, month] = today.date.split('-');
+      const { body } = await read(`/chronicle/${year}/${Number(month)}`);
+      expect(body.habit.buildCompletionRate).toBe(Number(checkedIn));
+      expect(body.routine.completionRate).toBe(Number(checkedIn));
+      const status = checkedIn ? 'CARED' : 'PENDING';
+      const latest = await eventually(
+        tree,
+        (item) => item?.weeks.at(-1)?.status === status,
+      );
+      expect(latest?.weeks.at(-1)?.status).toBe(status);
+    };
+    await assertProgress(false);
+    const checkIn = `/habits/${id}/check-ins/today`;
+    await api.put(checkIn).set('Authorization', auth).expect(HttpStatus.OK);
+    await assertProgress(true);
+    await api
+      .delete(checkIn)
+      .set('Authorization', auth)
+      .expect(HttpStatus.NO_CONTENT);
+    await assertProgress(false);
+
+    const transition = (action: string, expectedRevision: number) =>
+      api
+        .patch(`/habits/${id}/${action}`)
+        .set('Authorization', auth)
+        .send({ expectedRevision })
+        .expect(HttpStatus.OK);
+    await transition('archive', 1);
+    expect((await read('/forge/today')).body.emptyReason).toBe(
+      'NO_ACTIVE_HABITS',
+    );
+    await transition('restore', 2);
+    await assertProgress(false);
+    await transition('trash', 3);
+    expect(await eventually(tree, (item) => !item)).toBeUndefined();
+    expect((await read('/forge/today')).body.emptyReason).toBe(
+      'NO_ACTIVE_HABITS',
+    );
+    await transition('untrash', 4);
+    await assertProgress(false);
+    await transition('trash', 5);
+    await api
+      .delete(`/habits/${id}`)
+      .query({ expectedRevision: 6 })
+      .set('Authorization', auth)
+      .expect(HttpStatus.NO_CONTENT);
+    expect(
+      await eventually(
+        () => subjectOf(id),
+        (item) => item === null,
+      ),
+    ).toBeNull();
+    expect(await tree()).toBeUndefined();
+    expect((await read('/forge/today')).body.emptyReason).toBe(
+      'NO_ACTIVE_HABITS',
+    );
+  });
+
+  it('replays five years without leaking later renames or care into past weeks', async () => {
+    const habitId = await createPlantedBuildHabit('Reading');
+    const subject = (await subjectOf(habitId))!;
+    const start = '2018-01-01'; // Monday
+    const week = (index: number) => addDays(start, index * 7);
+    const change = (index: number) => ({
+      ownerId: subject.ownerId,
+      subjectId: subject.id,
+      occurredOn: calendarDayToDate(week(index)),
+      sourceEventId: `${subject.id}-${index}`,
+    });
+    await prisma.gardenSubject.update({
+      where: { id: subject.id },
+      data: { plantedOn: calendarDayToDate(start), name: 'Read books' },
+    });
+    await prisma.gardenEntry.createMany({
+      data: [
+        {
+          ...change(0),
+          sourceEventId: `${subject.id}-schedule`,
+          kind: 'RHYTHM_SET',
+          detail: { type: 'DAILY', days: [] },
+        },
+        ...Array.from({ length: 104 }, (_, i) => ({
+          ...change(i),
+          kind: 'TENDED' as const,
+        })),
+        { ...change(104), kind: 'RESTED' },
+        { ...change(130), kind: 'RENAMED', detail: { name: 'Read books' } },
+        { ...change(156), kind: 'RESUMED' },
+        ...Array.from({ length: 104 }, (_, i) => ({
+          ...change(157 + i),
+          kind: 'TENDED' as const,
+        })),
+      ],
+    });
+    const treeAt = async (index: number) => {
+      const response = await request(app.getHttpServer())
+        .get('/garden')
+        .query({ at: week(index) })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(HttpStatus.OK);
+      return response.body.trees.find(
+        (tree: { subjectId: string }) => tree.subjectId === habitId,
+      );
+    };
+    const latest = await treeAt(260);
+    expect(latest.name).toBe('Read books');
+    expect(latest.weeks).toHaveLength(261);
+    expect(latest.weeks[103].status).toBe('CARED');
+    expect(latest.weeks[155].status).toBe('SKIPPED');
+    expect(latest.weeks[156].status).toBe('RESTED');
+    expect(latest.weeks[260].status).toBe('CARED');
+    const past = await treeAt(129);
+    expect(past.name).toBe('Reading');
+    expect(past.weeks).toEqual(latest.weeks.slice(0, 130));
   });
 
   it('time-travels to a past day and rejects future or invalid dates', async () => {

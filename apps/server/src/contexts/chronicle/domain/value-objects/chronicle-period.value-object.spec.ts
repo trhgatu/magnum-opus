@@ -5,6 +5,18 @@ import { ChroniclePeriod } from './chronicle-period.value-object';
 
 describe('ChroniclePeriod', () => {
   describe('forMonth', () => {
+    it('starts at the first valid time when DST skips midnight on the first day', () => {
+      const september = ChroniclePeriod.forMonth(2023, 9, 'America/Asuncion');
+      const october = ChroniclePeriod.forMonth(2023, 10, 'America/Asuncion');
+      expect(october.start.toISOString()).toBe('2023-10-01T04:00:00.000Z');
+      expect(september.end).toEqual(october.start);
+    });
+
+    it('includes both occurrences of a repeated midnight', () => {
+      const november = ChroniclePeriod.forMonth(2020, 11, 'America/Havana');
+      expect(november.start.toISOString()).toBe('2020-11-01T04:00:00.000Z');
+    });
+
     it('builds the canonical key and keeps the owner time zone', () => {
       const period = ChroniclePeriod.forMonth(2026, 9, 'Asia/Ho_Chi_Minh');
 

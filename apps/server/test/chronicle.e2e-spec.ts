@@ -4,6 +4,7 @@ import {
   JournalEntryState,
   MemoryState,
   MoodLabel,
+  type Prisma,
   ProjectLifecycleAction,
   ProjectLifecycleState,
 } from '@repo/database';
@@ -302,6 +303,61 @@ describe('Chronicle (E2E)', () => {
     expect(response.body.routine.completionRate).toBeCloseTo(13 / 18);
   });
 
+  it('applies a mid-month schedule change to both Habit and Routine from its effective date', async () => {
+    const owner = await createOwner('schedule');
+    const habitId = await createHabit(owner.id, {
+      title: 'Read',
+      createdOn: '2026-08-01',
+      schedule: { frequencyType: 'DAILY', frequencyDays: [] },
+      checkInDays: ['2026-08-14', '2026-08-17', '2026-09-07'],
+    });
+    await prisma.habit.update({
+      where: { id: habitId },
+      data: { frequencyType: 'WEEKLY', frequencyDays: [1] },
+    });
+    await prisma.habitScheduleVersion.updateMany({
+      where: { habitId, effectiveTo: null },
+      data: { effectiveTo: day('2026-08-15') },
+    });
+    await prisma.habitScheduleVersion.create({
+      data: {
+        ownerId: owner.id,
+        habitId,
+        frequencyType: 'WEEKLY',
+        frequencyDays: [1],
+        effectiveFrom: day('2026-08-15'),
+      },
+    });
+    const routine = await prisma.routine.create({
+      data: {
+        ownerId: owner.id,
+        title: 'Morning',
+        createdOn: day('2026-08-01'),
+      },
+    });
+    await prisma.routineHabitMembership.create({
+      data: {
+        ownerId: owner.id,
+        routineId: routine.id,
+        habitId,
+        addedOn: day('2026-08-01'),
+      },
+    });
+
+    // August has 14 daily slots plus three Mondays. September has two Mondays by the 15th.
+    for (const [month, rate] of [
+      [8, 2 / 17],
+      [9, 1 / 2],
+    ] as const) {
+      const { body } = await request(app.getHttpServer())
+        .get(`/chronicle/2026/${month}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(HttpStatus.OK);
+      expect(body.habit.buildCompletionRate).toBeCloseTo(rate);
+      expect(body.routine.completionRate).toBeCloseTo(rate);
+    }
+  });
+
   it('computes the current month live without storing a snapshot', async () => {
     const owner = await createOwner('current-month');
     await createJournalEntry(owner.id, '2026-09-02T12:00:00.000Z', {});
@@ -338,6 +394,59 @@ describe('Chronicle (E2E)', () => {
     });
   });
 
+  it('keeps adjacent monthly snapshots disjoint across a skipped midnight', async () => {
+    const owner = await createOwner('asuncion', 'America/Asuncion');
+    await createJournalEntry(owner.id, '2023-10-01T03:59:59.999Z', {
+      mood: MoodLabel.CALM,
+    });
+    await createJournalEntry(owner.id, '2023-10-01T04:00:00.000Z', {
+      mood: MoodLabel.SAD,
+    });
+    for (const [month, mood] of [
+      [9, MoodLabel.CALM],
+      [10, MoodLabel.SAD],
+    ] as const) {
+      const response = await request(app.getHttpServer())
+        .get(`/chronicle/2023/${month}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(HttpStatus.OK);
+      expect(response.body.journal.entryCount).toBe(1);
+      expect(response.body.mood.distribution).toEqual({ [mood]: 1 });
+    }
+  });
+
+  it('counts five years of daily entries by local month including leap day', async () => {
+    const owner = await createOwner('history', 'Asia/Kathmandu');
+    const entries: Prisma.JournalEntryCreateManyInput[] = [];
+    for (
+      let ms = Date.parse('2020-12-31T18:15:00Z');
+      ms < Date.parse('2025-12-31T18:15:00Z');
+      ms += 86_400_000
+    ) {
+      entries.push({
+        ownerId: owner.id,
+        title: 'Daily',
+        content: 'Entry',
+        state: JournalEntryState.SEALED,
+        createdAt: new Date(ms),
+      });
+    }
+    await prisma.journalEntry.createMany({ data: entries });
+    for (const [year, month, count] of [
+      [2021, 1, 31],
+      [2023, 2, 28],
+      [2024, 2, 29],
+      [2025, 12, 31],
+      [2026, 1, 0],
+    ]) {
+      const response = await request(app.getHttpServer())
+        .get(`/chronicle/${year}/${month}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(HttpStatus.OK);
+      expect(response.body.journal.entryCount).toBe(count);
+    }
+  });
+
   it('stores exactly one snapshot when the first views of a month race', async () => {
     const owner = await createOwner('race');
     await createJournalEntry(owner.id, '2026-07-10T12:00:00.000Z', {});
@@ -366,6 +475,7 @@ describe('Chronicle (E2E)', () => {
 
   async function createOwner(
     label: string,
+    timeZone = OWNER_TIME_ZONE,
   ): Promise<{ id: string; token: string }> {
     const suffix = `${Date.now()}` + Math.random().toString(16).slice(2);
     const email = `chronicle.${label}.${suffix}@example.com`;
@@ -383,7 +493,7 @@ describe('Chronicle (E2E)', () => {
 
     const user = await prisma.user.update({
       where: { email },
-      data: { timeZone: OWNER_TIME_ZONE },
+      data: { timeZone },
       select: { id: true },
     });
 

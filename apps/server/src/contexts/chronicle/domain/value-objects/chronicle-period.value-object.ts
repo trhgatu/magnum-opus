@@ -104,10 +104,7 @@ export class ChroniclePeriod {
  * tại đó rồi bù lại; đo lại lần 2 vì độ lệch có thể đổi (DST) giữa điểm
  * đoán và kết quả.
  *
- * Giới hạn đã biết: ở vài múi giờ hiếm, đồng hồ nhảy qua đúng 00:00 (vd
- * Casablanca DST 2008–2009, Kiritimati 1979) — ngày đó không có 00:00 địa
- * phương, kết quả rơi vào thời điểm chuyển giờ gần nhất. Chấp nhận: chỉ lệch
- * ranh giới của đúng tháng đó ở những múi giờ đó, trong quá khứ xa.
+ * Khi đồng hồ nhảy qua 00:00, tìm thời điểm đầu tiên thực sự thuộc ngày mới.
  */
 function zonedMidnightToInstant(date: Date, timeZone: string): Date {
   const guess = date.getTime();
@@ -115,7 +112,22 @@ function zonedMidnightToInstant(date: Date, timeZone: string): Date {
   const candidate = guess - firstOffset;
   const secondOffset = offsetAt(candidate, timeZone);
 
-  return new Date(guess - secondOffset);
+  if (firstOffset === secondOffset) return new Date(candidate);
+
+  const corrected = guess - secondOffset;
+  if (offsetAt(corrected, timeZone) === secondOffset)
+    return new Date(corrected);
+
+  // Hai phép bù trỏ sang hai phía của khoảng giờ không tồn tại.
+  const target = calendarDayOf(date);
+  let low = Math.min(candidate, corrected);
+  let high = Math.max(candidate, corrected);
+  while (high - low > 1) {
+    const mid = low + Math.floor((high - low) / 2);
+    if (calendarDayAt(new Date(mid), timeZone) < target) low = mid;
+    else high = mid;
+  }
+  return new Date(high);
 }
 
 /** Độ lệch (ms) giữa giờ đồng hồ tại `timeZone` và UTC ở thời điểm `epochMs`. */
