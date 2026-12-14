@@ -64,8 +64,27 @@ export async function createProjectWorkItem(input: {
     );
     return mutationSucceeded(input.projectId, result);
   } catch (error) {
-    return toMutationError(error);
+    return workItemError(error);
   }
+}
+
+function workItemError(error: unknown): MutationError {
+  const failure = toMutationError(error);
+  if (failure.code === "PROJECT_WORK_ITEM_REVISION_CONFLICT") {
+    return {
+      ...failure,
+      message:
+        "Công việc đã thay đổi ở nơi khác. Hãy sao chép phần chưa lưu trước khi tải lại trang để xem bản mới nhất.",
+    };
+  }
+  if (failure.code === "PROJECT_WORK_ITEM_BACKLOG_REVISION_CONFLICT") {
+    return {
+      ...failure,
+      message:
+        "Danh sách công việc đã thay đổi. Hãy tải lại trang trước khi sắp xếp lại.",
+    };
+  }
+  return failure;
 }
 
 export async function updateProjectWorkItem(input: {
@@ -101,7 +120,7 @@ export async function updateProjectWorkItem(input: {
     );
     return mutationSucceeded(input.projectId, result);
   } catch (error) {
-    return toMutationError(error);
+    return workItemError(error);
   }
 }
 
@@ -145,7 +164,7 @@ export async function changeProjectWorkItemStatus(input: {
     );
     return mutationSucceeded(input.projectId, result);
   } catch (error) {
-    return toMutationError(error);
+    return workItemError(error);
   }
 }
 
@@ -177,7 +196,7 @@ export async function reorderProjectWorkItemBacklog(input: {
     );
     return mutationSucceeded(input.projectId, result);
   } catch (error) {
-    return toMutationError(error);
+    return workItemError(error);
   }
 }
 
@@ -206,6 +225,6 @@ export async function getProjectWorkItemHistory(input: {
       `/projects/${input.projectId}/work-items/${input.workItemId}/history?page=${page}&limit=${limit}`,
     );
   } catch (error) {
-    return toMutationError(error);
+    return workItemError(error);
   }
 }
