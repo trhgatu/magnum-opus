@@ -22,11 +22,13 @@ const {
   createProjectWorkItem,
   getProjectWorkItemHistory,
   reorderProjectWorkItemBacklog,
+  updateProjectWorkItem,
 } = vi.hoisted(() => ({
   changeProjectWorkItemStatus: vi.fn(),
   createProjectWorkItem: vi.fn(),
   getProjectWorkItemHistory: vi.fn(),
   reorderProjectWorkItemBacklog: vi.fn(),
+  updateProjectWorkItem: vi.fn(),
 }));
 
 vi.mock("@/features/project-work/actions/project-work-item", () => ({
@@ -34,7 +36,7 @@ vi.mock("@/features/project-work/actions/project-work-item", () => ({
   createProjectWorkItem,
   getProjectWorkItemHistory,
   reorderProjectWorkItemBacklog,
-  updateProjectWorkItem: vi.fn(),
+  updateProjectWorkItem,
 }));
 
 afterEach(() => {
@@ -107,6 +109,106 @@ describe("ProjectWorkItems", () => {
     });
   });
 
+  it("edits a Work Item in a right-side sheet", async () => {
+    const updated = {
+      ...created,
+      backlogRevision: 3,
+      workItem: { ...created.workItem, title: "Design API v2", revision: 2 },
+    };
+    updateProjectWorkItem.mockResolvedValue({
+      status: "success",
+      result: updated,
+    });
+
+    render(
+      <ProjectWorkItems
+        initialBoard={{ ...emptyBoard, items: [created.workItem] }}
+        canMutate
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: "Chỉnh sửa công việc" }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tên công việc"), {
+      target: { value: "Design API v2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Design API v2" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(updateProjectWorkItem).toHaveBeenCalledWith({
+        projectId: emptyBoard.projectId,
+        workItemId: created.workItem.id,
+        expectedRevision: created.workItem.revision,
+        title: "Design API v2",
+        description: null,
+      }),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Chỉnh sửa công việc" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("saves a blocked reason using the revision returned from content update", async () => {
+    const blockedItem = {
+      ...created.workItem,
+      status: "BLOCKED" as const,
+      position: null,
+      blockedReason: "Waiting for review",
+    };
+    updateProjectWorkItem.mockResolvedValue({
+      status: "success",
+      result: {
+        backlogRevision: 3,
+        workItem: { ...blockedItem, title: "Design API v2", revision: 2 },
+      },
+    });
+    changeProjectWorkItemStatus.mockResolvedValue({
+      status: "success",
+      result: {
+        backlogRevision: 4,
+        workItem: {
+          ...blockedItem,
+          title: "Design API v2",
+          blockedReason: "Waiting for security review",
+          revision: 3,
+        },
+      },
+    });
+
+    render(
+      <ProjectWorkItems
+        initialBoard={{ ...emptyBoard, items: [blockedItem] }}
+        canMutate
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+    fireEvent.change(screen.getByLabelText("Tên công việc"), {
+      target: { value: "Design API v2" },
+    });
+    fireEvent.change(screen.getByLabelText("Lý do đang chờ"), {
+      target: { value: "Waiting for security review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() =>
+      expect(changeProjectWorkItemStatus).toHaveBeenCalledWith({
+        projectId: emptyBoard.projectId,
+        workItemId: blockedItem.id,
+        expectedRevision: 2,
+        status: "BLOCKED",
+        blockedReason: "Waiting for security review",
+      }),
+    );
+    expect(
+      await screen.findByText("Waiting for security review"),
+    ).toBeInTheDocument();
+  });
+
   it("renders status columns and moves a card by dragging it to a valid column", async () => {
     const inProgressItem = {
       ...created.workItem,
@@ -161,6 +263,9 @@ describe("ProjectWorkItems", () => {
     const todoCard = screen
       .getByRole("heading", { name: "Design API" })
       .closest("li");
+    const dragHandle = screen.getByRole("button", {
+      name: "Kéo công việc: Design API",
+    });
     const inProgressColumn = screen.getByRole("list", { name: "Đang làm" });
     expect(todoCard).not.toBeNull();
     expect(todoCard!.closest("section")).toHaveClass(
@@ -173,7 +278,8 @@ describe("ProjectWorkItems", () => {
       "min-h-[24rem]",
     );
 
-    fireEvent.dragStart(todoCard!, { dataTransfer });
+    expect(todoCard).not.toHaveAttribute("draggable");
+    fireEvent.dragStart(dragHandle, { dataTransfer });
     fireEvent.dragOver(inProgressColumn, { dataTransfer });
     fireEvent.drop(inProgressColumn, { dataTransfer });
 
@@ -227,7 +333,10 @@ describe("ProjectWorkItems", () => {
     expect(firstCard).not.toBeNull();
     expect(secondCard).not.toBeNull();
 
-    fireEvent.dragStart(secondCard!, { dataTransfer });
+    const dragHandle = screen.getByRole("button", {
+      name: "Kéo công việc: Write tests",
+    });
+    fireEvent.dragStart(dragHandle, { dataTransfer });
     expect(secondCard).toHaveClass("opacity-50");
     fireEvent.dragOver(firstCard!, { dataTransfer, clientY: 0 });
     expect(firstCard).toHaveClass("ring-2");
