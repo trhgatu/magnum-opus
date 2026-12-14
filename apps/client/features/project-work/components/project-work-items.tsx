@@ -7,7 +7,13 @@ import type {
   ProjectWorkItemStatus,
 } from "@repo/contracts";
 import { ArrowDown, ArrowUp, Pencil, Plus, Save } from "lucide-react";
-import { type DragEvent, type FormEvent, useState, useTransition } from "react";
+import {
+  type DragEvent,
+  type FormEvent,
+  useEffect,
+  useState,
+  useTransition,
+} from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -131,6 +137,16 @@ function WorkItemEditSheet({
         item.blockedReason);
   const { confirmDiscard, discardDialog } = useConfirmDiscard();
 
+  useEffect(() => {
+    if (!open || !item) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTitle(item.title);
+    setDescription(item.description ?? "");
+    setBlockedReason(item.blockedReason ?? "");
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item?.id]);
+
   const requestClose = async () => {
     if (saving || (isDirty && !(await confirmDiscard()))) return;
     setError(null);
@@ -144,6 +160,7 @@ function WorkItemEditSheet({
 
     startSaving(async () => {
       let latest = item;
+      let contentUpdated = false;
       const nextTitle = title.trim();
       const nextDescription = description.trim() || null;
       if (nextTitle !== item.title || nextDescription !== item.description) {
@@ -164,6 +181,7 @@ function WorkItemEditSheet({
         }
         onBoardChange(result.result);
         latest = result.result.workItem;
+        contentUpdated = true;
         onItemUpdated(latest);
       }
 
@@ -181,13 +199,17 @@ function WorkItemEditSheet({
         });
         if (result.status === "error") {
           setError(
-            `${result.message} Phần tên hoặc mô tả đã lưu; hãy thử lưu lại lý do chờ.`,
+            contentUpdated
+              ? `${result.message} Phần tên hoặc mô tả đã lưu; hãy thử lưu lại lý do chờ.`
+              : result.message,
           );
           return;
         }
         if (!("workItem" in result.result)) {
           setError(
-            "Không nhận được công việc đã cập nhật. Tên hoặc mô tả đã lưu; hãy tải lại trang trước khi thử tiếp.",
+            contentUpdated
+              ? "Không nhận được công việc đã cập nhật. Tên hoặc mô tả đã lưu; hãy tải lại trang trước khi thử tiếp."
+              : "Không nhận được công việc đã cập nhật từ máy chủ.",
           );
           return;
         }
@@ -274,7 +296,11 @@ function WorkItemEditSheet({
                 >
                   Hủy
                 </Button>
-                <Button type="submit" size="lg" disabled={saving || !isDirty}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={saving || !isDirty || !title.trim()}
+                >
                   <Save aria-hidden="true" />
                   {saving ? "Đang lưu…" : "Lưu thay đổi"}
                 </Button>
@@ -306,6 +332,7 @@ export function ProjectWorkItems({
   const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
   const [editingItem, setEditingItem] =
     useState<ProjectWorkItemResponse | null>(null);
+  const [editSheetOpen, setEditSheetOpen] = useState(false);
 
   const applyAction = (
     operation: () => Promise<ProjectWorkItemActionResult>,
@@ -402,7 +429,9 @@ export function ProjectWorkItems({
     if (
       !canMutate ||
       TRANSITIONS[item.status].length === 0 ||
-      selection?.toString()
+      (selection &&
+        !selection.isCollapsed &&
+        selection.containsNode(event.currentTarget, true))
     ) {
       event.preventDefault();
       return;
@@ -703,7 +732,10 @@ export function ProjectWorkItems({
                         item={item}
                         canMutate={canMutate}
                         pending={pending}
-                        onEdit={setEditingItem}
+                        onEdit={(selectedItem) => {
+                          setEditingItem(selectedItem);
+                          setEditSheetOpen(true);
+                        }}
                       />
                     </div>
                   </li>
@@ -721,12 +753,11 @@ export function ProjectWorkItems({
         })}
       </div>
       <WorkItemEditSheet
-        key={editingItem?.id ?? "closed"}
         projectId={board.projectId}
         item={editingItem}
-        open={editingItem !== null}
+        open={editSheetOpen}
         onOpenChange={(open) => {
-          if (!open) setEditingItem(null);
+          setEditSheetOpen(open);
         }}
         onBoardChange={applyBoardResult}
         onItemUpdated={setEditingItem}

@@ -34,7 +34,7 @@ describe("ProjectDetailTabs", () => {
     expect(screen.getByText("Cycle history")).toBeVisible();
   });
 
-  it("supports arrow-key navigation between tabs", () => {
+  it("supports arrow keys, Home, End, and wrap-around navigation", () => {
     render(
       <ProjectDetailTabs
         workCount={0}
@@ -48,11 +48,37 @@ describe("ProjectDetailTabs", () => {
     workTab.focus();
     fireEvent.keyDown(workTab, { key: "ArrowRight" });
 
-    expect(
-      screen.getByRole("tab", { name: /Vòng đời & hoạt động/ }),
-    ).toHaveFocus();
-    expect(
-      screen.getByRole("tab", { name: /Vòng đời & hoạt động/ }),
-    ).toHaveAttribute("aria-selected", "true");
+    const lifecycleTab = screen.getByRole("tab", {
+      name: /Vòng đời & hoạt động/,
+    });
+    const [workPanel, lifecyclePanel] = screen.getAllByRole("tabpanel", {
+      hidden: true,
+    });
+
+    expect(lifecycleTab).toHaveFocus();
+    expect(lifecycleTab).toHaveAttribute("aria-selected", "true");
+    expect(lifecyclePanel).toBeVisible();
+    expect(workPanel).not.toBeVisible();
+
+    fireEvent.keyDown(lifecycleTab, { key: "ArrowRight" });
+    expect(workTab).toHaveFocus();
+    expect(workTab).toHaveAttribute("aria-selected", "true");
+    expect(workPanel).toBeVisible();
+    expect(lifecyclePanel).not.toBeVisible();
+
+    fireEvent.keyDown(workTab, { key: "ArrowLeft" });
+    expect(lifecycleTab).toHaveFocus();
+    expect(lifecyclePanel).toBeVisible();
+    expect(workPanel).not.toBeVisible();
+
+    fireEvent.keyDown(lifecycleTab, { key: "Home" });
+    expect(workTab).toHaveFocus();
+    expect(workPanel).toBeVisible();
+    expect(lifecyclePanel).not.toBeVisible();
+
+    fireEvent.keyDown(workTab, { key: "End" });
+    expect(lifecycleTab).toHaveFocus();
+    expect(lifecyclePanel).toBeVisible();
+    expect(workPanel).not.toBeVisible();
   });
 });
