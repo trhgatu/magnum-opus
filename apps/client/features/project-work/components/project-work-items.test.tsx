@@ -263,11 +263,9 @@ describe("ProjectWorkItems", () => {
     const todoCard = screen
       .getByRole("heading", { name: "Design API" })
       .closest("li");
-    const dragHandle = screen.getByRole("button", {
-      name: "Kéo công việc: Design API",
-    });
     const inProgressColumn = screen.getByRole("list", { name: "Đang làm" });
     expect(todoCard).not.toBeNull();
+    expect(todoCard).toHaveAttribute("draggable", "true");
     expect(todoCard!.closest("section")).toHaveClass(
       "h-[min(70vh,36rem)]",
       "min-h-[24rem]",
@@ -278,8 +276,10 @@ describe("ProjectWorkItems", () => {
       "min-h-[24rem]",
     );
 
-    expect(todoCard).not.toHaveAttribute("draggable");
-    fireEvent.dragStart(dragHandle, { dataTransfer });
+    expect(
+      screen.queryByRole("button", { name: /Kéo công việc/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.dragStart(todoCard!, { dataTransfer });
     fireEvent.dragOver(inProgressColumn, { dataTransfer });
     fireEvent.drop(inProgressColumn, { dataTransfer });
 
@@ -333,10 +333,7 @@ describe("ProjectWorkItems", () => {
     expect(firstCard).not.toBeNull();
     expect(secondCard).not.toBeNull();
 
-    const dragHandle = screen.getByRole("button", {
-      name: "Kéo công việc: Write tests",
-    });
-    fireEvent.dragStart(dragHandle, { dataTransfer });
+    fireEvent.dragStart(secondCard!, { dataTransfer });
     expect(secondCard).toHaveClass("opacity-50");
     fireEvent.dragOver(firstCard!, { dataTransfer, clientY: 0 });
     expect(firstCard).toHaveClass("ring-2");

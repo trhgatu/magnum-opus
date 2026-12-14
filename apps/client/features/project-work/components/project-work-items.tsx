@@ -6,14 +6,7 @@ import type {
   ProjectWorkItemResponse,
   ProjectWorkItemStatus,
 } from "@repo/contracts";
-import {
-  ArrowDown,
-  ArrowUp,
-  GripVertical,
-  Pencil,
-  Plus,
-  Save,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Save } from "lucide-react";
 import { type DragEvent, type FormEvent, useState, useTransition } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -402,10 +395,15 @@ export function ProjectWorkItems({
     );
 
   const handleDragStart = (
-    event: DragEvent<HTMLElement>,
+    event: DragEvent<HTMLLIElement>,
     item: ProjectWorkItemResponse,
   ) => {
-    if (!canMutate || TRANSITIONS[item.status].length === 0) {
+    const selection = window.getSelection();
+    if (
+      !canMutate ||
+      TRANSITIONS[item.status].length === 0 ||
+      selection?.toString()
+    ) {
       event.preventDefault();
       return;
     }
@@ -572,8 +570,8 @@ export function ProjectWorkItems({
       )}
 
       <p className="text-sm text-muted-foreground">
-        Dùng tay nắm để kéo thẻ sang cột khác hoặc sắp xếp backlog. Phần chữ có
-        thể chọn bình thường.
+        Kéo thẻ sang cột khác để đổi trạng thái; kéo lên hoặc xuống trong cột
+        “Cần làm” để sắp xếp backlog.
       </p>
       <div className="flex gap-4 overflow-x-auto pb-3">
         {STATUS_ORDER.map((status) => {
@@ -648,31 +646,28 @@ export function ProjectWorkItems({
                   <li
                     key={`${item.id}-${item.revision}`}
                     data-work-item-id={item.id}
+                    draggable={canMutate && TRANSITIONS[item.status].length > 0}
+                    title={
+                      canMutate && TRANSITIONS[item.status].length > 0
+                        ? "Kéo thẻ để đổi trạng thái hoặc sắp xếp backlog"
+                        : undefined
+                    }
                     className={`flex items-stretch gap-1 ${
                       dragOverItemId === item.id && draggedItemId !== item.id
                         ? "rounded-xl ring-2 ring-primary/40"
                         : ""
+                    } ${
+                      canMutate && TRANSITIONS[item.status].length > 0
+                        ? "cursor-grab active:cursor-grabbing"
+                        : ""
                     } ${draggedItemId === item.id ? "opacity-50" : ""}`}
+                    onDragStart={(event) => handleDragStart(event, item)}
                     onDragEnd={() => {
                       setDraggedItemId(null);
                       setDragOverStatus(null);
                       setDragOverItemId(null);
                     }}
                   >
-                    {canMutate && TRANSITIONS[item.status].length > 0 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        draggable
-                        aria-label={`Kéo công việc: ${item.title}`}
-                        title="Kéo để đổi trạng thái hoặc sắp xếp"
-                        className="mt-2 shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-                        onDragStart={(event) => handleDragStart(event, item)}
-                      >
-                        <GripVertical aria-hidden="true" />
-                      </Button>
-                    ) : null}
                     {canMutate && item.status === "TODO" ? (
                       <div className="flex flex-col justify-center">
                         <Button
