@@ -64,7 +64,7 @@ export function ContextNavigation({
               }}
               className={cn(
                 "flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 outline-none transition-colors hover:bg-sidebar-accent/45 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&::-webkit-details-marker]:hidden",
-                collapsed && "sr-only",
+                collapsed && "hidden",
               )}
             >
               <span className="flex min-w-0 items-center gap-2">
