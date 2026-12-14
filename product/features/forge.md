@@ -1,5 +1,7 @@
 # Forge v1 — Habit, Routine & Today
 
+Xem [đề xuất Hôm nay trong Phase 1](../ba/contexts/daily-experience/01-ba-overview.md) để phân biệt các thay đổi đang phân tích với phạm vi V1 bên dưới.
+
 Forge là context chứa Habit và Routine: những cam kết lặp lại vô thời hạn mà người dùng chủ động muốn duy trì. Tên context lấy từ vibe giả kim thuật của Magnum Opus — rèn luyện là hành động lặp lại, kiên trì để tinh luyện bản thân, không phải một lần thắng-thua.
 
 ## Trạng thái triển khai

@@ -2,6 +2,10 @@
 
 Thư mục này là layer business analysis thuần — trả lời **vấn đề, nhu cầu người dùng, outcome mong muốn, phạm vi, business rule và use case** cho từng domain. Nó không mô tả kiến trúc code hay cách triển khai; những phần đó thuộc [Engineering Handbook](../../docs/README.md). Nó cũng không lặp lại state machine/API contract kỹ thuật đã có ở [`product/features/`](../features/README.md) — hai layer tham chiếu chéo nhau: một BA doc ở đây nên link tới feature doc tương ứng cho phần "how đã build", và ngược lại.
 
+## Phase 1 — Trải nghiệm hằng ngày
+
+[Tổng quan](contexts/daily-experience/01-ba-overview.md) · [Yêu cầu và quy tắc](contexts/daily-experience/02-requirements-business-rules.md) · [Ca nghiệm thu](contexts/daily-experience/03-use-cases-acceptance-criteria.md) · [Dùng thử 14 ngày](contexts/daily-experience/04-pilot.md)
+
 ## Cấu trúc
 
 ```text
@@ -44,15 +48,16 @@ Mỗi domain đi qua các giai đoạn theo thứ tự:
 
 ## Trạng thái theo domain
 
-| Domain                                                            | overview | requirements | business-rules | state-model | use-cases | product-spec | domain-analysis | api-contract | database-schema | traceability |
-| ----------------------------------------------------------------- | -------- | ------------ | -------------- | ----------- | --------- | ------------ | --------------- | ------------ | --------------- | ------------ |
-| [Journal](contexts/reflection/journal/01-ba-overview.md)          | Xong     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
-| Mood                                                              | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
-| Memory                                                            | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
-| Habit & Routine (Forge)                                           | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
-| [Project (Crucible)](contexts/crucible/project/01-ba-overview.md) | Xong     | Xong         | Xong           | Xong        | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
-| [Project Work](contexts/crucible/project-work/01-ba-overview.md)  | Xong     | Xong         | Xong           | Trong spec  | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
-| [Garden](contexts/garden/01-ba-overview.md)                       | Nháp     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Domain                                                               | overview | requirements | business-rules | state-model | use-cases | product-spec | domain-analysis | api-contract | database-schema | traceability |
+| -------------------------------------------------------------------- | -------- | ------------ | -------------- | ----------- | --------- | ------------ | --------------- | ------------ | --------------- | ------------ |
+| [Journal](contexts/reflection/journal/01-ba-overview.md)             | Xong     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Mood                                                                 | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Memory                                                               | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| Habit & Routine (Forge)                                              | Chưa     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| [Project (Crucible)](contexts/crucible/project/01-ba-overview.md)    | Xong     | Xong         | Xong           | Xong        | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
+| [Project Work](contexts/crucible/project-work/01-ba-overview.md)     | Xong     | Xong         | Xong           | Trong spec  | Xong      | Xong         | Xong            | Xong         | Xong            | Chưa         |
+| [Garden](contexts/garden/01-ba-overview.md)                          | Nháp     | Chưa         | Chưa           | Chưa        | Chưa      | Chưa         | Chưa            | Chưa         | Chưa            | Chưa         |
+| [Trải nghiệm hằng ngày](contexts/daily-experience/01-ba-overview.md) | Nháp     | Nháp         | Nháp           | Chưa        | Nháp      | Chưa         | Chưa            | Chưa         | Chưa            | Nháp         |
 
 Cập nhật bảng này mỗi khi một file mới được thêm cho một domain. Project Work API contract và database schema đã được duyệt; implementation đã bắt đầu. Migration đã được tạo nhưng chưa áp dụng vào database.
 
