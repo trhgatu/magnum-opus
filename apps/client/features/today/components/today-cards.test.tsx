@@ -106,7 +106,9 @@ describe("TodayReflection", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Điều gì đáng nhớ từ hôm qua?" }),
+      screen.getByRole("heading", {
+        name: "Hôm nay bạn muốn ghi lại điều gì?",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Viết trang hôm nay" }),
