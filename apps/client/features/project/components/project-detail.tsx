@@ -3,7 +3,7 @@ import type {
   ProjectResponse,
   ProjectWorkItemBoardResponse,
 } from "@repo/contracts";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -18,6 +18,7 @@ import {
 } from "@/features/project/components/project-inline-fields";
 import { ProjectClosedCycles } from "@/features/project/components/project-closed-cycles";
 import { ProjectCycleStrip } from "@/features/project/components/project-cycle-strip";
+import { ProjectDetailTabs } from "@/features/project/components/project-detail-tabs";
 import { ProjectWorkItems } from "@/features/project-work/components/project-work-items";
 import { todayInTimeZone } from "@/features/project/lib/cycle-dates";
 
@@ -104,64 +105,59 @@ export function ProjectDetail({
             <ProjectLifecycleControlsInline />
           </div>
         </header>
-        <ProjectWorkItems
-          key={`${workItemBoard.projectId}-${workItemBoard.backlogRevision}-${workItemBoard.items
-            .map((item) => `${item.id}-${item.revision}`)
-            .join(",")}`}
-          initialBoard={workItemBoard}
-          canMutate={
-            project.lifecycleState !== "STOPPED" &&
-            project.lifecycleState !== "COMPLETED"
+        <ProjectDetailTabs
+          workCount={workItemBoard.items.length}
+          lifecycleSummary={cycleSummary}
+          workContent={
+            <ProjectWorkItems
+              key={`${workItemBoard.projectId}-${workItemBoard.backlogRevision}-${workItemBoard.items
+                .map((item) => `${item.id}-${item.revision}`)
+                .join(",")}`}
+              initialBoard={workItemBoard}
+              canMutate={
+                project.lifecycleState !== "STOPPED" &&
+                project.lifecycleState !== "COMPLETED"
+              }
+            />
+          }
+          lifecycleContent={
+            <div className="flex flex-col gap-6">
+              {activityNotes}
+              {closedCycles ? (
+                <ProjectCycleStrip
+                  closedCycles={closedCycles}
+                  currentCycle={hasOpenCycle ? project.currentCycle : null}
+                  paused={project.lifecycleState === "PAUSED"}
+                  today={today}
+                  timeZone={timeZone}
+                />
+              ) : null}
+              {hasOpenCycle && project.currentCycle ? (
+                <section
+                  aria-labelledby="project-current-cycle"
+                  className="flex flex-col gap-6 rounded-3xl bg-ember-soft px-5 py-6 sm:px-9 sm:py-8"
+                >
+                  <h2
+                    id="project-current-cycle"
+                    className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase"
+                  >
+                    Kết quả mong muốn · Cycle {project.currentCycle.cycleNumber}
+                  </h2>
+                  <ProjectOutcomeEditorInline timeZone={timeZone} />
+                  <div className="border-t border-primary/15 pt-5">
+                    <ProjectTargetEndEditorInline today={today} />
+                  </div>
+                  {activity}
+                </section>
+              ) : null}
+              <ProjectClosedCycles
+                cycles={closedCycles}
+                timeZone={timeZone}
+                activityByCycle={closedCycleActivity}
+              />
+            </div>
           }
         />
-
-        <details className="group rounded-2xl border bg-card/35">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-2xl px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <span className="font-medium">Vòng đời &amp; hoạt động</span>
-            <span className="text-sm text-muted-foreground">
-              {cycleSummary}
-            </span>
-            <ChevronDown
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="flex flex-col gap-6 border-t px-5 py-5 sm:px-7">
-            {activityNotes}
-            {closedCycles ? (
-              <ProjectCycleStrip
-                closedCycles={closedCycles}
-                currentCycle={hasOpenCycle ? project.currentCycle : null}
-                paused={project.lifecycleState === "PAUSED"}
-                today={today}
-                timeZone={timeZone}
-              />
-            ) : null}
-            {hasOpenCycle && project.currentCycle ? (
-              <section
-                aria-labelledby="project-current-cycle"
-                className="flex flex-col gap-6 rounded-3xl bg-ember-soft px-5 py-6 sm:px-9 sm:py-8"
-              >
-                <h2
-                  id="project-current-cycle"
-                  className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase"
-                >
-                  Kết quả mong muốn · Cycle {project.currentCycle.cycleNumber}
-                </h2>
-                <ProjectOutcomeEditorInline timeZone={timeZone} />
-                <div className="border-t border-primary/15 pt-5">
-                  <ProjectTargetEndEditorInline today={today} />
-                </div>
-                {activity}
-              </section>
-            ) : null}
-            <ProjectClosedCycles
-              cycles={closedCycles}
-              timeZone={timeZone}
-              activityByCycle={closedCycleActivity}
-            />
-          </div>
-        </details>
       </ProjectFieldsProvider>
 
       <footer className="flex flex-wrap justify-end gap-2 border-t pt-4 font-mono text-xs text-muted-foreground">
