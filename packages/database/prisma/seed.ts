@@ -14,6 +14,23 @@ const prisma = new PrismaClient({ adapter });
 
 const seedDevelopmentProjectWork = async (ownerId: string) => {
   const projectId = '00000000-0000-4000-8000-000000000001';
+  const dayMs = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const daysAgo = (days: number) => new Date(now.getTime() - days * dayMs);
+  const cycle1Id = '00000000-0000-4000-8000-000000000021';
+  const cycle2Id = '00000000-0000-4000-8000-000000000022';
+  const cycle3Id = '00000000-0000-4000-8000-000000000023';
+  const cycle1Start = daysAgo(70);
+  const cycle1End = daysAgo(55);
+  const cycle2Start = daysAgo(50);
+  const cycle2Pause = daysAgo(43);
+  const cycle2End = daysAgo(36);
+  const cycle3Start = daysAgo(30);
+  const cycle3Pause = daysAgo(15);
+  const cycle3Resume = daysAgo(13);
+  const cycleTargetEnd = new Date(
+    `${daysAgo(-7).toISOString().slice(0, 10)}T00:00:00.000Z`,
+  );
   const items = [
     {
       id: '00000000-0000-4000-8000-000000000002',
@@ -55,20 +72,229 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
       blockedReason: null,
       position: null,
     },
+    {
+      id: '00000000-0000-4000-8000-000000000007',
+      title: 'Ghi lại quyết định kỹ thuật',
+      description: 'Tổng hợp các lựa chọn đã chốt và lý do.',
+      status: 'TODO' as const,
+      blockedReason: null,
+      position: 3,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000008',
+      title: 'Hoàn thiện trải nghiệm kéo thả',
+      description: 'Kiểm tra thao tác bàn phím và phản hồi khi kéo thẻ.',
+      status: 'IN_PROGRESS' as const,
+      blockedReason: null,
+      position: null,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000009',
+      title: 'Chốt quy ước đồng bộ nguồn',
+      description: 'Xác nhận cách xử lý khi nguồn hoạt động bị gián đoạn.',
+      status: 'BLOCKED' as const,
+      blockedReason: 'Đang chờ thống nhất chính sách thử lại với nhóm.',
+      position: null,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000010',
+      title: 'Tự động tạo việc từ mọi commit',
+      description: 'Đề xuất ban đầu được hoãn để tránh tạo quá nhiều nhiễu.',
+      status: 'CANCELED' as const,
+      blockedReason: null,
+      position: null,
+    },
   ];
 
   await prisma.project.upsert({
     where: { id: projectId },
-    update: {},
+    update: {
+      title: 'Phát triển Project Work',
+      description:
+        'Project mẫu có backlog Kanban, ba Cycle, lịch sử outcome và hoạt động GitHub/WakaTime để khám phá toàn bộ trang chi tiết.',
+      lifecycleState: 'ACTIVE',
+      revision: 9,
+      createdAt: cycle1Start,
+      updatedAt: now,
+    },
     create: {
       id: projectId,
       ownerId,
       title: 'Phát triển Project Work',
       description:
-        'Không gian mẫu để khám phá backlog, trạng thái công việc và lịch sử thay đổi.',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+        'Project mẫu có backlog Kanban, ba Cycle, lịch sử outcome và hoạt động GitHub/WakaTime để khám phá toàn bộ trang chi tiết.',
+      lifecycleState: 'ACTIVE',
+      revision: 9,
+      createdAt: cycle1Start,
+      updatedAt: now,
     },
+  });
+
+  const cycles = [
+    {
+      id: cycle1Id,
+      cycleNumber: 1,
+      startedAt: cycle1Start,
+      endedAt: cycle1End,
+      endReason: 'COMPLETED' as const,
+      closingNote:
+        'Luồng nền tảng đã chạy ổn định; phạm vi kế tiếp chuyển sang vòng phản hồi UI.',
+      targetEndAt: null,
+    },
+    {
+      id: cycle2Id,
+      cycleNumber: 2,
+      startedAt: cycle2Start,
+      endedAt: cycle2End,
+      endReason: 'STOPPED' as const,
+      closingNote:
+        'Tạm khép vòng để điều chỉnh cách trình bày dữ liệu hoạt động và ưu tiên lại trải nghiệm.',
+      targetEndAt: null,
+    },
+    {
+      id: cycle3Id,
+      cycleNumber: 3,
+      startedAt: cycle3Start,
+      endedAt: null,
+      endReason: null,
+      closingNote: null,
+      targetEndAt: cycleTargetEnd,
+    },
+  ];
+
+  for (const cycle of cycles) {
+    await prisma.projectCycle.upsert({
+      where: { id: cycle.id },
+      update: {
+        cycleNumber: cycle.cycleNumber,
+        startedAt: cycle.startedAt,
+        endedAt: cycle.endedAt,
+        endReason: cycle.endReason,
+        closingNote: cycle.closingNote,
+        targetEndAt: cycle.targetEndAt,
+      },
+      create: {
+        ...cycle,
+        projectId,
+        ownerId,
+      },
+    });
+  }
+
+  await prisma.projectCycleOutcomeEntry.createMany({
+    skipDuplicates: true,
+    data: [
+      {
+        id: '00000000-0000-4000-8000-000000000024',
+        cycleId: cycle1Id,
+        sequence: 1,
+        outcome:
+          'Tạo được backlog có trạng thái rõ ràng và API an toàn để cập nhật.',
+        setAt: cycle1Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000025',
+        cycleId: cycle2Id,
+        sequence: 1,
+        outcome:
+          'Kết nối hoạt động commit và thời gian code với từng vòng luyện.',
+        setAt: cycle2Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000026',
+        cycleId: cycle3Id,
+        sequence: 1,
+        outcome:
+          'Hoàn thiện trải nghiệm Project: bảng công việc nổi bật, lịch sử dễ xem.',
+        setAt: cycle3Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000027',
+        cycleId: cycle3Id,
+        sequence: 2,
+        outcome:
+          'Đưa Kanban lên đầu trang và gom lịch sử Cycle cùng hoạt động vào một mục gọn.',
+        setAt: daysAgo(8),
+      },
+    ],
+  });
+
+  await prisma.projectLifecycleTransition.createMany({
+    skipDuplicates: true,
+    data: [
+      {
+        id: '00000000-0000-4000-8000-000000000031',
+        projectId,
+        cycleId: cycle1Id,
+        action: 'START',
+        fromState: 'NOT_STARTED',
+        toState: 'ACTIVE',
+        occurredAt: cycle1Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000032',
+        projectId,
+        cycleId: cycle1Id,
+        action: 'COMPLETE',
+        fromState: 'ACTIVE',
+        toState: 'COMPLETED',
+        occurredAt: cycle1End,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000033',
+        projectId,
+        cycleId: cycle2Id,
+        action: 'REOPEN',
+        fromState: 'COMPLETED',
+        toState: 'ACTIVE',
+        occurredAt: cycle2Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000034',
+        projectId,
+        cycleId: cycle2Id,
+        action: 'PAUSE',
+        fromState: 'ACTIVE',
+        toState: 'PAUSED',
+        occurredAt: cycle2Pause,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000035',
+        projectId,
+        cycleId: cycle2Id,
+        action: 'STOP',
+        fromState: 'PAUSED',
+        toState: 'STOPPED',
+        occurredAt: cycle2End,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000036',
+        projectId,
+        cycleId: cycle3Id,
+        action: 'REOPEN',
+        fromState: 'STOPPED',
+        toState: 'ACTIVE',
+        occurredAt: cycle3Start,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000037',
+        projectId,
+        cycleId: cycle3Id,
+        action: 'PAUSE',
+        fromState: 'ACTIVE',
+        toState: 'PAUSED',
+        occurredAt: cycle3Pause,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000038',
+        projectId,
+        cycleId: cycle3Id,
+        action: 'RESUME',
+        fromState: 'PAUSED',
+        toState: 'ACTIVE',
+        occurredAt: cycle3Resume,
+      },
+    ],
   });
 
   await prisma.projectWorkItemBacklog.upsert({
@@ -79,10 +305,27 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
     create: { projectId, ownerId },
   });
 
+  const seededWorkItemIds = items.map((item) => item.id);
+  await prisma.projectWorkItem.updateMany({
+    where: { projectId, ownerId, id: { in: seededWorkItemIds } },
+    data: { status: 'CANCELED', blockedReason: null, position: null },
+  });
+  await prisma.projectWorkItemTransition.deleteMany({
+    where: { projectId, ownerId, workItemId: { in: seededWorkItemIds } },
+  });
+
   for (const item of items) {
     await prisma.projectWorkItem.upsert({
       where: { id: item.id },
-      update: {},
+      update: {
+        title: item.title,
+        description: item.description,
+        status: item.status,
+        blockedReason: item.blockedReason,
+        position: item.position,
+        revision: 1,
+        updatedAt: now,
+      },
       create: {
         ...item,
         projectId,
@@ -91,7 +334,6 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
     });
   }
 
-  const now = Date.now();
   await prisma.projectWorkItemTransition.createMany({
     skipDuplicates: true,
     data: [
@@ -102,7 +344,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         ownerId,
         fromStatus: 'TODO',
         toStatus: 'IN_PROGRESS',
-        occurredAt: new Date(now - 2 * 24 * 60 * 60 * 1000),
+        occurredAt: daysAgo(2),
       },
       {
         id: '00000000-0000-4000-8000-000000000012',
@@ -111,7 +353,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         ownerId,
         fromStatus: 'TODO',
         toStatus: 'IN_PROGRESS',
-        occurredAt: new Date(now - 3 * 24 * 60 * 60 * 1000),
+        occurredAt: daysAgo(3),
       },
       {
         id: '00000000-0000-4000-8000-000000000013',
@@ -120,7 +362,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         ownerId,
         fromStatus: 'IN_PROGRESS',
         toStatus: 'BLOCKED',
-        occurredAt: new Date(now - 1 * 24 * 60 * 60 * 1000),
+        occurredAt: daysAgo(1),
       },
       {
         id: '00000000-0000-4000-8000-000000000014',
@@ -129,7 +371,7 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         ownerId,
         fromStatus: 'TODO',
         toStatus: 'IN_PROGRESS',
-        occurredAt: new Date(now - 5 * 24 * 60 * 60 * 1000),
+        occurredAt: daysAgo(5),
       },
       {
         id: '00000000-0000-4000-8000-000000000015',
@@ -138,10 +380,355 @@ const seedDevelopmentProjectWork = async (ownerId: string) => {
         ownerId,
         fromStatus: 'IN_PROGRESS',
         toStatus: 'DONE',
-        occurredAt: new Date(now - 4 * 24 * 60 * 60 * 1000),
+        occurredAt: daysAgo(4),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000016',
+        workItemId: items[6].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'IN_PROGRESS',
+        occurredAt: daysAgo(6),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000017',
+        workItemId: items[7].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'BLOCKED',
+        occurredAt: daysAgo(3),
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000018',
+        workItemId: items[8].id,
+        projectId,
+        ownerId,
+        fromStatus: 'TODO',
+        toStatus: 'CANCELED',
+        occurredAt: daysAgo(12),
       },
     ],
   });
+
+  const sourceData = [
+    {
+      id: '00000000-0000-4000-8000-000000000041',
+      provider: 'GITHUB' as const,
+      externalAccountId: 'development-seed',
+      externalResourceId: 'trhgatu/magnum-opus',
+      displayName: 'trhgatu/magnum-opus · dữ liệu mẫu',
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000042',
+      provider: 'WAKATIME' as const,
+      externalAccountId: 'development-seed',
+      externalResourceId: 'magnum-opus-demo',
+      displayName: 'Magnum Opus · dữ liệu mẫu',
+    },
+  ];
+
+  for (const source of sourceData) {
+    const feed = await prisma.activityFeed.upsert({
+      where: {
+        ownerId_provider_externalAccountId_externalResourceId: {
+          ownerId,
+          provider: source.provider,
+          externalAccountId: source.externalAccountId,
+          externalResourceId: source.externalResourceId,
+        },
+      },
+      update: {
+        displayName: source.displayName,
+        coveredFrom: daysAgo(75),
+        syncedUntil: now,
+        lastSyncAt: now,
+        status: 'ACTIVE',
+        lastErrorCode: null,
+      },
+      create: {
+        ...source,
+        ownerId,
+        coveredFrom: daysAgo(75),
+        syncedUntil: now,
+        lastSyncAt: now,
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.projectActivitySource.upsert({
+      where: { projectId_feedId: { projectId, feedId: feed.id } },
+      update: { ownerId, linkedAt: daysAgo(75) },
+      create: { projectId, feedId: feed.id, ownerId, linkedAt: daysAgo(75) },
+    });
+  }
+
+  const githubFeedId = sourceData[0].id;
+  const wakatimeFeedId = sourceData[1].id;
+  const activityEvents = [
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 29,
+      key: 'cycle-3-commit-01',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 26,
+      key: 'cycle-3-commit-02',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 23,
+      key: 'cycle-3-commit-03',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'PR_OPENED' as const,
+      days: 21,
+      key: 'cycle-3-pr-opened-01',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 18,
+      key: 'cycle-3-commit-04',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'PR_MERGED' as const,
+      days: 17,
+      key: 'cycle-3-pr-merged-01',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 14,
+      key: 'cycle-3-paused-commit',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 10,
+      key: 'cycle-3-commit-05',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'PR_OPENED' as const,
+      days: 8,
+      key: 'cycle-3-pr-opened-02',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'PR_MERGED' as const,
+      days: 6,
+      key: 'cycle-3-pr-merged-02',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 3,
+      key: 'cycle-3-commit-06',
+      quantity: 1,
+    },
+    {
+      feedId: githubFeedId,
+      kind: 'COMMIT_AUTHORED' as const,
+      days: 1,
+      key: 'cycle-3-commit-07',
+      quantity: 1,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 29,
+      key: 'cycle-3-code-01',
+      quantity: 4200,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 25,
+      key: 'cycle-3-code-02',
+      quantity: 5400,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 21,
+      key: 'cycle-3-code-03',
+      quantity: 6600,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 18,
+      key: 'cycle-3-code-04',
+      quantity: 3600,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 14,
+      key: 'cycle-3-paused-code',
+      quantity: 2400,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 10,
+      key: 'cycle-3-code-05',
+      quantity: 7200,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 6,
+      key: 'cycle-3-code-06',
+      quantity: 4800,
+    },
+    {
+      feedId: wakatimeFeedId,
+      kind: 'CODING_TIME' as const,
+      days: 2,
+      key: 'cycle-3-code-07',
+      quantity: 3000,
+    },
+  ];
+
+  await prisma.activityEvent.createMany({
+    skipDuplicates: true,
+    data: activityEvents.map((event) => ({
+      id: `00000000-0000-4000-8000-${String(100 + activityEvents.indexOf(event)).padStart(12, '0')}`,
+      feedId: event.feedId,
+      kind: event.kind,
+      occurredAt: daysAgo(event.days),
+      quantity: event.quantity,
+      dedupeKey: event.key,
+    })),
+  });
+
+  const makeSnapshotDays = (start: Date, end: Date) => {
+    const states = [
+      'ACTIVE',
+      'IDLE',
+      'ACTIVE',
+      'PAUSED_ACTIVE',
+      'ACTIVE',
+      'IDLE',
+    ] as const;
+    const days = [];
+    for (
+      let day = new Date(
+        Date.UTC(
+          start.getUTCFullYear(),
+          start.getUTCMonth(),
+          start.getUTCDate(),
+        ),
+      );
+      day <= end;
+      day = new Date(day.getTime() + dayMs)
+    ) {
+      const state = states[days.length % states.length];
+      days.push({
+        date: day.toISOString().slice(0, 10),
+        state,
+        codingSeconds: state === 'IDLE' ? 0 : 3600,
+        commits: days.length % 3 === 0 ? 2 : 0,
+      });
+    }
+    return days;
+  };
+
+  for (const [cycleId, startedAt, endedAt, commits, prsOpened, prsMerged] of [
+    [cycle1Id, cycle1Start, cycle1End, 14, 3, 2],
+    [cycle2Id, cycle2Start, cycle2End, 9, 2, 1],
+  ] as const) {
+    const snapshotDays = makeSnapshotDays(startedAt, endedAt);
+    const activeDays = snapshotDays.filter(
+      (day) => day.state === 'ACTIVE' || day.state === 'PAUSED_ACTIVE',
+    ).length;
+    await prisma.cycleActivitySnapshot.upsert({
+      where: { cycleId },
+      update: {
+        activeDays,
+        pausedActiveDays: snapshotDays.filter(
+          (day) => day.state === 'PAUSED_ACTIVE',
+        ).length,
+        commits,
+        prsOpened,
+        prsMerged,
+        codingSeconds: snapshotDays.reduce(
+          (sum, day) => sum + (day.codingSeconds ?? 0),
+          0,
+        ),
+        lastActivityAt: daysAgo(cycleId === cycle1Id ? 56 : 37),
+        days: snapshotDays,
+        sources: [
+          {
+            provider: 'GITHUB',
+            displayName: sourceData[0].displayName,
+            coveredFrom: cycle1Start.toISOString(),
+            dataUntil: endedAt.toISOString(),
+          },
+          {
+            provider: 'WAKATIME',
+            displayName: sourceData[1].displayName,
+            coveredFrom: cycle1Start.toISOString(),
+            dataUntil: endedAt.toISOString(),
+          },
+        ],
+        timeZone: 'Asia/Ho_Chi_Minh',
+        dataUntil: endedAt,
+        capturedAt: endedAt,
+      },
+      create: {
+        cycleId,
+        activeDays,
+        pausedActiveDays: snapshotDays.filter(
+          (day) => day.state === 'PAUSED_ACTIVE',
+        ).length,
+        commits,
+        prsOpened,
+        prsMerged,
+        codingSeconds: snapshotDays.reduce(
+          (sum, day) => sum + (day.codingSeconds ?? 0),
+          0,
+        ),
+        lastActivityAt: daysAgo(cycleId === cycle1Id ? 56 : 37),
+        days: snapshotDays,
+        sources: [
+          {
+            provider: 'GITHUB',
+            displayName: sourceData[0].displayName,
+            coveredFrom: cycle1Start.toISOString(),
+            dataUntil: endedAt.toISOString(),
+          },
+          {
+            provider: 'WAKATIME',
+            displayName: sourceData[1].displayName,
+            coveredFrom: cycle1Start.toISOString(),
+            dataUntil: endedAt.toISOString(),
+          },
+        ],
+        timeZone: 'Asia/Ho_Chi_Minh',
+        dataUntil: endedAt,
+        capturedAt: endedAt,
+      },
+    });
+  }
 
   console.log('Seeded development Project Work sample data.');
 };

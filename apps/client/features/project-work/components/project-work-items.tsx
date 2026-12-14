@@ -13,6 +13,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type ProjectWorkItemActionResult,
@@ -21,6 +28,7 @@ import {
   reorderProjectWorkItemBacklog,
   updateProjectWorkItem,
 } from "@/features/project-work/actions/project-work-item";
+import { useConfirmDiscard } from "@/hooks/use-confirm-discard";
 
 const STATUS_LABEL: Record<ProjectWorkItemStatus, string> = {
   TODO: "Cần làm",
@@ -51,147 +59,232 @@ const TRANSITIONS: Record<
 
 function WorkItemCard({
   item,
-  projectId,
   canMutate,
   pending,
-  onChangeStatus,
-  onError,
-  onBoardChange,
+  onEdit,
 }: {
   item: ProjectWorkItemResponse;
-  projectId: string;
   canMutate: boolean;
   pending: boolean;
-  onChangeStatus: (
-    item: ProjectWorkItemResponse,
-    status: ProjectWorkItemStatus,
-    blockedReason?: string | null,
-  ) => void;
-  onError: (message: string | null) => void;
+  onEdit: (item: ProjectWorkItemResponse) => void;
+}) {
+  return (
+    <article className="rounded-2xl border bg-card/70 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="select-text font-medium">{item.title}</h3>
+          {item.description ? (
+            <p className="mt-1 select-text whitespace-pre-wrap text-sm text-muted-foreground">
+              {item.description}
+            </p>
+          ) : null}
+          {item.status === "BLOCKED" && item.blockedReason ? (
+            <p className="mt-3 select-text border-l-2 border-amber-500/60 pl-2 text-sm text-muted-foreground">
+              {item.blockedReason}
+            </p>
+          ) : null}
+        </div>
+        {canMutate ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => onEdit(item)}
+          >
+            <Pencil aria-hidden="true" />
+            Sửa
+          </Button>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+function WorkItemEditSheet({
+  projectId,
+  item,
+  open,
+  onOpenChange,
+  onBoardChange,
+  onItemUpdated,
+}: {
+  projectId: string;
+  item: ProjectWorkItemResponse | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onBoardChange: (
     result: ProjectWorkItemBoardResponse | ProjectWorkItemMutationResponse,
   ) => void;
+  onItemUpdated: (item: ProjectWorkItemResponse) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(item.title);
-  const [description, setDescription] = useState(item.description ?? "");
-  const [blockedReason, setBlockedReason] = useState(item.blockedReason ?? "");
+  const [title, setTitle] = useState(item?.title ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [blockedReason, setBlockedReason] = useState(item?.blockedReason ?? "");
+  const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const isDirty =
+    item !== null &&
+    (title.trim() !== item.title ||
+      (description.trim() || null) !== item.description ||
+      (item.status === "BLOCKED" ? blockedReason.trim() || null : null) !==
+        item.blockedReason);
+  const { confirmDiscard, discardDialog } = useConfirmDiscard();
+
+  const requestClose = async () => {
+    if (saving || (isDirty && !(await confirmDiscard()))) return;
+    setError(null);
+    onOpenChange(false);
+  };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onError(null);
+    if (!item) return;
+    setError(null);
+
     startSaving(async () => {
-      const result = await updateProjectWorkItem({
-        projectId,
-        workItemId: item.id,
-        expectedRevision: item.revision,
-        title,
-        description,
-      });
-      if (result.status === "error") {
-        onError(result.message);
-        return;
+      let latest = item;
+      const nextTitle = title.trim();
+      const nextDescription = description.trim() || null;
+      if (nextTitle !== item.title || nextDescription !== item.description) {
+        const result = await updateProjectWorkItem({
+          projectId,
+          workItemId: item.id,
+          expectedRevision: latest.revision,
+          title: nextTitle,
+          description: nextDescription,
+        });
+        if (result.status === "error") {
+          setError(result.message);
+          return;
+        }
+        if (!("workItem" in result.result)) {
+          setError("Không nhận được công việc đã cập nhật từ máy chủ.");
+          return;
+        }
+        onBoardChange(result.result);
+        latest = result.result.workItem;
+        onItemUpdated(latest);
       }
-      setEditing(false);
-      onBoardChange(result.result);
+
+      const nextBlockedReason = blockedReason.trim() || null;
+      if (
+        item.status === "BLOCKED" &&
+        nextBlockedReason !== item.blockedReason
+      ) {
+        const result = await changeProjectWorkItemStatus({
+          projectId,
+          workItemId: item.id,
+          expectedRevision: latest.revision,
+          status: "BLOCKED",
+          blockedReason: nextBlockedReason,
+        });
+        if (result.status === "error") {
+          setError(
+            `${result.message} Phần tên hoặc mô tả đã lưu; hãy thử lưu lại lý do chờ.`,
+          );
+          return;
+        }
+        if (!("workItem" in result.result)) {
+          setError(
+            "Không nhận được công việc đã cập nhật. Tên hoặc mô tả đã lưu; hãy tải lại trang trước khi thử tiếp.",
+          );
+          return;
+        }
+        onBoardChange(result.result);
+        latest = result.result.workItem;
+        onItemUpdated(latest);
+      }
+
+      setError(null);
+      onOpenChange(false);
     });
   };
 
   return (
-    <article className="rounded-2xl border bg-card/70 p-4">
-      {editing ? (
-        <form onSubmit={save} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor={`work-item-title-${item.id}`}>Tên công việc</Label>
-            <Input
-              id={`work-item-title-${item.id}`}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={400}
-              required
-              disabled={saving}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`work-item-description-${item.id}`}>Mô tả</Label>
-            <Textarea
-              id={`work-item-description-${item.id}`}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-              disabled={saving}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving}
-              onClick={() => setEditing(false)}
+    <>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
+      >
+        <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+          <SheetHeader className="pr-12">
+            <SheetTitle>Chỉnh sửa công việc</SheetTitle>
+            <SheetDescription>
+              Cập nhật nội dung công việc trong Project.
+            </SheetDescription>
+          </SheetHeader>
+          {item ? (
+            <form
+              onSubmit={save}
+              className="space-y-5 px-4 pb-6"
+              aria-busy={saving}
             >
-              Hủy
-            </Button>
-            <Button type="submit" disabled={saving}>
-              <Save aria-hidden="true" />
-              Lưu
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-medium">{item.title}</h3>
-              {item.description ? (
-                <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {item.description}
-                </p>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
               ) : null}
-            </div>
-            {canMutate ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() => setEditing(true)}
-              >
-                <Pencil aria-hidden="true" />
-                Sửa
-              </Button>
-            ) : null}
-          </div>
-
-          {item.status === "BLOCKED" ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Input
-                aria-label={`Lý do chờ: ${item.title}`}
-                className="h-8 max-w-72"
-                value={blockedReason}
-                onChange={(event) => setBlockedReason(event.target.value)}
-                placeholder="Lý do chờ (tùy chọn)"
-                disabled={!canMutate || pending}
-              />
-              {canMutate ? (
+              <div className="space-y-1.5">
+                <Label htmlFor={`work-item-title-${item.id}`}>
+                  Tên công việc
+                </Label>
+                <Input
+                  id={`work-item-title-${item.id}`}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  maxLength={200}
+                  required
+                  disabled={saving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`work-item-description-${item.id}`}>
+                  Mô tả
+                </Label>
+                <Textarea
+                  id={`work-item-description-${item.id}`}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={5}
+                  disabled={saving}
+                />
+              </div>
+              {item.status === "BLOCKED" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`work-item-blocked-reason-${item.id}`}>
+                    Lý do đang chờ
+                  </Label>
+                  <Textarea
+                    id={`work-item-blocked-reason-${item.id}`}
+                    value={blockedReason}
+                    onChange={(event) => setBlockedReason(event.target.value)}
+                    rows={3}
+                    disabled={saving}
+                  />
+                </div>
+              ) : null}
+              <footer className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
-                  disabled={
-                    pending ||
-                    blockedReason.trim() === (item.blockedReason ?? "")
-                  }
-                  onClick={() => onChangeStatus(item, "BLOCKED", blockedReason)}
+                  size="lg"
+                  disabled={saving}
+                  onClick={requestClose}
                 >
-                  Lưu lý do
+                  Hủy
                 </Button>
-              ) : null}
-            </div>
+                <Button type="submit" size="lg" disabled={saving || !isDirty}>
+                  <Save aria-hidden="true" />
+                  {saving ? "Đang lưu…" : "Lưu thay đổi"}
+                </Button>
+              </footer>
+            </form>
           ) : null}
-        </>
-      )}
-    </article>
+        </SheetContent>
+      </Sheet>
+      {discardDialog}
+    </>
   );
 }
 
@@ -211,6 +304,8 @@ export function ProjectWorkItems({
   const [dragOverStatus, setDragOverStatus] =
     useState<ProjectWorkItemStatus | null>(null);
   const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] =
+    useState<ProjectWorkItemResponse | null>(null);
 
   const applyAction = (
     operation: () => Promise<ProjectWorkItemActionResult>,
@@ -303,7 +398,12 @@ export function ProjectWorkItems({
     event: DragEvent<HTMLLIElement>,
     item: ProjectWorkItemResponse,
   ) => {
-    if (!canMutate || TRANSITIONS[item.status].length === 0) {
+    const selection = window.getSelection();
+    if (
+      !canMutate ||
+      TRANSITIONS[item.status].length === 0 ||
+      selection?.toString()
+    ) {
       event.preventDefault();
       return;
     }
@@ -548,17 +648,17 @@ export function ProjectWorkItems({
                     data-work-item-id={item.id}
                     draggable={canMutate && TRANSITIONS[item.status].length > 0}
                     title={
-                      canMutate
-                        ? "Kéo sang cột khác để đổi trạng thái hoặc sắp xếp backlog"
+                      canMutate && TRANSITIONS[item.status].length > 0
+                        ? "Kéo thẻ để đổi trạng thái hoặc sắp xếp backlog"
                         : undefined
                     }
                     className={`flex items-stretch gap-1 ${
-                      canMutate && TRANSITIONS[item.status].length > 0
-                        ? "cursor-grab active:cursor-grabbing"
-                        : ""
-                    } ${
                       dragOverItemId === item.id && draggedItemId !== item.id
                         ? "rounded-xl ring-2 ring-primary/40"
+                        : ""
+                    } ${
+                      canMutate && TRANSITIONS[item.status].length > 0
+                        ? "cursor-grab active:cursor-grabbing"
                         : ""
                     } ${draggedItemId === item.id ? "opacity-50" : ""}`}
                     onDragStart={(event) => handleDragStart(event, item)}
@@ -601,12 +701,9 @@ export function ProjectWorkItems({
                     <div className="min-w-0 flex-1">
                       <WorkItemCard
                         item={item}
-                        projectId={board.projectId}
                         canMutate={canMutate}
                         pending={pending}
-                        onChangeStatus={changeStatus}
-                        onError={setError}
-                        onBoardChange={applyBoardResult}
+                        onEdit={setEditingItem}
                       />
                     </div>
                   </li>
@@ -623,6 +720,17 @@ export function ProjectWorkItems({
           );
         })}
       </div>
+      <WorkItemEditSheet
+        key={editingItem?.id ?? "closed"}
+        projectId={board.projectId}
+        item={editingItem}
+        open={editingItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingItem(null);
+        }}
+        onBoardChange={applyBoardResult}
+        onItemUpdated={setEditingItem}
+      />
     </section>
   );
 }

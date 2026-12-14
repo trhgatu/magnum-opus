@@ -18,6 +18,7 @@ import {
 } from "@/features/project/components/project-inline-fields";
 import { ProjectClosedCycles } from "@/features/project/components/project-closed-cycles";
 import { ProjectCycleStrip } from "@/features/project/components/project-cycle-strip";
+import { ProjectDetailTabs } from "@/features/project/components/project-detail-tabs";
 import { ProjectWorkItems } from "@/features/project-work/components/project-work-items";
 import { todayInTimeZone } from "@/features/project/lib/cycle-dates";
 
@@ -56,6 +57,19 @@ export function ProjectDetail({
   const hasOpenCycle =
     project.lifecycleState === "ACTIVE" || project.lifecycleState === "PAUSED";
   const today = todayInTimeZone(timeZone);
+  const closedCycleCount = closedCycles?.length ?? 0;
+  const cycleSummary =
+    hasOpenCycle && project.currentCycle
+      ? [
+          `Cycle ${project.currentCycle.cycleNumber}`,
+          project.lifecycleState === "PAUSED" ? "đang tạm dừng" : "đang chạy",
+          closedCycleCount > 0 ? `${closedCycleCount} vòng đã khép` : null,
+        ]
+          .filter((part): part is string => part !== null)
+          .join(" · ")
+      : closedCycles === null
+        ? "Chưa tải được lịch sử"
+        : `${closedCycleCount} vòng đã khép`;
 
   return (
     <article
@@ -91,52 +105,60 @@ export function ProjectDetail({
             <ProjectLifecycleControlsInline />
           </div>
         </header>
-        {activityNotes}
-
-        {closedCycles ? (
-          <ProjectCycleStrip
-            closedCycles={closedCycles}
-            currentCycle={hasOpenCycle ? project.currentCycle : null}
-            paused={project.lifecycleState === "PAUSED"}
-            today={today}
-            timeZone={timeZone}
-          />
-        ) : null}
-
-        {hasOpenCycle && project.currentCycle ? (
-          <section
-            aria-labelledby="project-current-cycle"
-            className="flex flex-col gap-6 rounded-3xl bg-ember-soft px-5 py-6 sm:px-9 sm:py-8"
-          >
-            <h2
-              id="project-current-cycle"
-              className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase"
-            >
-              Kết quả mong muốn · Cycle {project.currentCycle.cycleNumber}
-            </h2>
-            <ProjectOutcomeEditorInline timeZone={timeZone} />
-            <div className="border-t border-primary/15 pt-5">
-              <ProjectTargetEndEditorInline today={today} />
+        <ProjectDetailTabs
+          workCount={workItemBoard.items.length}
+          lifecycleSummary={cycleSummary}
+          workContent={
+            <ProjectWorkItems
+              key={`${workItemBoard.projectId}-${workItemBoard.backlogRevision}-${workItemBoard.items
+                .map((item) => `${item.id}-${item.revision}`)
+                .join(",")}`}
+              initialBoard={workItemBoard}
+              canMutate={
+                project.lifecycleState !== "STOPPED" &&
+                project.lifecycleState !== "COMPLETED"
+              }
+            />
+          }
+          lifecycleContent={
+            <div className="flex flex-col gap-6">
+              {activityNotes}
+              {closedCycles ? (
+                <ProjectCycleStrip
+                  closedCycles={closedCycles}
+                  currentCycle={hasOpenCycle ? project.currentCycle : null}
+                  paused={project.lifecycleState === "PAUSED"}
+                  today={today}
+                  timeZone={timeZone}
+                />
+              ) : null}
+              {hasOpenCycle && project.currentCycle ? (
+                <section
+                  aria-labelledby="project-current-cycle"
+                  className="flex flex-col gap-6 rounded-3xl bg-ember-soft px-5 py-6 sm:px-9 sm:py-8"
+                >
+                  <h2
+                    id="project-current-cycle"
+                    className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase"
+                  >
+                    Kết quả mong muốn · Cycle {project.currentCycle.cycleNumber}
+                  </h2>
+                  <ProjectOutcomeEditorInline timeZone={timeZone} />
+                  <div className="border-t border-primary/15 pt-5">
+                    <ProjectTargetEndEditorInline today={today} />
+                  </div>
+                  {activity}
+                </section>
+              ) : null}
+              <ProjectClosedCycles
+                cycles={closedCycles}
+                timeZone={timeZone}
+                activityByCycle={closedCycleActivity}
+              />
             </div>
-            {activity}
-          </section>
-        ) : null}
+          }
+        />
       </ProjectFieldsProvider>
-      <ProjectClosedCycles
-        cycles={closedCycles}
-        timeZone={timeZone}
-        activityByCycle={closedCycleActivity}
-      />
-      <ProjectWorkItems
-        key={`${workItemBoard.projectId}-${workItemBoard.backlogRevision}-${workItemBoard.items
-          .map((item) => `${item.id}-${item.revision}`)
-          .join(",")}`}
-        initialBoard={workItemBoard}
-        canMutate={
-          project.lifecycleState !== "STOPPED" &&
-          project.lifecycleState !== "COMPLETED"
-        }
-      />
 
       <footer className="flex flex-wrap justify-end gap-2 border-t pt-4 font-mono text-xs text-muted-foreground">
         <time dateTime={project.updatedAt}>
