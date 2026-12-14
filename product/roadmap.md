@@ -10,9 +10,14 @@ Mục tiêu đầu tiên là giúp người dùng ghi lại một trải nghiệ
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Project Work             | E2E xác nhận từ chối sửa bằng phiên bản cũ, sửa chéo tài khoản và sắp xếp theo phiên bản backlog cũ. Dữ liệu mới được giữ nguyên. | Đã kiểm tra hai tab, cảnh báo, tải lại và lưu lại. Cần đánh giá khôi phục bản nháp tự động. |
 | Garden                   | Đã sửa ràng buộc SQL khi đổi tên cây và kiểm tra API với 261 tuần lịch sử.                                                        | Đối chiếu cảnh 3D trên thiết bị thật với dữ liệu lịch sử dài.                               |
-| Chronicle và On This Day | Đã kiểm tra nhật ký qua các mốc đổi tháng, ngày nhuận và giờ mùa hè.                                                              | Đối chiếu khi người dùng đổi múi giờ hoặc thay lịch Habit giữa tháng.                       |
+| Chronicle và On This Day | Đã kiểm tra nhật ký qua các mốc đổi tháng, ngày nhuận và giờ mùa hè.                                                              | Đối chiếu khi người dùng đổi múi giờ sau khi đã có lịch sử.                                 |
 | Database                 | Đã thử cả 55 migration trên database trống và nâng cấp bản sao E2E từ migration 54 lên 55.                                        | Khôi phục từ bản sao ngoài máy chủ.                                                         |
 | Ứng dụng                 | Đợt kiểm tra nền tảng đã qua lint, kiểm tra kiểu, unit test, build và 114 test backend. Đã thử Today với tài khoản mới.           | Đối chiếu Today với lịch sử dài và kiểm tra GitHub, WakaTime bằng nguồn thật.               |
+
+### Tính nhất quán giữa các module
+
+- [Luồng check-in](../apps/server/test/garden.e2e-spec.ts) tạo một Habit hằng ngày trong Routine. Khi ghi dấu rồi hoàn tác, test đối chiếu trạng thái trên Today, tỷ lệ hoàn thành của cả Habit và Routine trong Chronicle và tuần tương ứng của cây sau khi xử lý sự kiện. Test còn kiểm tra lưu trữ, khôi phục, đưa vào thùng rác, lấy lại và xóa vĩnh viễn trên Today và Garden.
+- [Thay đổi lịch giữa tháng](../apps/server/test/chronicle.e2e-spec.ts) dùng hai phiên bản lịch của cùng một Habit. Từ 15/8/2026, lịch hằng ngày đổi sang thứ Hai. Cả Habit và Routine có 17 lượt đến hạn trong tháng 8, gồm 14 ngày đầu và ba thứ Hai. Tỷ lệ hoàn thành kỳ vọng là 2/17 trong tháng 8 và 1/2 tính đến 15/9.
 
 ### Dữ liệu nhiều năm và ranh giới tháng
 

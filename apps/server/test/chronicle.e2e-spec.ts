@@ -303,6 +303,61 @@ describe('Chronicle (E2E)', () => {
     expect(response.body.routine.completionRate).toBeCloseTo(13 / 18);
   });
 
+  it('applies a mid-month schedule change to both Habit and Routine from its effective date', async () => {
+    const owner = await createOwner('schedule');
+    const habitId = await createHabit(owner.id, {
+      title: 'Read',
+      createdOn: '2026-08-01',
+      schedule: { frequencyType: 'DAILY', frequencyDays: [] },
+      checkInDays: ['2026-08-14', '2026-08-17', '2026-09-07'],
+    });
+    await prisma.habit.update({
+      where: { id: habitId },
+      data: { frequencyType: 'WEEKLY', frequencyDays: [1] },
+    });
+    await prisma.habitScheduleVersion.updateMany({
+      where: { habitId, effectiveTo: null },
+      data: { effectiveTo: day('2026-08-15') },
+    });
+    await prisma.habitScheduleVersion.create({
+      data: {
+        ownerId: owner.id,
+        habitId,
+        frequencyType: 'WEEKLY',
+        frequencyDays: [1],
+        effectiveFrom: day('2026-08-15'),
+      },
+    });
+    const routine = await prisma.routine.create({
+      data: {
+        ownerId: owner.id,
+        title: 'Morning',
+        createdOn: day('2026-08-01'),
+      },
+    });
+    await prisma.routineHabitMembership.create({
+      data: {
+        ownerId: owner.id,
+        routineId: routine.id,
+        habitId,
+        addedOn: day('2026-08-01'),
+      },
+    });
+
+    // August has 14 daily slots plus three Mondays. September has two Mondays by the 15th.
+    for (const [month, rate] of [
+      [8, 2 / 17],
+      [9, 1 / 2],
+    ] as const) {
+      const { body } = await request(app.getHttpServer())
+        .get(`/chronicle/2026/${month}`)
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(HttpStatus.OK);
+      expect(body.habit.buildCompletionRate).toBeCloseTo(rate);
+      expect(body.routine.completionRate).toBeCloseTo(rate);
+    }
+  });
+
   it('computes the current month live without storing a snapshot', async () => {
     const owner = await createOwner('current-month');
     await createJournalEntry(owner.id, '2026-09-02T12:00:00.000Z', {});
