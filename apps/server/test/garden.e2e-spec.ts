@@ -559,6 +559,64 @@ describe('Garden ledger (E2E)', () => {
     });
   });
 
+  it('replays five years without leaking later renames or care into past weeks', async () => {
+    const habitId = await createPlantedBuildHabit('Reading');
+    const subject = (await subjectOf(habitId))!;
+    const start = '2018-01-01'; // Monday
+    const week = (index: number) => addDays(start, index * 7);
+    const change = (index: number) => ({
+      ownerId: subject.ownerId,
+      subjectId: subject.id,
+      occurredOn: calendarDayToDate(week(index)),
+      sourceEventId: `${subject.id}-${index}`,
+    });
+    await prisma.gardenSubject.update({
+      where: { id: subject.id },
+      data: { plantedOn: calendarDayToDate(start), name: 'Read books' },
+    });
+    await prisma.gardenEntry.createMany({
+      data: [
+        {
+          ...change(0),
+          sourceEventId: `${subject.id}-schedule`,
+          kind: 'RHYTHM_SET',
+          detail: { type: 'DAILY', days: [] },
+        },
+        ...Array.from({ length: 104 }, (_, i) => ({
+          ...change(i),
+          kind: 'TENDED' as const,
+        })),
+        { ...change(104), kind: 'RESTED' },
+        { ...change(130), kind: 'RENAMED', detail: { name: 'Read books' } },
+        { ...change(156), kind: 'RESUMED' },
+        ...Array.from({ length: 104 }, (_, i) => ({
+          ...change(157 + i),
+          kind: 'TENDED' as const,
+        })),
+      ],
+    });
+    const treeAt = async (index: number) => {
+      const response = await request(app.getHttpServer())
+        .get('/garden')
+        .query({ at: week(index) })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(HttpStatus.OK);
+      return response.body.trees.find(
+        (tree: { subjectId: string }) => tree.subjectId === habitId,
+      );
+    };
+    const latest = await treeAt(260);
+    expect(latest.name).toBe('Read books');
+    expect(latest.weeks).toHaveLength(261);
+    expect(latest.weeks[103].status).toBe('CARED');
+    expect(latest.weeks[155].status).toBe('SKIPPED');
+    expect(latest.weeks[156].status).toBe('RESTED');
+    expect(latest.weeks[260].status).toBe('CARED');
+    const past = await treeAt(129);
+    expect(past.name).toBe('Reading');
+    expect(past.weeks).toEqual(latest.weeks.slice(0, 130));
+  });
+
   it('time-travels to a past day and rejects future or invalid dates', async () => {
     const current = await request(app.getHttpServer())
       .get('/garden')
