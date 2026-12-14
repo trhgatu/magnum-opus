@@ -39,7 +39,7 @@ Chỉ kết thúc Phase 0 sau khi kiểm tra các luồng còn lại, ghi lại 
 
 ## Các mốc tiếp theo
 
-1. **Trải nghiệm hằng ngày.** Hoàn thiện Today và ghi nhanh. Dùng thử 14 ngày, ghi lại những lần phải rời ứng dụng để hoàn thành tác vụ.
+1. **[Trải nghiệm hằng ngày](ba/contexts/daily-experience/01-ba-overview.md).** Đang phân tích Hôm nay, Ghi nhanh và Tìm kiếm. [Nghiệm thu](ba/contexts/daily-experience/03-use-cases-acceptance-criteria.md) trước khi [dùng thử 14 ngày](ba/contexts/daily-experience/04-pilot.md).
 2. **Thấu hiểu.** Từ một lần nhìn lại tuần, lưu một nhận xét cá nhân có liên kết về nhật ký hoặc ký ức gốc.
 3. **Thay đổi.** Từ nhận xét đó, thử một hành động có thời hạn rồi đánh giá kết quả bằng trải nghiệm thực tế.
 4. **Nhìn lại dài hạn.** Mở rộng Chronicle và Garden sau khi kiểm chứng khả năng tái dựng lịch sử.
