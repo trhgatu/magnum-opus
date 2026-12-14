@@ -363,6 +363,13 @@ describe('Garden ledger (E2E)', () => {
       // Cây đổi tên theo Habit; tên lúc gieo giữ nguyên (Q-GDN-10).
       name: 'Quit video games',
     });
+    const history = await eventually(
+      () => entriesOf(habitId),
+      (rows) => rows.some((row) => row.kind === 'RENAMED'),
+    );
+    expect(history.filter((row) => row.kind === 'RENAMED')).toMatchObject([
+      { detail: { name: 'Quit video games' } },
+    ]);
   });
 
   // BR-GDN-008: cây vào luống ở lần đầu Habit vào một Routine rồi ở yên đó.
