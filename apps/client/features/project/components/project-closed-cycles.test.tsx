@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
+import "@testing-library/jest-dom/vitest";
+
 import type { ProjectCycleResponse } from "@repo/contracts";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ProjectClosedCycles } from "./project-closed-cycles";
@@ -64,6 +72,53 @@ describe("ProjectClosedCycles", () => {
       .map((heading) => heading.textContent);
 
     expect(headings).toEqual(["Cycle 2", "Cycle 1"]);
+  });
+
+  it("shows ten recent Cycles per page and navigates to older history", () => {
+    const cycles = Array.from({ length: 12 }, (_, index) => ({
+      ...stopped,
+      id: `cycle-${12 - index}`,
+      cycleNumber: 12 - index,
+    }));
+    render(<ProjectClosedCycles cycles={cycles} timeZone="UTC" />);
+
+    expect(screen.getAllByRole("article")).toHaveLength(10);
+    expect(
+      within(screen.getByRole("region", { name: "Những vòng đã khép" }))
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Cycle 12",
+      "Cycle 11",
+      "Cycle 10",
+      "Cycle 9",
+      "Cycle 8",
+      "Cycle 7",
+      "Cycle 6",
+      "Cycle 5",
+      "Cycle 4",
+      "Cycle 3",
+    ]);
+    expect(screen.getAllByText("Hiển thị 1–10 / 12 vòng")).toHaveLength(2);
+    expect(
+      screen.getAllByRole("button", { name: "Trang trước" })[0],
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Trang sau" })[0]!);
+
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Cycle 2", "Cycle 1"]);
+    expect(screen.getAllByText("Hiển thị 11–12 / 12 vòng")).toHaveLength(2);
+    expect(
+      screen.getAllByRole("button", { name: "Trang sau" })[0],
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Trang trước" })[0]!);
+    expect(screen.getAllByRole("article")).toHaveLength(10);
   });
 
   it("shows how a completed Cycle ended, with its outcome, target date and note", () => {
