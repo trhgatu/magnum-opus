@@ -1,3 +1,4 @@
+import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
   fallenDebris,
   soilMap,
@@ -47,7 +48,7 @@ export function landscape(
     "ground" | "mount" | "mount2" | "grass" | "stone" | "shrub" | "boulder",
     Surface
   >,
-  trees: (Footprint & { litter: boolean })[],
+  trees: GardenPlot[],
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -185,7 +186,7 @@ export function landscape(
   const pebble = field(
     new THREE.IcosahedronGeometry(1, 0),
     tones.mount2,
-    75 * 6,
+    75 * 6 + trees.length * 36,
   );
   const stride = curve.getLength() / 74;
   const steps = curve.getSpacedPoints(74);
@@ -241,6 +242,34 @@ export function landscape(
     z,
     radius: 32,
   }));
+  for (const tree of trees) {
+    if (!tree.bedId) continue;
+    for (let i = 0; i < 36; i++) {
+      const a = i * 2.39996 + tree.x;
+      const r = bedRadius(tree.x, tree.z, a) - 1;
+      const x = tree.x + Math.cos(a) * r,
+        z = tree.z + Math.sin(a) * r;
+      if (
+        trees.some(
+          (t) => t !== tree && (t.x - x) ** 2 + (t.z - z) ** 2 < 104 ** 2,
+        ) ||
+        obstacles.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 36 ** 2)
+      )
+        continue;
+      const w = 2.6 + 1.5 * Math.cos(a * 3);
+      pebble(
+        x,
+        elevation(x, z),
+        z,
+        w,
+        w * 0.72,
+        w * 1.4,
+        0,
+        1.4 + 0.5 * Math.sin(a),
+        -a,
+      );
+    }
+  }
   tones.ground.map = keep(soilMap(obstacles, trees, compact, detail));
   const items = understory(random, obstacles);
   tones.boulder.vertexColors = true;

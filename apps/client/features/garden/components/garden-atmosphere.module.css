@@ -39,3 +39,33 @@
     radial-gradient(ellipse at 23% -12%, #c2e8ff38, transparent 42%),
     radial-gradient(ellipse at center, transparent 51%, #070f2973 110%);
 }
+
+.bedSign {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  max-width: min(14rem, 45%);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 4px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffedc7;
+  text-shadow: 0 1px 2px #301609;
+  background:
+    radial-gradient(circle at 6px 50%, #cea676 1px, transparent 2px),
+    radial-gradient(
+      circle at calc(100% - 6px) 50%,
+      #cea676 1px,
+      transparent 2px
+    ),
+    repeating-linear-gradient(176deg, #371c0e22 0 1px, transparent 2px 5px),
+    linear-gradient(#8e5b36, #5c331d);
+  border: 1px solid #422211;
+  border-radius: 4px 2px 5px 3px;
+  box-shadow:
+    inset 0 1px #ffdfa377,
+    0 2px 4px #23150966;
+}
