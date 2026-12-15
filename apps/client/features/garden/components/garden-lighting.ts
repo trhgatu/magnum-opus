@@ -146,6 +146,13 @@ export function lanternPaper() {
   paper.addColorStop(1, "#db924d");
   ctx.fillStyle = paper;
   ctx.fillRect(9, 7, 110, 114);
+  // Fine fibers in the paper diffuse the warm light between the wooden ribs.
+  ctx.fillStyle = "#fbe7be42";
+  for (let i = 0; i < 170; i++) {
+    const x = 9 + ((i * 37) % 107),
+      y = 7 + ((i * 71) % 107);
+    ctx.fillRect(x, y, 0.85, 2 + (i % 6));
+  }
   ctx.fillStyle = "#4d260f88";
   for (let y = 25; y < 120; y += 20) ctx.fillRect(9, y, 110, 2);
   const map = new THREE.CanvasTexture(canvas);

@@ -1,3 +1,4 @@
+import { paintBeds, type GardenPlot } from "./garden-habit-details";
 import * as THREE from "three";
 import { terrainPixel, terrainWidth } from "./garden-lighting";
 import type { Footprint } from "./garden-meadow";
@@ -27,7 +28,7 @@ export function fallenDebris(
 // An independent color layer preserves the fine, repeating bump and roughness detail.
 export function soilMap(
   steps: Footprint[],
-  trees: Footprint[],
+  trees: GardenPlot[],
   compact: boolean,
   random: () => number,
 ) {
@@ -51,6 +52,7 @@ export function soilMap(
       z = random() * 2840 - 1420;
     wash(x, z, 20 + random() * 98, i % 3 ? "#a6ac6e52" : "#efc89073");
   }
+  paintBeds(ctx, trees);
   for (const { x, z } of steps) wash(x, z, 41 + random() * 13, "#ffa866d3");
   for (const { x, z } of trees) wash(x, z, 90, "#a75531f2");
   // Break up the broad washes with a small, repeating layer of soil grains.
