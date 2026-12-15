@@ -9,6 +9,8 @@ import { getMemories } from "@/features/memory/api/memory";
 import { getFocusProject } from "@/features/project/api/project";
 import { getProjectActivity } from "@/features/project-activity/api/project-activity";
 import { getOnThisDay, getToday } from "@/features/today/api/today";
+import { TodayResume } from "@/features/today/components/today-resume";
+import { TodayRetry } from "@/features/today/components/today-retry";
 import { TodayCrucible } from "@/features/today/components/today-crucible";
 import { TodayHolding } from "@/features/today/components/today-holding";
 import { TodayReflection } from "@/features/today/components/today-reflection";
@@ -31,14 +33,17 @@ export const metadata: Metadata = {
 };
 
 type Load = Promise<
-  [
-    Awaited<ReturnType<typeof getToday>>,
-    Awaited<ReturnType<typeof getHabitOverview>>,
-  ]
+  | null
+  | [
+      Awaited<ReturnType<typeof getToday>>,
+      Awaited<ReturnType<typeof getHabitOverview>>,
+    ]
 >;
 
 async function Summary({ load }: { load: Load }) {
-  const [today, overview] = await load;
+  const day = await load;
+  if (!day) return <>Chưa tải được lịch hôm nay.</>;
+  const [today, overview] = day;
   const habits = todayHabits(today, overview.habits);
   if (today.emptyReason === "NO_ACTIVE_HABITS") {
     return (
@@ -57,12 +62,16 @@ async function Summary({ load }: { load: Load }) {
 }
 
 async function Holding({ load }: { load: Load }) {
-  const [, overview] = await load;
+  const day = await load;
+  if (!day) return null;
+  const [, overview] = day;
   return <TodayHolding habits={overview.habits} />;
 }
 
 async function Rhythm({ load }: { load: Load }) {
-  const [today, overview] = await load;
+  const day = await load;
+  if (!day) return <CardUnavailable title="Nhịp hôm nay" />;
+  const [today, overview] = day;
   return <TodayRhythm today={today} overview={overview} />;
 }
 
@@ -74,7 +83,7 @@ function CardUnavailable({ title }: { title: string }) {
         {title}
       </p>
       <p className="text-sm text-muted-foreground">
-        Chưa tải được phần này. Tải lại trang để thử lại.
+        Chưa tải được phần này. <TodayRetry label={title} />
       </p>
     </section>
   );
@@ -108,37 +117,53 @@ async function Reflection({
   today: string;
   timeZone: string;
 }) {
-  // Phần phụ, bắt đầu song song: lỗi thì thẻ chỉ thiếu "ngày này năm xưa".
-  const onThisDayPromise = getOnThisDay().catch(() => null);
-  const loaded = await Promise.all([
-    getJournalEntries({ limit: 1, sortBy: "createdAt" }),
-    getMemories({ limit: 1, sortBy: "createdAt", sortOrder: "desc" }),
-  ]).catch(() => null);
-  if (!loaded) return <CardUnavailable title="Reflection" />;
-  const [entries, memories] = loaded;
+  const memories = getMemories({
+    limit: 1,
+    sortBy: "createdAt",
+    sortOrder: "desc",
+  }).catch(() => null);
+  const history = getOnThisDay().catch(() => null);
+  const entries = await getJournalEntries({
+    limit: 1,
+    sortBy: "createdAt",
+  }).catch(() => null);
   const card = {
-    entryToday: journalEntryToday(entries.data[0], today, timeZone),
-    latestMemory: memories.data[0] ?? null,
+    entryToday: entries
+      ? journalEntryToday(entries.data[0], today, timeZone)
+      : undefined,
     today,
     timeZone,
   };
-  // Thẻ hiện ngay với ký ức gần nhất; "ngày này năm xưa" chậm thì đến sau.
+  const loading = (
+    <TodayReflection {...card} latestMemory={null} loadingMemory />
+  );
+  async function withMemory(historyFailed: boolean) {
+    const data = await memories;
+    return (
+      <TodayReflection
+        {...card}
+        historyFailed={historyFailed}
+        latestMemory={data ? (data.data[0] ?? null) : undefined}
+      />
+    );
+  }
+  const latest = withMemory(false);
   return (
-    <Suspense fallback={<TodayReflection {...card} />}>
-      <ReflectionOnThisDay card={card} onThisDayPromise={onThisDayPromise} />
+    <Suspense fallback={<Suspense fallback={loading}>{latest}</Suspense>}>
+      {history.then((result) => {
+        if (!result) return withMemory(true);
+        return result.items.length ? (
+          <TodayReflection
+            {...card}
+            latestMemory={null}
+            onThisDay={result.items}
+          />
+        ) : (
+          latest
+        );
+      })}
     </Suspense>
   );
-}
-
-async function ReflectionOnThisDay({
-  card,
-  onThisDayPromise,
-}: {
-  card: Omit<Parameters<typeof TodayReflection>[0], "onThisDay">;
-  onThisDayPromise: Promise<Awaited<ReturnType<typeof getOnThisDay>> | null>;
-}) {
-  const onThisDay = await onThisDayPromise;
-  return <TodayReflection {...card} onThisDay={onThisDay?.items ?? []} />;
 }
 
 async function TimeZoneNotice() {
@@ -150,24 +175,36 @@ async function TimeZoneNotice() {
 }
 
 /** Hai bản chụp phải cùng một ngày; qua nửa đêm giữa hai lần đọc thì đọc lại. */
-async function loadDay(): Load {
-  const first = await Promise.all([getToday(), getHabitOverview()]);
-  if (first[0].date === first[1].date) return first;
-  return Promise.all([getToday(), getHabitOverview()]);
+async function loadDay(date: string, timeZone: string): Load {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const pair = await Promise.all([getToday(), getHabitOverview()]).catch(
+      () => null,
+    );
+    if (
+      !pair ||
+      pair.every(
+        (snapshot) => snapshot.date === date && snapshot.timeZone === timeZone,
+      )
+    )
+      return pair;
+  }
+  return null;
 }
 
 export default async function TodayPage() {
   const user = await getCurrentUser();
   // Lịch hôm nay (thứ tự theo Nếp) và tổng quan (vòng, 7 ngày, chuỗi) tải
   // song song; dùng chung một promise cho câu tóm tắt lẫn danh sách.
-  const load: Load = loadDay();
+
   const now = new Date();
   const todayDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: user.timeZone,
   }).format(now);
+  const load = loadDay(todayDate, user.timeZone);
 
   return (
     <section className="flex flex-col gap-10" aria-labelledby="today-heading">
+      <TodayResume />
       <header className="flex max-w-3xl flex-col gap-3.5">
         <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
           {formatTodayLabel(todayDate)}

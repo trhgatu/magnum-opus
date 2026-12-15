@@ -17,7 +17,13 @@ type CheckInHabit = Pick<
  */
 export function useHabitCheckIn(
   habit: CheckInHabit,
-  { onBeforeRefresh }: { onBeforeRefresh?: () => void } = {},
+  {
+    onBeforeRefresh,
+    expectedDay,
+  }: {
+    expectedDay?: { today: string; timeZone: string };
+    onBeforeRefresh?: () => void;
+  } = {},
 ) {
   const router = useRouter();
   const [checked, setChecked] = useOptimistic(habit.checkedInToday);
@@ -57,6 +63,7 @@ export function useHabitCheckIn(
       try {
         const result = await changeHabitCheckIn({
           id: habit.id,
+          ...(expectedDay ? { expectedDay } : {}),
           action: checked ? "undo" : "check-in",
         });
         if (result.status === "error") {

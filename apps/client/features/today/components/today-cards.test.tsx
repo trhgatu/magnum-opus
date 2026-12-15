@@ -9,16 +9,55 @@ import type {
   ProjectResponse,
 } from "@repo/contracts";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Activity, TodayCrucible } from "./today-crucible";
 import { TodayReflection } from "./today-reflection";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
 
 const TZ = "Asia/Ho_Chi_Minh";
 const TODAY = "2026-11-04";
 
+it("keeps writing available without claiming absent data on errors", () => {
+  render(
+    <TodayReflection
+      entryToday={undefined}
+      latestMemory={undefined}
+      historyFailed
+      today={TODAY}
+      timeZone={TZ}
+    />,
+  );
+  expect(
+    screen.getByRole("link", { name: "Viết trang hôm nay" }),
+  ).toHaveAttribute("href", "/journal/new");
+  expect(screen.getAllByRole("button", { name: /Thử lại/ })).toHaveLength(3);
+  expect(screen.queryByText(/Chưa có ký ức|muốn ghi lại/)).toBeNull();
+});
+it("preserves the existing page when memories fail", () => {
+  render(
+    <TodayReflection
+      entryToday={
+        {
+          id: "entry",
+          title: "Trang cũ",
+          content: "Đã viết",
+        } as JournalEntryResponse
+      }
+      latestMemory={undefined}
+      today={TODAY}
+      timeZone={TZ}
+    />,
+  );
+  expect(
+    screen.getByRole("link", { name: "Mở trang hôm nay" }),
+  ).toHaveAttribute("href", "/journal/entry");
+  expect(
+    screen.getByRole("button", { name: "Thử lại ký ức" }),
+  ).toBeInTheDocument();
+});
 describe("TodayCrucible", () => {
   const project: ProjectResponse = {
     id: "p1",
@@ -214,13 +253,16 @@ describe("Crucible activity", () => {
     expect(screen.queryByText("giờ code")).toBeNull();
   });
 
-  it("shows nothing when the activity cannot be read", async () => {
+  it("offers retry when the activity cannot be read", async () => {
     const ui = await Activity({
       activityPromise: Promise.reject(new Error("GitHub down")),
       today: TODAY,
     });
 
-    expect(ui).toBeNull();
+    render(ui);
+    expect(
+      screen.getByRole("button", { name: /Thử lại hoạt động/ }),
+    ).toBeInTheDocument();
   });
 });
 

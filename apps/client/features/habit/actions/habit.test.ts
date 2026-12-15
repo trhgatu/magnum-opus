@@ -6,6 +6,10 @@ const { apiFetch, redirect, revalidatePath } = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
 }));
 
+const currentUser = vi.hoisted(() => vi.fn());
+vi.mock("@/features/account/api/current-user", () => ({
+  getCurrentUser: currentUser,
+}));
 vi.mock("next/cache", () => ({
   revalidatePath,
 }));
@@ -391,6 +395,19 @@ describe("Habit Server Actions", () => {
     );
   });
 
+  it.each(["UTC", "Asia/Ho_Chi_Minh"])(
+    "rejects a stale day before mutation in %s",
+    async (timeZone) => {
+      currentUser.mockResolvedValue({ timeZone });
+      const result = await changeHabitCheckIn({
+        id: habit.id,
+        action: "check-in",
+        expectedDay: { today: "2020-01-01", timeZone: "UTC" },
+      });
+      expect(result.status).toBe("error");
+      expect(apiFetch).not.toHaveBeenCalled();
+    },
+  );
   it("rejects an invalid id for check-in", async () => {
     await expect(
       changeHabitCheckIn({ id: "not-a-uuid", action: "check-in" }),

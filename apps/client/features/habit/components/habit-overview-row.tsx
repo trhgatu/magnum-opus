@@ -48,13 +48,16 @@ let focusAfterMove: string | null = null;
 export function HabitOverviewRow({
   habit,
   description,
+  expectedDay,
 }: {
   habit: HabitOverviewItemResponse;
   description: string;
+  expectedDay?: { today: string; timeZone: string };
 }) {
   const ringRef = useRef<HTMLButtonElement>(null);
   const { checked, streak, withToday, message, isPending, toggle } =
     useHabitCheckIn(habit, {
+      expectedDay,
       onBeforeRefresh: () => {
         if (ringRef.current === document.activeElement) {
           focusAfterMove = habit.id;
