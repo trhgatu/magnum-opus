@@ -395,6 +395,30 @@ describe("Habit Server Actions", () => {
     );
   });
 
+  it("rejects yesterday's schedule across local midnight without a write", async () => {
+    const timeZone = "Asia/Ho_Chi_Minh";
+    currentUser.mockResolvedValue({ timeZone });
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-14T16:59:00Z"));
+      const expectedDay = {
+        today: new Intl.DateTimeFormat("en-CA", { timeZone }).format(
+          new Date(),
+        ),
+        timeZone,
+      };
+      vi.setSystemTime(new Date("2026-12-14T17:01:00Z"));
+      const result = await changeHabitCheckIn({
+        id: habit.id,
+        action: "undo",
+        expectedDay,
+      });
+      expect(result.status).toBe("error");
+      expect(apiFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it.each(["UTC", "Asia/Ho_Chi_Minh"])(
     "rejects a stale day before mutation in %s",
     async (timeZone) => {
