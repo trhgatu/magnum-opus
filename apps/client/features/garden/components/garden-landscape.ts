@@ -1,0 +1,248 @@
+import * as THREE from "three";
+
+type Keep = <T extends { dispose: () => void }>(item: T) => T;
+type Surface = THREE.MeshLambertMaterial;
+
+// The inner clearing stays level so roots, lanterns and picking rings meet the soil.
+function elevation(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  const slope = THREE.MathUtils.smoothstep(r, 800, 1550);
+  return (
+    slope *
+    (105 +
+      52 * Math.sin(x / 170) +
+      35 * Math.cos(z / 115) +
+      18 * Math.sin((z + x) / 64))
+  );
+}
+
+export function landscape(
+  scene: THREE.Scene,
+  keep: Keep,
+  random: () => number,
+  curve: THREE.CatmullRomCurve3,
+  tones: Record<"ground" | "mount" | "mount2" | "grass" | "stone", Surface>,
+) {
+  const plane = keep(new THREE.PlaneGeometry(6400, 6400, 180, 180));
+  plane.rotateX(-Math.PI / 2);
+  const positions = plane.getAttribute("position");
+  const colors = [];
+  const shade = new THREE.Color();
+  const meadow = new THREE.Color(0xa9bb64);
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      z = positions.getZ(i);
+    positions.setY(i, elevation(x, z) - 0.5);
+    const patch =
+      0.38 +
+      0.19 * Math.sin(x / 115 + z / 57) +
+      0.17 * Math.cos(z / 89 - x / 45) +
+      0.15 * random();
+    shade.set(0x163731).lerp(meadow, patch);
+    shade.multiplyScalar(
+      1 - 0.48 * THREE.MathUtils.smoothstep(Math.hypot(x, z), 520, 1080),
+    );
+    colors.push(shade.r, shade.g, shade.b);
+  }
+  plane.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  plane.computeVertexNormals();
+  tones.ground.vertexColors = true;
+  // A small repeating grain breaks up the smooth moss between larger patches.
+  const texels = new Uint8Array(128 * 128 * 4);
+  for (let i = 0; i < texels.length; i += 4) {
+    const shade = 148 + Math.floor(random() * 108);
+    texels.set([shade, shade, shade, 255], i);
+  }
+  const grain = keep(new THREE.DataTexture(texels, 128, 128));
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.repeat.set(18, 18);
+  grain.magFilter = THREE.LinearFilter;
+  grain.minFilter = THREE.LinearMipMapLinearFilter;
+  grain.generateMipmaps = true;
+  grain.needsUpdate = true;
+  tones.ground.map = grain;
+  const soil = new THREE.Mesh(plane, tones.ground);
+  soil.receiveShadow = true;
+  scene.add(soil);
+
+  const dummy = new THREE.Object3D();
+  function field(
+    geometry: THREE.BufferGeometry,
+    material: Surface,
+    count: number,
+    shadow = false,
+  ) {
+    const mesh = new THREE.InstancedMesh(keep(geometry), material, count);
+    mesh.count = 0;
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      tilt = 0,
+      tint = 1,
+    ) => {
+      dummy.position.set(x, y, z);
+      dummy.scale.set(w, h, d);
+      dummy.rotation.set(0, random() * 6.28, tilt);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(mesh.count, dummy.matrix);
+      mesh.setColorAt(mesh.count, shade.setScalar(tint));
+      mesh.count++;
+    };
+  }
+  // Two overlapping ridgelines surround the clearing at every orbit angle.
+  for (const layer of [0, 1]) {
+    const peak = field(
+      new THREE.DodecahedronGeometry(1, 1),
+      layer ? tones.mount : tones.mount2,
+      44,
+    );
+    for (let i = 0; i < 44; i++) {
+      const a = (i * 2 * Math.PI) / 44,
+        r = 2080 + layer * 800 + random() * 290;
+      peak(
+        Math.cos(a) * r,
+        -150,
+        Math.sin(a) * r,
+        360 + random() * 310,
+        360 + layer * 290 + random() * 380,
+        480,
+        random() * 0.5,
+        0.65 + random() * 0.5,
+      );
+    }
+  }
+  // Distant conifers form the horizon, outside the interactive garden.
+  const pine = field(new THREE.ConeGeometry(1, 1, 7), tones.mount2, 1440);
+  for (let i = 0; i < 480; i++) {
+    const a = random() * Math.PI * 2,
+      r = 1420 + random() * 600;
+    const x = Math.cos(a) * r,
+      z = Math.sin(a) * r;
+    const h = 75 + random() * 197,
+      shade = 0.25 + random() * 0.45;
+    for (let k = 0; k < 3; k++) {
+      const w = h * (0.245 - k * 0.025);
+      pine(
+        x,
+        elevation(x, z) + h * (0.15 + k * 0.23),
+        z,
+        w,
+        h * 0.54,
+        w,
+        0,
+        shade + k * 0.16,
+      );
+    }
+  }
+  const stone = field(new THREE.DodecahedronGeometry(1), tones.stone, 75);
+  const steps = curve.getSpacedPoints(74);
+  for (const point of steps) {
+    const w = 19 + random() * 6;
+    stone(
+      point.x + random() * 6 - 3,
+      0,
+      point.z + random() * 6 - 3,
+      w,
+      5,
+      w * 0.87,
+      0,
+      0.73 + random() * 0.36,
+    );
+  }
+  const rock = field(
+    new THREE.DodecahedronGeometry(1),
+    tones.mount2,
+    660,
+    true,
+  );
+  const moss = field(new THREE.IcosahedronGeometry(1), tones.grass, 660);
+  const grass = field(
+    new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0),
+    tones.grass,
+    19200,
+  );
+  const flower = field(
+    new THREE.IcosahedronGeometry(1),
+    keep(new THREE.MeshLambertMaterial({ color: 0xffedb1 })),
+    1200,
+  );
+  for (let i = 0; i < 2400; i++) {
+    const angle = random() * Math.PI * 2,
+      r = Math.sqrt(random()) * 1300;
+    const x = Math.sin(angle) * r,
+      z = Math.cos(angle) * r;
+    if (steps.some((pt) => (pt.x - x) ** 2 + (pt.z - z) ** 2 < 48 ** 2))
+      continue;
+    const y = elevation(x, z);
+    if (
+      i < 220 &&
+      r > 450 &&
+      !steps.some((pt) => (pt.x - x) ** 2 + (pt.z - z) ** 2 < 170 ** 2)
+    ) {
+      const size = (r > 780 ? 95 : 35) * (0.4 + random() * 0.65);
+      for (let k = 0; k < 3; k++) {
+        const w = size / (k + 1),
+          rx = x + k * w,
+          rz = z - k * w,
+          h = w * (0.54 + random() * 0.6);
+        const base = elevation(rx, rz) - w * 0.18;
+        rock(rx, base, rz, w, h, w * 0.86, 0.15, 0.6 + random() * 0.6);
+        moss(
+          rx,
+          base + h * 0.64,
+          rz,
+          w * 0.72,
+          h * 0.32,
+          w * 0.68,
+          0,
+          0.42 + random() * 0.39,
+        );
+      }
+    }
+    const h = 8 + random() * 21;
+    for (let b = 0; b < 8; b++) {
+      const dx = x + random() * 24 - 12,
+        dz = z + random() * 24 - 12;
+      grass(
+        dx,
+        y - 2,
+        dz,
+        2,
+        h * (0.6 + 0.5 * random()),
+        2,
+        random() * 0.9,
+        0.6 + random() * 0.85,
+      );
+      if (b < 2 && i % 5 === 0) flower(dx, y + h * 0.72, dz, 3.5, 2.3, 3.5);
+    }
+  }
+}
+
+export function lanternGlow(keep: Keep) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glow.addColorStop(0, "#ffea98");
+  glow.addColorStop(0.25, "#ffab4277");
+  glow.addColorStop(1, "#ff8a2400");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 64, 64);
+  const map = keep(new THREE.CanvasTexture(canvas));
+  map.colorSpace = THREE.SRGBColorSpace;
+  return keep(
+    new THREE.SpriteMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+}

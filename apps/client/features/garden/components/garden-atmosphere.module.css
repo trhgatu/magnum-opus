@@ -1,0 +1,52 @@
+.air {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 19% -8%, #fff5c1b0, transparent 36%),
+    linear-gradient(
+      119deg,
+      transparent 17%,
+      #ffe8a61a 19%,
+      transparent 25%,
+      #ffefa71f 28%,
+      transparent 39%
+    ),
+    radial-gradient(ellipse at center, transparent 53%, #142c2c45 108%);
+}
+
+:global(.dark) .air {
+  background:
+    radial-gradient(ellipse at 23% -12%, #c2e8ff38, transparent 42%),
+    radial-gradient(ellipse at center, transparent 51%, #070f2973 110%);
+}
+
+.motes {
+  position: absolute;
+  inset: -10%;
+  background-image:
+    radial-gradient(circle at 23% 34%, #fff1b4 0.6px, transparent 2px),
+    radial-gradient(circle at 76% 68%, #fff4bcbb 0.8px, transparent 2.3px),
+    radial-gradient(circle at 59% 49%, #ffedaaa8 0.6px, transparent 1.6px);
+  background-size:
+    213px 173px,
+    337px 251px,
+    153px 305px;
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motes {
+    animation: drift 14s ease-in-out infinite alternate;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translate(-1%, 4%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translate(3%, -4%);
+    opacity: 0.85;
+  }
+}

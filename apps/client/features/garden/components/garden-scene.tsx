@@ -9,14 +9,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import styles from "./garden-atmosphere.module.css";
+import { landscape, lanternGlow } from "./garden-landscape";
 import { gardenPath, HIT_RADIUS } from "@/features/garden/lib/garden-layout";
 import { lanternDate, lanternLit } from "@/features/garden/lib/garden-story";
 
-/**
- * Cảnh 3D của vườn, theo bản phác "Khu vườn của Tú 3D", chỉ phần P1: cây, bụi
- * gai, mắt gỗ, sẹo, cỏ, lối đá, đèn lồng. Màu phẳng, không đổ bóng; nền trong
- * suốt để lấy màu nền của trang. Mùa, giờ, thời tiết là P2+.
- */
+/** Cảnh 3D chỉ dựng hình từ trạng thái hiện tại. */
 
 interface GardenSceneProps {
   trees: readonly GardenTreeResponse[];
@@ -32,32 +30,32 @@ interface GardenSceneProps {
 
 const PALETTE = {
   light: {
-    ground: "#d9d2bd",
-    stone: "#b9b09c",
-    mount: "#cfc6b0",
-    mount2: "#bdb39b",
+    ground: "#eeffe6",
+    stone: "#dbc39b",
+    mount: "#648a84",
+    mount2: "#45645a",
     bark: "#5a4636",
     ink: "#2a2620",
     ember: "#b5532a",
-    grass: "#8f8a5e",
+    grass: "#7d9c45",
     soil: "#a8977a",
     stake: "#c9a86a",
     fade: "#b8b19f",
-    leaf: "#c08a3a",
-    leaf2: "#9c4f2b",
+    leaf: "#ffb33e",
+    leaf2: "#d84b1b",
     paper: "#e6b866",
     paperLit: "#fbe7a6",
     halo: "#e3d9bf",
   },
   dark: {
-    ground: "#34302a",
-    stone: "#4a453c",
-    mount: "#2a2722",
-    mount2: "#25221d",
+    ground: "#77989a",
+    stone: "#879a9b",
+    mount: "#294458",
+    mount2: "#213f47",
     bark: "#a88c70",
     ink: "#100e0b",
     ember: "#e07a4a",
-    grass: "#6f6b48",
+    grass: "#417566",
     soil: "#4d4436",
     stake: "#a88a52",
     fade: "#5d584d",
@@ -65,33 +63,12 @@ const PALETTE = {
     leaf2: "#9c4f2b",
     paper: "#d9a24f",
     paperLit: "#ffd987",
-    halo: "#3d372e",
+    halo: "#574c36",
   },
 } as const;
 
 type Tone = keyof (typeof PALETTE)["light"];
 
-/** Màu sương dự phòng khi không đọc được --background của trang. */
-const MIST = { light: "#f6f1e7", dark: "#1d1a16" } as const;
-
-/**
- * Màu nền thật của trang (token --background, dạng oklch) đổi sang RGB qua
- * canvas 2D, vì three.js không đọc được oklch. Sương mang đúng màu này để hoà
- * vào trang thay vì phủ một lớp xám.
- */
-function pageBackground(fallback: string): THREE.Color {
-  const value = getComputedStyle(document.documentElement)
-    .getPropertyValue("--background")
-    .trim();
-  const context = document.createElement("canvas").getContext("2d");
-  if (!value || !context) return new THREE.Color(fallback);
-  context.fillStyle = value;
-  context.fillRect(0, 0, 1, 1);
-  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-  return new THREE.Color(`rgb(${r}, ${g}, ${b})`);
-}
-
-/** Lối đá trước-trái ra sau-phải; cây đứng hai bên theo thứ tự gieo. */
 const PATH = [
   [-620, 0, 420],
   [-380, 0, 180],
@@ -137,7 +114,12 @@ export default function GardenScene({
     const renderer = keep(
       new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }),
     );
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(
+      Math.min(
+        canvas.clientWidth < 640 ? 1.5 : 2,
+        window.devicePixelRatio || 1,
+      ),
+    );
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 5, 9000);
     const controls = keep(new OrbitControls(camera, canvas));
@@ -154,93 +136,36 @@ export default function GardenScene({
       ]),
     ) as Record<Tone, THREE.MeshLambertMaterial>;
 
-    // Sáng tỏ thấp: nắng mềm hơn và sương sớm nhẹ mang màu nền trang, để
-    // vườn vẫn đủ màu, yên tĩnh, không u ám (BR-GDN-LT-002).
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x888070, 0.6 + 0.1 * light));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.6 + 0.3 * light);
-    sun.position.set(-900, 700, -500);
-    scene.add(sun);
-
-    // Đất gợn nhẹ, low-poly.
-    const groundGeometry = keep(new THREE.PlaneGeometry(2600, 2000, 46, 36));
-    groundGeometry.rotateX(-Math.PI / 2);
-    {
-      const position = groundGeometry.attributes.position!;
-      const random = seeded(11);
-      for (let i = 0; i < position.count; i += 1) {
-        const x = position.getX(i);
-        const z = position.getZ(i);
-        const radius = Math.hypot(x, z);
-        position.setY(
-          i,
-          (random() - 0.5) * 6 + Math.max(0, radius - 900) * 0.12,
-        );
-      }
-      groundGeometry.computeVertexNormals();
-    }
-    scene.add(new THREE.Mesh(groundGeometry, materials.ground));
-
-    // Núi xa.
-    {
-      const random = seeded(5);
-      for (let i = 0; i < 14; i += 1) {
-        const angle = -Math.PI * 0.95 + i * ((Math.PI * 0.9) / 13);
-        const radius = 1700 + random() * 400;
-        const height = 260 + random() * 420;
-        const mountain = new THREE.Mesh(
-          keep(
-            new THREE.ConeGeometry(
-              220 + random() * 200,
-              height,
-              5 + Math.floor(random() * 3),
-            ),
-          ),
-          i % 2 ? materials.mount : materials.mount2,
-        );
-        mountain.position.set(
-          Math.cos(angle) * radius,
-          height / 2 - 20,
-          Math.sin(angle) * radius,
-        );
-        mountain.rotation.y = random() * 3;
-        scene.add(mountain);
-      }
-    }
-
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const sky = new THREE.HemisphereLight(0xfff7e8, 0x97a9a1, 1.6);
+    const sun = new THREE.DirectionalLight(0xffdfb6, 1.8);
+    sun.position.set(-1050, 850, -380);
+    sun.castShadow = true;
+    const resolution = canvas.clientWidth < 640 ? 1024 : 2048;
+    sun.shadow.mapSize.set(resolution, resolution);
+    Object.assign(sun.shadow.camera, {
+      left: -1150,
+      right: 1150,
+      top: 1150,
+      bottom: -1150,
+      near: 20,
+      far: 3100,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 1.8;
+    sun.shadow.bias = -0.00025;
+    sun.shadow.radius = 3;
+    scene.add(sun, sky);
+    keep(sun.shadow);
     const curve = new THREE.CatmullRomCurve3(
       PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
     );
+    landscape(scene, keep, seeded(11), curve, materials);
 
-    // Lối đá.
-    {
-      const random = seeded(3);
-      const count = 110;
-      const stones = new THREE.InstancedMesh(
-        keep(new THREE.DodecahedronGeometry(1, 0)),
-        materials.stone,
-        count,
-      );
-      const matrix = new THREE.Matrix4();
-      const rotation = new THREE.Quaternion();
-      for (let i = 0; i < count; i += 1) {
-        const point = curve.getPointAt(i / (count - 1));
-        rotation.setFromEuler(new THREE.Euler(0, random() * 3, 0));
-        const size = 11 + random() * 6;
-        matrix.compose(
-          new THREE.Vector3(
-            point.x + (random() - 0.5) * 14,
-            1,
-            point.z + (random() - 0.5) * 14,
-          ),
-          rotation,
-          new THREE.Vector3(size, 2.2, size * 0.8),
-        );
-        stones.setMatrixAt(i, matrix);
-      }
-      scene.add(stones);
-    }
-
-    // Cỏ thấp rải rác, và cỏ cao quanh cây bị bỏ quên.
+    // Cỏ cao quanh cây bị bỏ quên.
     const bladeGeometry = keep(new THREE.ConeGeometry(1, 1, 3));
     bladeGeometry.translate(0, 0.5, 0);
     const grassField = (
@@ -286,7 +211,6 @@ export default function GardenScene({
       }
       scene.add(blades);
     };
-    grassField(0, 0, 900, 1150, 4, 12, 21);
 
     const branchGeometry = keep(new THREE.CylinderGeometry(0.8, 1, 1, 6));
     branchGeometry.translate(0, 0.5, 0);
@@ -325,7 +249,7 @@ export default function GardenScene({
       // Tên đã có trong danh sách bên dưới cảnh: không đọc lặp lại.
       element.setAttribute("aria-hidden", "true");
       element.className = always
-        ? "pointer-events-none absolute left-0 top-0 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.14em] text-foreground"
+        ? "pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full bg-black/50 px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-white"
         : "pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded border bg-background px-1.5 text-xs text-foreground";
       element.textContent = text;
       stage.appendChild(element);
@@ -398,6 +322,12 @@ export default function GardenScene({
             })
           : addSeed(group, materials, moundGeometry, stakeGeometry);
 
+      group.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
       if (tree.weeds > 0) {
         // Cỏ cao dần theo bậc (BA §7.2); cây không bao giờ nhỏ đi.
         grassField(
@@ -446,8 +376,8 @@ export default function GardenScene({
     // sáng: vườn không dùng glow.
     const postGeometry = keep(new THREE.BoxGeometry(3, 62, 3));
     postGeometry.translate(0, 31, 0);
-    const paperGeometry = keep(new THREE.BoxGeometry(14, 18, 14));
-    const capGeometry = keep(new THREE.ConeGeometry(12, 8, 4));
+    const paperGeometry = keep(new THREE.BoxGeometry(16, 20, 16));
+    const capGeometry = keep(new THREE.ConeGeometry(18, 9, 4));
     const haloGeometry = keep(new THREE.CircleGeometry(1, 20));
     haloGeometry.rotateX(-Math.PI / 2);
     const lanternHitGeometry = keep(new THREE.CylinderGeometry(24, 24, 96, 8));
@@ -457,6 +387,7 @@ export default function GardenScene({
     const litPapers: { material: THREE.MeshLambertMaterial; lit: number }[] =
       [];
     lanternRingGeometry.rotateX(-Math.PI / 2);
+    const glow = lanternGlow(keep);
     for (const spot of path.lanterns) {
       const point = curve.getPointAt(spot.t);
       const tangent = curve.getTangentAt(spot.t);
@@ -478,6 +409,12 @@ export default function GardenScene({
           paperMaterial = keep(
             new THREE.MeshLambertMaterial({ flatShading: true }),
           );
+          paperMaterial.emissive.set(0xffad40);
+          paperMaterial.emissiveIntensity = lit * 1.75;
+          const aura = new THREE.Sprite(glow);
+          aura.position.y = 56;
+          aura.scale.setScalar(48 + lit * 45);
+          group.add(aura);
           litPapers.push({ material: paperMaterial, lit });
         }
         const paper = new THREE.Mesh(paperGeometry, paperMaterial);
@@ -487,6 +424,12 @@ export default function GardenScene({
         cap.position.y = 69;
         cap.rotation.y = Math.PI / 4;
         group.add(cap);
+        cap.castShadow = true;
+        const sill = new THREE.Mesh(capGeometry, materials.bark);
+        sill.rotation.set(Math.PI, Math.PI / 4, 0);
+        sill.scale.set(1, 0.35, 1);
+        sill.position.y = 46;
+        group.add(sill);
         if (lantern.precision === "MONTH" || lantern.precision === "YEAR") {
           const halo = new THREE.Mesh(haloGeometry, materials.halo);
           const radius = lantern.precision === "YEAR" ? 52 : 34;
@@ -524,6 +467,12 @@ export default function GardenScene({
       frame = requestAnimationFrame(() => {
         frame = 0;
         controls.update();
+        // Giữ khoảng sương tương đối với tâm vườn khi thu nhỏ.
+        if (scene.fog instanceof THREE.Fog) {
+          const retreat = Math.max(0, controls.getDistance() - 1340);
+          scene.fog.near = 1100 + light * 400 + retreat;
+          scene.fog.far = 3150 + light * 850 + retreat;
+        }
         renderer.render(scene, camera);
         placeTags();
       });
@@ -540,14 +489,14 @@ export default function GardenScene({
           .set(palette.paper)
           .lerp(new THREE.Color(palette.paperLit), lit);
       }
-      scene.fog =
-        light >= 0.99
-          ? null
-          : new THREE.Fog(
-              pageBackground(isDark() ? MIST.dark : MIST.light),
-              900 + light * 1800,
-              3200 + light * 3000,
-            );
+      const dark = isDark();
+      sky.color.set(dark ? 0x9cbad8 : 0xfff7e8);
+      sky.intensity = dark ? 1.55 : 1.65;
+      sun.color.set(dark ? 0xc2dcff : 0xffdfa0);
+      sun.intensity = (dark ? 1.0 : 1.55) + light * 0.85;
+      const haze = new THREE.Color(dark ? 0x203448 : 0xffedd0);
+      scene.background = haze;
+      scene.fog = new THREE.Fog(haze);
       requestRender();
     };
     highlightRef.current = (id) => {
@@ -558,8 +507,8 @@ export default function GardenScene({
     highlightRef.current(selectedId);
 
     const home = () => {
-      camera.position.set(-150, 620, 1350);
-      controls.target.set(40, 60, 0);
+      camera.position.set(-170, 530, 1260);
+      controls.target.set(0, 98, 0);
       controls.update();
       requestRender();
     };
@@ -569,6 +518,7 @@ export default function GardenScene({
       if (!width) return;
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
+      camera.fov = THREE.MathUtils.clamp(69 / camera.aspect, 38, 80);
       camera.updateProjectionMatrix();
       requestRender();
     };
@@ -652,6 +602,9 @@ export default function GardenScene({
         aria-hidden="true"
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing"
       />
+      <div aria-hidden="true" className={styles.air}>
+        <div className={styles.motes} />
+      </div>
     </div>
   );
 }
@@ -720,17 +673,21 @@ function addTree(
   ] as const;
   const counts = [0, 0];
   const euler = new THREE.Euler();
-  const leafSize = grown.species === "thorn-bush" ? 5 : 6.5;
+  const leafSize = grown.species === "thorn-bush" ? 5 : 8.5;
   tips.forEach((tipIndex, i) => {
     const node = nodes[tipIndex]!;
     const which = i % 2;
-    euler.set(random() * 3, random() * 3, random() * 3);
+    euler.set(random() * 0.7 - 0.35, random() * 6.28, random() * 0.7 - 0.35);
     rotation.setFromEuler(euler);
     const size = leafSize + random() * 3.5;
     matrix.compose(
       new THREE.Vector3(node.x, node.y, node.z),
       rotation,
-      new THREE.Vector3(size, size * 0.7, size),
+      new THREE.Vector3(size * 1.5, size * 0.64, size * 1.45),
+    );
+    leaves[which].setColorAt(
+      counts[which]!,
+      new THREE.Color().setScalar(0.66 + (0.52 * (i % 7)) / 6),
     );
     leaves[which].setMatrixAt(counts[which]!, matrix);
     counts[which]! += 1;

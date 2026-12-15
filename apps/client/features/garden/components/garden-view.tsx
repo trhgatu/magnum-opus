@@ -149,7 +149,7 @@ export function GardenView({
         ) : null}
       </nav>
 
-      <div className="overflow-hidden border-y">
+      <div className="overflow-hidden rounded-3xl border shadow-sm">
         <GardenScene
           trees={trees}
           lanterns={lanterns}
