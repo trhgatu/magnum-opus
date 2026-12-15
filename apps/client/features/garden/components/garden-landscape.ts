@@ -1,3 +1,4 @@
+import { firTier, curvedBlade } from "./garden-botany";
 import * as THREE from "three";
 
 type Keep = <T extends { dispose: () => void }>(item: T) => T;
@@ -119,7 +120,11 @@ export function landscape(
     }
   }
   // Distant conifers form the horizon, outside the interactive garden.
-  const pine = field(new THREE.ConeGeometry(1, 1, 7), tones.mount2, 1440);
+  tones.mount.flatShading = false;
+  tones.mount2.flatShading = false;
+  tones.grass.side = THREE.DoubleSide;
+  tones.ground.flatShading = false;
+  const pine = field(firTier(), tones.mount2, 1440);
   for (let i = 0; i < 480; i++) {
     const a = random() * Math.PI * 2,
       r = 1420 + random() * 600;
@@ -141,7 +146,7 @@ export function landscape(
       );
     }
   }
-  const stone = field(new THREE.DodecahedronGeometry(1), tones.stone, 75);
+  const stone = field(new THREE.DodecahedronGeometry(1, 1), tones.stone, 75);
   const steps = curve.getSpacedPoints(74);
   for (const point of steps) {
     const w = 19 + random() * 6;
@@ -157,17 +162,13 @@ export function landscape(
     );
   }
   const rock = field(
-    new THREE.DodecahedronGeometry(1),
+    new THREE.DodecahedronGeometry(1, 1),
     tones.mount2,
     660,
     true,
   );
-  const moss = field(new THREE.IcosahedronGeometry(1), tones.grass, 660);
-  const grass = field(
-    new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0),
-    tones.grass,
-    19200,
-  );
+  const moss = field(new THREE.IcosahedronGeometry(1, 1), tones.grass, 660);
+  const grass = field(curvedBlade(), tones.grass, 19200);
   const flower = field(
     new THREE.IcosahedronGeometry(1),
     keep(new THREE.MeshLambertMaterial({ color: 0xffedb1 })),

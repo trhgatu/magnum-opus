@@ -6,6 +6,14 @@ import type {
   GardenTreeResponse,
 } from "@repo/contracts";
 import { useEffect, useRef } from "react";
+import {
+  barkMap,
+  rootFlare,
+  mapleSpray,
+  timber,
+  timberRadius,
+  mineralMap,
+} from "./garden-botany";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -212,9 +220,25 @@ export default function GardenScene({
       scene.add(blades);
     };
 
-    const branchGeometry = keep(new THREE.CylinderGeometry(0.8, 1, 1, 6));
+    const minerals = keep(mineralMap(seeded(86)));
+    materials.stone.map = minerals;
+    materials.mount2.map = minerals;
+    materials.bark.map = keep(barkMap(seeded(71)));
+    materials.bark.flatShading = false;
+    const rootGeometry = keep(rootFlare());
+    for (const leaf of [materials.leaf, materials.leaf2, materials.fade]) {
+      leaf.vertexColors = true;
+      leaf.side = THREE.DoubleSide;
+      leaf.emissive.set(0x4f1c06);
+      leaf.emissiveIntensity = 0.46;
+    }
+    const branchGeometry = keep(
+      new THREE.CylinderGeometry(0.94, 1.07, 1.1, 8, 1, true),
+    );
     branchGeometry.translate(0, 0.5, 0);
-    const leafGeometry = keep(new THREE.IcosahedronGeometry(1, 0));
+    const leafGeometry = keep(
+      mapleSpray(canvas.clientWidth < 640 || trees.length > 12),
+    );
     const knotGeometry = keep(new THREE.DodecahedronGeometry(1, 0));
     const scarGeometry = keep(new THREE.TorusGeometry(1, 0.18, 4, 10));
     scarGeometry.rotateX(Math.PI / 2);
@@ -313,6 +337,8 @@ export default function GardenScene({
         grown.nodes.length > 1
           ? addTree(group, grown, tree, {
               materials,
+              keep,
+              rootGeometry,
               branchGeometry,
               leafGeometry,
               knotGeometry,
@@ -459,8 +485,33 @@ export default function GardenScene({
       }
     }
 
-    // Chỉ vẽ khi có thay đổi: kéo, cuộn, đổi cỡ, đổi theme, chọn cây. Damping
-    // của OrbitControls tự phát "change" cho tới khi dừng hẳn.
+    // A short breeze after interaction, never a permanent render loop.
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const breeze = { value: 0 };
+    for (const material of [
+      materials.leaf,
+      materials.leaf2,
+      materials.fade,
+      materials.grass,
+    ]) {
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.gardenBreeze = breeze;
+        shader.vertexShader =
+          "uniform float gardenBreeze;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            `
+ #include <begin_vertex>
+ #ifdef USE_INSTANCING
+ float wave=sin(dot(instanceMatrix[3].xz,vec2(.016,.023))+gardenBreeze*8.0);
+ transformed.x+=wave*length(position)*.13*sin(gardenBreeze*3.14159);
+ #endif
+ `,
+          );
+      };
+    }
+    let gustStart = -Infinity;
+    let timer = 0;
     let frame = 0;
     const requestRender = () => {
       if (frame) return;
@@ -473,6 +524,10 @@ export default function GardenScene({
           scene.fog.near = 1100 + light * 400 + retreat;
           scene.fog.far = 3150 + light * 850 + retreat;
         }
+        const phase = (performance.now() - gustStart) / 1800;
+        breeze.value = !motion.matches && phase < 1 ? phase : 0;
+        window.clearTimeout(timer);
+        if (breeze.value > 0) timer = window.setTimeout(requestRender, 42);
         renderer.render(scene, camera);
         placeTags();
       });
@@ -538,7 +593,14 @@ export default function GardenScene({
       }
     };
 
+    const gust = () => {
+      if (!motion.matches) {
+        gustStart = performance.now();
+        requestRender();
+      }
+    };
     controls.addEventListener("change", requestRender);
+    controls.addEventListener("end", gust);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -579,6 +641,8 @@ export default function GardenScene({
     home();
 
     return () => {
+      window.clearTimeout(timer);
+      controls.removeEventListener("end", gust);
       cancelAnimationFrame(frame);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointerup", onPointerUp);
@@ -611,6 +675,8 @@ export default function GardenScene({
 
 interface TreeKit {
   materials: Record<Tone, THREE.MeshLambertMaterial>;
+  keep: (geometry: THREE.BufferGeometry) => THREE.BufferGeometry;
+  rootGeometry: THREE.BufferGeometry;
   branchGeometry: THREE.BufferGeometry;
   leafGeometry: THREE.BufferGeometry;
   knotGeometry: THREE.BufferGeometry;
@@ -638,7 +704,14 @@ function addTree(
     kit.materials.bark,
     nodes.length - 1,
   );
+  const wood = timber(nodes);
+  if (wood) {
+    const trunk = new THREE.Mesh(kit.keep(wood), kit.materials.bark);
+    trunk.scale.setScalar(scale);
+    group.add(trunk);
+  }
   const tips: number[] = [];
+  let twigCount = 0;
   nodes.forEach((node, i) => {
     if (i === 0) return;
     const parent = nodes[node.parent]!;
@@ -650,12 +723,18 @@ function addTree(
       rotation,
       new THREE.Vector3(node.radius, length + 0.4, node.radius),
     );
-    branches.setMatrixAt(i - 1, matrix);
+    if (node.radius < timberRadius) branches.setMatrixAt(twigCount++, matrix);
     if (node.tip) tips.push(i);
     height = Math.max(height, node.y);
   });
+  branches.count = twigCount;
   branches.scale.setScalar(scale);
   group.add(branches);
+  if (grown.species !== "thorn-bush") {
+    const roots = new THREE.Mesh(kit.rootGeometry, kit.materials.bark);
+    roots.scale.setScalar(nodes[1]!.radius * scale);
+    group.add(roots);
+  }
 
   // Lá nhạt đi khi cỏ đã mọc (cây bị bỏ quên), nhưng không rụng.
   const faded = tree.weeds > 0;
@@ -683,11 +762,11 @@ function addTree(
     matrix.compose(
       new THREE.Vector3(node.x, node.y, node.z),
       rotation,
-      new THREE.Vector3(size * 1.5, size * 0.64, size * 1.45),
+      new THREE.Vector3(size * 1.55, size * 1.28, size * 1.55),
     );
     leaves[which].setColorAt(
       counts[which]!,
-      new THREE.Color().setScalar(0.66 + (0.52 * (i % 7)) / 6),
+      new THREE.Color().setScalar(0.76 + (0.64 * (i % 7)) / 6),
     );
     leaves[which].setMatrixAt(counts[which]!, matrix);
     counts[which]! += 1;
