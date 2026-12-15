@@ -2,6 +2,14 @@
 
 Journal là vertical slice đầu tiên của Magnum Opus. Nó phải giúp người dùng giữ lại một trải nghiệm khi nó còn sống động, rồi quay lại nhìn nó bằng một khoảng cách vừa đủ. Phiên bản đầu tiên chưa cố gắng tự động tạo insight, habit hay lời khuyên.
 
+## Ghi nhanh · Phase 1B
+
+Nút **Ghi nhanh** trên thanh điều hướng của các trang đã đăng nhập tạo một bản nháp riêng tư. Khi lưu xong, người dùng có thể mở bài từ thông báo hoặc tiếp tục việc đang làm. Nội dung chưa gửi chỉ nằm trong bộ nhớ của tab và sẽ mất nếu tải lại trang. Không có hàng đợi gửi ngoại tuyến.
+
+Mỗi lần ghi dùng một `captureId` UUID v4 cho `POST /journal/entries`. Nếu mất phản hồi, người dùng có thể gửi lại nguyên nội dung với cùng mã. API suy ra ID bài theo UUID v5 từ tài khoản và mã lần ghi. Khóa chính ngăn hai lượt gửi đồng thời tạo hai bài. Lượt gửi lại trả về bản hiện có, kể cả khi bài đã được sửa. Xóa vĩnh viễn bài cũng xóa dấu vết chống trùng. Tạo bài thông thường vẫn có thể bỏ qua `captureId`.
+
+[Xem các ca nghiệm thu Q01–Q05](../ba/contexts/daily-experience/03-use-cases-acceptance-criteria.md).
+
 ## Vấn đề cần giải quyết
 
 Một suy nghĩ có ý nghĩa thường xuất hiện khi người dùng chưa sẵn sàng phân loại hay phân tích nó. Nếu việc ghi lại đòi hỏi quá nhiều lựa chọn, khoảnh khắc sẽ trôi qua. Nếu chỉ lưu một khối chữ không có bối cảnh, người dùng lại khó tìm và nhìn lại về sau.

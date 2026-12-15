@@ -1,5 +1,6 @@
 import type { User } from "@repo/types";
 
+import { QuickCapture } from "@/features/journal/components/quick-capture";
 import { AccountMenu } from "@/features/navigation/components/account-menu";
 import { AppSidebar } from "@/features/navigation/components/app-sidebar";
 import { HeaderBreadcrumb } from "@/features/navigation/components/header-breadcrumb";
@@ -8,7 +9,7 @@ import { SidebarProvider } from "@/features/navigation/components/sidebar-provid
 
 interface AccountShellProps {
   children: React.ReactNode;
-  user: Pick<User, "email" | "username">;
+  user: Pick<User, "id" | "email" | "username">;
 }
 
 export function AccountShell({ children, user }: AccountShellProps) {
@@ -31,7 +32,8 @@ export function AccountShell({ children, user }: AccountShellProps) {
               <div className="hidden min-w-0 sm:block">
                 <HeaderBreadcrumb />
               </div>
-              <div className="ml-auto">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <QuickCapture key={user.id} ownerId={user.id} />
                 <AccountMenu user={user} />
               </div>
             </div>

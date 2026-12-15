@@ -15,6 +15,7 @@ export interface FindJournalEntriesOptions {
 }
 
 export interface JournalEntryRepository {
+  createOnce(entry: JournalEntry, captureId: string): Promise<JournalEntry>;
   create(entry: JournalEntry): Promise<void>;
 
   update(entry: JournalEntry, expectedRevision: number): Promise<boolean>;

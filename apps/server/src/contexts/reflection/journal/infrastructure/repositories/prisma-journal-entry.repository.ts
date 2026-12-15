@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   JournalEntryState as PrismaJournalEntryState,
@@ -20,6 +21,33 @@ export class PrismaJournalEntryRepository implements JournalEntryRepository {
     private readonly outbox: OutboxSerializer,
   ) {}
 
+  // UUID v5: namespace is the owner's UUID. PostgreSQL's primary key
+  // serializes concurrent retries, even across different API replicas.
+  public async createOnce(
+    entry: JournalEntry,
+    captureId: string,
+  ): Promise<JournalEntry> {
+    const bytes = createHash('sha1')
+      .update(Buffer.from(entry.ownerId.replaceAll('-', ''), 'hex'))
+      .update('journal:' + captureId.toLowerCase())
+      .digest();
+    bytes[6] = (bytes[6] & 15) | 80;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const id = [
+      bytes.toString('hex', 0, 4),
+      bytes.toString('hex', 4, 6),
+      bytes.toString('hex', 6, 8),
+      bytes.toString('hex', 8, 10),
+      bytes.toString('hex', 10, 16),
+    ].join('-');
+    await this.prisma.journalEntry.createMany({
+      data: [{ ...PrismaJournalEntryMapper.toPersistence(entry), id }],
+      skipDuplicates: true,
+    });
+    const saved = await this.findByIdForOwner(id, entry.ownerId);
+    if (!saved) throw new Error('Journal capture unavailable');
+    return saved;
+  }
   public async create(entry: JournalEntry): Promise<void> {
     const raw = PrismaJournalEntryMapper.toPersistence(entry);
 
@@ -95,7 +123,7 @@ export class PrismaJournalEntryRepository implements JournalEntryRepository {
     const where: Prisma.JournalEntryWhereInput = {
       ownerId,
       state: options.state
-        ? (options.state as PrismaJournalEntryState)
+        ? options.state
         : { not: PrismaJournalEntryState.TRASHED },
       ...(search
         ? {

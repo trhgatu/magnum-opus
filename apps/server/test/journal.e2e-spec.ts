@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
@@ -297,6 +298,36 @@ describe('Journal (E2E)', () => {
       .expect(HttpStatus.UNAUTHORIZED);
   });
 
+  it('deduplicates concurrent captures per owner without overwriting a draft', async () => {
+    const captureId = randomUUID();
+    const content = '  Ý nghĩ\nDòng hai  ';
+    const capture = (token: string, key: string = captureId, text = content) =>
+      request(app.getHttpServer())
+        .post('/journal/entries')
+        .set('Authorization', 'Bearer ' + token)
+        .send({ captureId: key, content: text })
+        .expect(HttpStatus.CREATED);
+    await request(app.getHttpServer())
+      .post('/journal/entries')
+      .set('Authorization', 'Bearer ' + ownerToken)
+      .send({ captureId, content: '  ' })
+      .expect(HttpStatus.BAD_REQUEST);
+    const [first, retry] = await Promise.all([
+      capture(ownerToken),
+      capture(ownerToken),
+    ]);
+    const id = first.body.id as string;
+    expect(retry.body).toMatchObject({ id, content, state: 'DRAFT' });
+    expect(
+      (await capture(ownerToken, captureId, 'different')).body,
+    ).toMatchObject({ id, content });
+    expect((await capture(otherToken)).body.id).not.toEqual(id);
+    expect((await capture(ownerToken, randomUUID())).body.id).not.toEqual(id);
+    await request(app.getHttpServer())
+      .get('/journal/entries/' + id)
+      .set('Authorization', 'Bearer ' + ownerToken)
+      .expect(HttpStatus.OK);
+  });
   async function ownerIdFor(token: string): Promise<string> {
     const response = await request(app.getHttpServer())
       .get('/users/me')
