@@ -3,6 +3,14 @@ import * as THREE from "three";
 
 // Folded, lobed leaves. Each spray shares a single geometry across all tips.
 export function mapleSpray(compact: boolean) {
+  return leafCluster(compact ? 3 : 7);
+}
+
+export function singleLeaf() {
+  return leafCluster(1).center();
+}
+
+function leafCluster(count: number) {
   const vertices: number[] = [],
     colors: number[] = [];
   const edge = [
@@ -22,7 +30,7 @@ export function mapleSpray(compact: boolean) {
     [0.48, 0.08],
     [0, 0],
   ];
-  for (let i = 0; i < (compact ? 3 : 7); i++) {
+  for (let i = 0; i < count; i++) {
     const angle = i * 2.4,
       length = 1.05 + (i % 3) * 0.19;
     function vertex(x: number, z: number, vein = false) {
