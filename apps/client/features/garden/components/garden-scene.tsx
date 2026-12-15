@@ -5,7 +5,8 @@ import type {
   GardenLanternResponse,
   GardenTreeResponse,
 } from "@repo/contracts";
-import { useEffect, useRef } from "react";
+import { gardenAir, gustDuration } from "./garden-air";
+import { useEffect, useRef, useState } from "react";
 import {
   barkMap,
   rootFlare,
@@ -101,6 +102,13 @@ export default function GardenScene({
   selectedId,
   onSelect,
 }: GardenSceneProps) {
+  const [paused, setPaused] = useState(false);
+  const pauseRef = useRef(false);
+  const syncMotion = useRef(() => {});
+  useEffect(() => {
+    pauseRef.current = paused;
+    syncMotion.current();
+  }, [paused]);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onSelectRef = useRef(onSelect);
@@ -346,6 +354,7 @@ export default function GardenScene({
       }
     }
 
+    const origins: THREE.Vector3[] = [];
     placed.forEach(({ tree, position }) => {
       const group = new THREE.Group();
       group.position.copy(position);
@@ -374,6 +383,24 @@ export default function GardenScene({
             })
           : addSeed(group, materials, moundGeometry, stakeGeometry);
 
+      // Sample visible branch tips only. Falling leaves are decorative copies.
+      if (grown.species === "tree" && height > 65) {
+        const tips = grown.nodes.filter((n) => n.tip && n.y * grown.scale > 45);
+        const random = seeded(hashSeed(tree.id + ":fall"));
+        for (let i = 0; i < Math.min(4, tips.length); i++) {
+          const tip =
+            tips[
+              Math.floor(
+                ((i + random()) * tips.length) / Math.min(4, tips.length),
+              )
+            ]!;
+          origins.push(
+            new THREE.Vector3(tip.x, tip.y, tip.z)
+              .multiplyScalar(grown.scale)
+              .add(position),
+          );
+        }
+      }
       lighting.occlude(
         position.x,
         position.z,
@@ -529,7 +556,17 @@ export default function GardenScene({
       }
     }
 
-    // A short breeze after interaction, never a permanent render loop.
+    const updateAir = gardenAir(
+      scene,
+      keep,
+      origins,
+      curve,
+      seeded(133),
+      canvas.clientWidth < 640,
+    );
+    const intervals = seeded(319);
+    let visible = false;
+    let wake = 0;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
     for (const material of [
@@ -547,7 +584,8 @@ export default function GardenScene({
             `
  #include <begin_vertex>
  #ifdef USE_INSTANCING
- float wave=sin(dot(instanceMatrix[3].xz,vec2(.016,.023))+gardenBreeze*8.0);
+ float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
+ float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
  transformed.x+=wave*length(position)*.13*sin(gardenBreeze*3.14159);
  #endif
  `,
@@ -556,6 +594,9 @@ export default function GardenScene({
     }
     lighting.bindReceiver(materials.stone);
     lighting.bindReceiver(materials.grass);
+    const canMove = () =>
+      visible && !document.hidden && !motion.matches && !pauseRef.current;
+    let cycle = -1;
     let gustStart = -Infinity;
     let timer = 0;
     let frame = 0;
@@ -570,10 +611,17 @@ export default function GardenScene({
           scene.fog.near = 1100 + light * 400 + retreat;
           scene.fog.far = 3150 + light * 850 + retreat;
         }
-        const phase = (performance.now() - gustStart) / 1800;
-        breeze.value = !motion.matches && phase < 1 ? phase : 0;
+        const phase = canMove()
+          ? Math.min(1, (performance.now() - gustStart) / gustDuration)
+          : 1;
+        breeze.value = phase < 1 ? phase : 0;
+        updateAir(breeze.value, isDark(), canvas.height, cycle);
         window.clearTimeout(timer);
-        if (breeze.value > 0) timer = window.setTimeout(requestRender, 42);
+        if (phase < 1)
+          timer = window.setTimeout(
+            requestRender,
+            canvas.clientWidth < 640 ? 60 : 40,
+          );
         const shafts = shaftPosition(controls.getAzimuthalAngle());
         stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
         stage.style.setProperty("--sun-strength", shafts.opacity.toFixed(2));
@@ -648,11 +696,28 @@ export default function GardenScene({
     };
 
     const gust = () => {
-      if (!motion.matches) {
-        gustStart = performance.now();
-        requestRender();
-      }
+      if (!canMove() || performance.now() - gustStart < gustDuration) return;
+      cycle++;
+      gustStart = performance.now();
+      window.clearTimeout(wake);
+      wake = window.setTimeout(gust, gustDuration + 5500 + intervals() * 7000);
+      requestRender();
     };
+    const sync = () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(wake);
+      gustStart = -Infinity;
+      if (canMove()) gust();
+      else if (visible && !document.hidden) requestRender();
+    };
+    syncMotion.current = sync;
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? false;
+      sync();
+    });
+    visibility.observe(canvas);
+    document.addEventListener("visibilitychange", sync);
+    motion.addEventListener("change", sync);
     controls.addEventListener("change", requestRender);
     controls.addEventListener("end", gust);
 
@@ -696,6 +761,11 @@ export default function GardenScene({
 
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(wake);
+      visibility.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      motion.removeEventListener("change", sync);
+      syncMotion.current = () => {};
       controls.removeEventListener("end", gust);
       cancelAnimationFrame(frame);
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -720,9 +790,14 @@ export default function GardenScene({
         aria-hidden="true"
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing"
       />
-      <div aria-hidden="true" className={styles.air}>
-        <div className={styles.motes} />
-      </div>
+      <div aria-hidden="true" className={styles.air} />
+      <button
+        type="button"
+        className="absolute right-3 bottom-3 z-10 min-h-10 rounded-full bg-black/55 px-4 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white motion-reduce:hidden"
+        onClick={() => setPaused((value) => !value)}
+      >
+        {paused ? "Bật chuyển động" : "Dừng chuyển động"}
+      </button>
     </div>
   );
 }
