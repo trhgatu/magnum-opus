@@ -1,3 +1,9 @@
+import {
+  clearance,
+  understory,
+  shrubCrown,
+  weatheredRock,
+} from "./garden-understory";
 import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
 import { firTier, curvedBlade, bladeBend } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
@@ -23,9 +29,14 @@ export function landscape(
   scene: THREE.Scene,
   keep: Keep,
   random: () => number,
+  foliageRandom: () => number,
+  compact: boolean,
   curve: THREE.CatmullRomCurve3,
   lighting: ReturnType<typeof groundLighting>,
-  tones: Record<"ground" | "mount" | "mount2" | "grass" | "stone", Surface>,
+  tones: Record<
+    "ground" | "mount" | "mount2" | "grass" | "stone" | "shrub" | "boulder",
+    Surface
+  >,
   trees: Footprint[],
 ) {
   const plane = keep(
@@ -165,13 +176,6 @@ export function landscape(
     lighting.occlude(x, z, w * 1.65, 0.88);
     stone(x, 0, z, w, 5, w * 0.87, 0, 0.73 + random() * 0.36);
   }
-  const rock = field(
-    new THREE.DodecahedronGeometry(1, 1),
-    tones.mount2,
-    660,
-    true,
-  );
-  const moss = field(new THREE.IcosahedronGeometry(1, 1), tones.grass, 660);
   const grass = field(curvedBlade(), tones.grass, maxTufts * 8);
   const flower = field(
     new THREE.IcosahedronGeometry(1),
@@ -183,37 +187,46 @@ export function landscape(
     z,
     radius: 32,
   }));
-  for (let i = 0; i < 220; i++) {
-    const angle = random() * Math.PI * 2,
-      r = Math.sqrt(random()) * 1300;
-    const x = Math.sin(angle) * r,
-      z = Math.cos(angle) * r;
+  const items = understory(random, obstacles);
+  tones.boulder.vertexColors = true;
+  tones.boulder.flatShading = false;
+  tones.shrub.vertexColors = true;
+  tones.shrub.flatShading = false;
+  tones.shrub.side = THREE.DoubleSide;
+  const rocks = items.filter((o) => o.kind === "rock").length;
+  const rock = field(weatheredRock(), tones.boulder, rocks, true);
+  const shrub = field(
+    shrubCrown(foliageRandom, compact),
+    tones.shrub,
+    items.length - rocks,
+    true,
+  );
+  for (const item of items) {
+    const { x, z, radius, height, tint, yaw, kind } = item;
+    // Reserve even hidden footprints to avoid shifting distant grass on tree changes.
+    obstacles.push(item);
     if (
-      r > 450 &&
-      !steps.some((pt) => (pt.x - x) ** 2 + (pt.z - z) ** 2 < 170 ** 2)
-    ) {
-      const size = (r > 780 ? 95 : 35) * (0.4 + random() * 0.65);
-      for (let k = 0; k < 3; k++) {
-        const w = size / (k + 1),
-          rx = x + k * w,
-          rz = z - k * w,
-          h = w * (0.54 + random() * 0.6);
-        const base = elevation(rx, rz) - w * 0.18;
-        obstacles.push({ x: rx, z: rz, radius: w });
-        lighting.occlude(rx, rz, w * 1.55, 0.95);
-        rock(rx, base, rz, w, h, w * 0.86, 0.15, 0.6 + random() * 0.6);
-        moss(
-          rx,
-          base + h * 0.64,
-          rz,
-          w * 0.72,
-          h * 0.32,
-          w * 0.68,
-          0,
-          0.42 + random() * 0.39,
-        );
-      }
-    }
+      trees.some(
+        (t) =>
+          (t.x - x) ** 2 + (t.z - z) ** 2 <
+          (t.radius + radius + clearance) ** 2,
+      )
+    )
+      continue;
+    const stone = kind === "rock";
+    lighting.occlude(x, z, radius * 1.45, 0.91);
+    const place = stone ? rock : shrub;
+    place(
+      x,
+      elevation(x, z) - height * (stone ? 0.24 : 0.12),
+      z,
+      radius,
+      height,
+      radius * (stone ? 0.74 : 0.91),
+      0,
+      tint,
+      yaw,
+    );
   }
   const tufts = sampleMeadow(random, obstacles);
   // Mask after sampling so adding a tree cannot rearrange the rest of the meadow.
