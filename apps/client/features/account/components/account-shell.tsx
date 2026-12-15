@@ -1,5 +1,6 @@
 import type { User } from "@repo/types";
 
+import { SearchTrigger } from "@/features/search/search-trigger";
 import { QuickCapture } from "@/features/journal/components/quick-capture";
 import { AccountMenu } from "@/features/navigation/components/account-menu";
 import { AppSidebar } from "@/features/navigation/components/app-sidebar";
@@ -33,6 +34,7 @@ export function AccountShell({ children, user }: AccountShellProps) {
                 <HeaderBreadcrumb />
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-2">
+                <SearchTrigger key={"search-" + user.id} ownerId={user.id} />
                 <QuickCapture key={user.id} ownerId={user.id} />
                 <AccountMenu user={user} />
               </div>

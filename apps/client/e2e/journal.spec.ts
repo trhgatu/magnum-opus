@@ -76,6 +76,26 @@ test("captures a private draft without replacing the current page", async ({
     content,
   );
 });
+test("finds and opens a private untitled draft from another screen", async ({
+  page,
+}) => {
+  await login(page);
+  const term = "Mưa đầu mùa " + Date.now();
+  await page.getByRole("button", { name: "Ghi nhanh" }).click();
+  await page.getByLabel("Nội dung ghi nhanh").fill(term + "\nDòng thứ hai");
+  await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+  await expect(page.getByText("Đã lưu bản nháp.")).toBeVisible();
+  await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Tìm kiếm" });
+  await box.getByLabel("Từ khóa").fill("  " + term.toUpperCase() + " ");
+  await box.getByRole("button", { name: "Tìm", exact: true }).click();
+  await expect(box.locator("strong")).toHaveText(term);
+  expect(page.url()).not.toContain(String(term.split(" ").at(-1)));
+  await box.getByRole("button", { name: /Nhật ký · Tạo ngày/ }).click();
+  await expect(page.getByLabel("Nội dung", { exact: true })).toHaveValue(
+    term + "\nDòng thứ hai",
+  );
+});
 test("preserves an unfinished habit while capturing a note", async ({
   page,
 }) => {
@@ -212,7 +232,7 @@ test("supports Journal search, reset and state filters", async ({ page }) => {
   // JournalSearch dùng next/form (submit thật), không còn debounce tự tìm
   // khi gõ — phải submit rõ ràng thì URL mới đổi.
   await page.getByLabel("Tìm trong nhật ký").fill(missingEntry);
-  await page.getByRole("button", { name: "Tìm" }).click();
+  await page.getByRole("button", { name: "Tìm", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`search=${missingEntry}`));
   await expect(
     page.getByRole("heading", { name: "Chưa có trang phù hợp" }),
