@@ -328,6 +328,45 @@ describe('Journal (E2E)', () => {
       .set('Authorization', 'Bearer ' + ownerToken)
       .expect(HttpStatus.OK);
   });
+  it('searches owned drafts, sealed entries and active memories before pagination', async () => {
+    const term = 'Mưa đầu mùa';
+    const write = async (token: string, path: string, title: string) =>
+      (
+        await request(app.getHttpServer())
+          .post(path)
+          .set('Authorization', 'Bearer ' + token)
+          .send({ title, content: term })
+          .expect(HttpStatus.CREATED)
+      ).body.id as string;
+    const journal = '/journal/entries';
+    const draft = await write(ownerToken, journal, 'Draft');
+    const sealed = await write(ownerToken, journal, 'Sealed');
+    await lifecycle(sealed, 'seal', 1);
+    await lifecycle(await write(ownerToken, journal, 'Discarded'), 'trash', 1);
+    const memory = await write(ownerToken, '/memories', 'Memory');
+    await write(otherToken, journal, 'Other draft');
+    await write(otherToken, '/memories', 'Other memory');
+    const search = (path: string, page: number) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', 'Bearer ' + ownerToken)
+        .query({
+          search: term.toUpperCase(),
+          sortBy: 'createdAt',
+          page,
+          limit: 1,
+        })
+        .expect(HttpStatus.OK);
+    const first = await search(journal, 1);
+    const second = await search(journal, 2);
+    expect(first.body.meta.totalItems).toBe(2);
+    expect([first.body.data[0].id, second.body.data[0].id]).toEqual(
+      expect.arrayContaining([draft, sealed]),
+    );
+    const found = await search('/memories', 1);
+    expect(found.body.meta.totalItems).toBe(1);
+    expect(found.body.data[0].id).toBe(memory);
+  });
   async function ownerIdFor(token: string): Promise<string> {
     const response = await request(app.getHttpServer())
       .get('/users/me')

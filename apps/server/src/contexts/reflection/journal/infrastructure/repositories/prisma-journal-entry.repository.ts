@@ -155,7 +155,7 @@ export class PrismaJournalEntryRepository implements JournalEntryRepository {
     const [rawEntries, total] = await this.prisma.$transaction([
       this.prisma.journalEntry.findMany({
         where,
-        orderBy,
+        orderBy: [orderBy, { id: 'asc' }],
         skip: options.skip,
         take: options.take,
       }),

@@ -227,9 +227,7 @@ describe('PrismaJournalEntryRepository', () => {
 
       expect(journalEntry.findMany).toHaveBeenCalledWith({
         where: expectedWhere,
-        orderBy: {
-          createdAt: 'asc',
-        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         skip: 10,
         take: 5,
       });
@@ -261,9 +259,7 @@ describe('PrismaJournalEntryRepository', () => {
             not: PrismaJournalEntryState.TRASHED,
           },
         },
-        orderBy: {
-          updatedAt: 'desc',
-        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         skip: 0,
         take: 10,
       });

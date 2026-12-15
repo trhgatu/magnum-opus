@@ -10,6 +10,7 @@ function fixture() {
   const failures = new Set<string>();
   const writes: string[] = [];
   const state = {
+    searches: [] as string[],
     captures: [] as { captureId: string; content: string }[],
     owner: id,
     timeZone: "UTC",
@@ -24,6 +25,38 @@ function fixture() {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
+    const params = new URL(req.url!, "http://localhost").searchParams;
+    if (params.has("search")) {
+      state.searches.push(path);
+      if (params.get("search") === "trang") {
+        const page = Number(params.get("page"));
+        const start = page === 1 ? 1 : 9;
+        return send({
+          data: Array.from({ length: page === 1 ? 8 : 2 }, (_, i) => ({
+            id: String(start + i).padStart(2, "0"),
+            title: "Trang " + (start + i),
+            content: "trang",
+            createdAt: "2026-12-15T00:00:00Z",
+            state: "DRAFT",
+          })),
+          meta: { totalPages: 2, totalItems: 10 },
+        });
+      }
+      if (failures.has(path)) return send({}, 503);
+      const data =
+        path === "/memories"
+          ? [
+              {
+                id,
+                title: "Mưa đầu mùa",
+                content: "Góc phố",
+                createdAt: new Date().toISOString(),
+                state: "ACTIVE",
+              },
+            ]
+          : [];
+      return send({ data, meta: { totalPages: 1, totalItems: data.length } });
+    }
     if (failures.has(path)) return send({ message: "Unavailable" }, 503);
     const { timeZone, checked } = state;
     const day = { timeZone, date: dateIn(timeZone) };
@@ -310,5 +343,58 @@ scenario(
     await page.getByRole("button", { name: "Ghi nhanh" }).click();
     await expect(page.getByLabel("Nội dung ghi nhanh")).toHaveValue("");
     expect(api.captures).toHaveLength(0);
+  },
+);
+
+scenario(
+  "submits explicitly, retries just the missing source and removes deleted records",
+  async ({ page, api }) => {
+    await openToday(page);
+    await expect(ring(page)).toBeVisible();
+    await page.keyboard.press("Control+k");
+    const box = page.getByRole("dialog", { name: "Tìm kiếm" });
+    const field = box.getByLabel("Từ khóa");
+    await field.fill("  MƯA đầu mùa ");
+    expect(api.searches).toHaveLength(0);
+    api.failures.add("/memories");
+    await field.press("Enter");
+    await expect(box.getByText("Kết quả chưa đầy đủ.")).toBeVisible();
+    await expect(box.getByText("Không tìm thấy kết quả.")).toHaveCount(0);
+    api.failures.clear();
+    await box.getByRole("button", { name: "Thử lại Ký ức" }).click();
+    const hit = box.getByRole("button", { name: /Mưa đầu mùa/ });
+    await expect(hit).toBeVisible();
+    expect(api.searches.filter((p) => p === "/journal/entries")).toHaveLength(
+      1,
+    );
+    await box.getByRole("button", { name: "Nhật ký", exact: true }).click();
+    await expect(field).toHaveValue("  MƯA đầu mùa ");
+    await expect(box.getByText("Không tìm thấy kết quả.")).toBeVisible();
+    await box.getByRole("button", { name: "Tất cả" }).click();
+    await hit.click();
+    await expect(box.getByText("Bài này không còn khả dụng.")).toBeVisible();
+    await expect(hit).toHaveCount(0);
+    await field.clear();
+    await expect(box.getByText(/Nhập từ khóa/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+  },
+);
+
+scenario(
+  "pages through equal creation times in one selected source",
+  async ({ page, api }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+    const box = page.getByRole("dialog", { name: "Tìm kiếm" });
+    await box.getByRole("button", { name: "Nhật ký", exact: true }).click();
+    await box.getByLabel("Từ khóa").fill("trang");
+    await box.getByRole("button", { name: "Tìm", exact: true }).click();
+    await expect(box.locator("strong")).toHaveCount(8);
+    await box.getByRole("button", { name: "Xem thêm" }).click();
+    await expect(box.locator("strong")).toHaveText(
+      Array.from({ length: 10 }, (_, i) => "Trang " + (i + 1)),
+    );
+    expect(api.searches).toEqual(["/journal/entries", "/journal/entries"]);
   },
 );
