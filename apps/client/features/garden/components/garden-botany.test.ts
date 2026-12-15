@@ -2,7 +2,6 @@ import { grow } from "@repo/garden-sim";
 import { describe, it, expect } from "vitest";
 import {
   canopyTips,
-  curvedBlade,
   firTier,
   mapleSpray,
   rootFlare,
@@ -25,7 +24,7 @@ describe("Garden visual geometry", () => {
     expect(tree.nodes).toEqual(before);
     for (const shape of [
       bark!,
-      curvedBlade(),
+
       firTier(),
       mapleSpray(false),
       mapleSpray(true),

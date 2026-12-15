@@ -12,10 +12,11 @@ import {
   seedlingLeaves,
   lanternPulse,
 } from "./garden-habit-details";
+import { meadowBlade } from "./garden-wildflowers";
+import { fern } from "./garden-floor";
 import { gardenAir, gustDuration } from "./garden-air";
 import { useEffect, useRef, useState } from "react";
 import {
-  curvedBlade,
   singleLeaf,
   barkMap,
   canopyTips,
@@ -63,6 +64,8 @@ const PALETTE = {
     ink: "#2a2620",
     ember: "#b5532a",
     grass: "#7d9c45",
+    blades: "#91b951",
+    flowers: "#fffdf4",
     shrub: "#ffffed",
     boulder: "#eee8df",
     soil: "#a8977a",
@@ -83,6 +86,8 @@ const PALETTE = {
     ink: "#100e0b",
     ember: "#e07a4a",
     grass: "#417566",
+    blades: "#417566",
+    flowers: "#96bbd9",
     shrub: "#83a8ac",
     boulder: "#7490aa",
     soil: "#4d4436",
@@ -216,7 +221,16 @@ export default function GardenScene({
     // Cỏ cao quanh cây bị bỏ quên.
     const bladeGeometry = keep(new THREE.ConeGeometry(1, 1, 3));
     bladeGeometry.translate(0, 0.5, 0);
-    const weedGeometry = keep(curvedBlade());
+    for (const material of [materials.blades, materials.flowers]) {
+      material.vertexColors = true;
+      material.flatShading = false;
+      material.side = THREE.DoubleSide;
+      material.roughness = 0.84;
+    }
+    const fine = canvas.clientWidth >= 640 && trees.length <= 12;
+    const weedGeometry = keep(meadowBlade(fine));
+    const broadGeometry = keep(meadowBlade(fine, true));
+    const fernGeometry = keep(fern());
     const ivyGeometry = keep(singleLeaf());
     const grassField = (
       group: THREE.Group,
@@ -225,30 +239,59 @@ export default function GardenScene({
     ) => {
       const random = seeded(hashSeed(tree.id));
       const patch = weedPatch(tree.weeds, random);
+      const wide = Math.floor(patch.length / 6);
       const blades = new THREE.InstancedMesh(
         weedGeometry,
-        materials.grass,
-        patch.length,
+        materials.blades,
+        patch.length - wide,
       );
+      const rosettes = new THREE.InstancedMesh(
+        broadGeometry,
+        materials.blades,
+        wide,
+      );
+      blades.count = rosettes.count = 0;
       const dummy = new THREE.Object3D();
       const shade = new THREE.Color(),
         straw = new THREE.Color(1.45, 0.66, 0.27);
       patch.forEach(({ x, z, height, yaw, lean, width, tint }, i) => {
         dummy.position.set(x, -0.6, z);
-        dummy.rotation.set(lean, yaw, 0, "YXZ");
-        dummy.scale.set(width, height, width);
+        dummy.rotation.set(lean, yaw, 0.13 * (tint - 0.5), "YXZ");
+        const broad = i % 6 === 5;
+        const mesh = broad ? rosettes : blades;
+        dummy.scale.set(
+          broad ? width * 1.16 : width * 0.84,
+          height * (broad ? 0.52 : 0.92 + 0.22 * tint),
+          width * (broad ? 1.5 : 1 + 0.9 * tint),
+        );
         dummy.updateMatrix();
-        blades.setMatrixAt(i, dummy.matrix);
-        blades.setColorAt(
-          i,
+        mesh.setMatrixAt(mesh.count, dummy.matrix);
+        mesh.setColorAt(
+          mesh.count++,
           shade
-            .setRGB(0.63, 0.94, 0.65)
+            .setRGB(0.57, 0.8, 0.65)
             .lerp(straw, tint * tint * 0.8)
             .multiplyScalar(0.65 + height / 85),
         );
       });
-      blades.receiveShadow = true;
-      group.add(blades);
+      blades.receiveShadow = rosettes.receiveShadow = true;
+      group.add(blades, rosettes);
+      const fronds = new THREE.InstancedMesh(
+        fernGeometry,
+        materials.flowers,
+        tree.weeds,
+      );
+      for (let i = 0; i < fronds.count; i++) {
+        const anchor = patch[i * 48]!;
+        dummy.position.set(anchor.x, 0, anchor.z);
+        dummy.rotation.set(0, anchor.yaw, 0);
+        const size = 11 + tree.weeds * 1.3;
+        dummy.scale.set(size, size * 1.65, size);
+        dummy.updateMatrix();
+        fronds.setMatrixAt(i, dummy.matrix);
+      }
+      fronds.receiveShadow = true;
+      group.add(fronds);
       if (grown.nodes.length <= 9 || grown.species !== "tree") return;
       const path = vinePath(
         tree.weeds,
@@ -413,7 +456,7 @@ export default function GardenScene({
       }
     }
 
-    landscape(
+    const updateMeadowDetail = landscape(
       scene,
       keep,
       seeded(11),
@@ -673,17 +716,37 @@ export default function GardenScene({
       materials.leaf2,
       materials.fade,
       materials.grass,
+      materials.blades,
+      materials.flowers,
       materials.shrub,
     ]) {
-      const sway =
-        material === materials.shrub
-          ? "position.y*.046"
-          : material === materials.grass
-            ? "max(position.y,0.)*.48"
-            : "length(position)*.13";
+      const grass = material === materials.blades;
+      const botanical = grass || material === materials.flowers;
+      const sway = grass
+        ? "position.y*position.y*.83"
+        : material === materials.flowers
+          ? "max(position.y,0.)*max(position.y,0.)*.046"
+          : material === materials.shrub
+            ? "position.y*.046"
+            : material === materials.grass
+              ? "max(position.y,0.)*.48"
+              : "length(position)*.13";
       material.customProgramCacheKey = () => sway;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
+        // A little light passes through the back of thin leaves when facing the sun.
+        if (botanical)
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `
+ #if NUM_DIR_LIGHTS > 0
+ float back=max(0.,-dot(normal,directionalLights[0].direction));
+ float rim=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),3.);
+ outgoingLight+=diffuseColor.rgb*directionalLights[0].color*back*(.05+.13*rim);
+ #endif
+ #include <opaque_fragment>
+ `,
+          );
         shader.vertexShader =
           "uniform float gardenBreeze;\n" +
           shader.vertexShader.replace(
@@ -692,6 +755,7 @@ export default function GardenScene({
  #include <begin_vertex>
  #ifdef USE_INSTANCING
  float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
+ ${botanical ? "offset+=.55*instanceMatrix[0].x/max(.01,length(instanceMatrix[0].xyz))-.01*length(instanceMatrix[1].xyz);" : ""}
  float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
  transformed.x+=wave*${sway}*sin(gardenBreeze*3.14159);
  #endif
@@ -701,6 +765,8 @@ export default function GardenScene({
     }
     lighting.bindReceiver(materials.stone);
     lighting.bindReceiver(materials.grass);
+    lighting.bindReceiver(materials.blades);
+    lighting.bindReceiver(materials.flowers);
     const canMove = () =>
       visible && !document.hidden && !motion.matches && !pauseRef.current;
     let cycle = -1;
@@ -718,6 +784,7 @@ export default function GardenScene({
           scene.fog.near = 1100 + light * 400 + retreat;
           scene.fog.far = 3150 + light * 850 + retreat;
         }
+        updateMeadowDetail(controls.getDistance());
         const phase = canMove()
           ? Math.min(1, (performance.now() - gustStart) / gustDuration)
           : 1;
@@ -758,6 +825,8 @@ export default function GardenScene({
       materials.ground.emissiveIntensity = dark ? 0.56 : 0.18;
       materials.stone.emissiveIntensity = dark ? 0.84 : 0.22;
       materials.grass.emissiveIntensity = dark ? 0.41 : 0.15;
+      materials.blades.emissiveIntensity = materials.flowers.emissiveIntensity =
+        materials.grass.emissiveIntensity;
       sky.color.set(dark ? 0x95bfff : 0xfff6e9);
       sky.intensity = dark ? 1.65 : 1.58;
       sun.color.set(dark ? 0xc2dcff : 0xffdfa0);

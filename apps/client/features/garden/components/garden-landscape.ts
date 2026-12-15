@@ -5,7 +5,6 @@ import {
   pavingStone,
   fern,
   mushroom,
-  wildflower,
 } from "./garden-floor";
 import {
   clearance,
@@ -14,7 +13,8 @@ import {
   weatheredRock,
 } from "./garden-understory";
 import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
-import { firTier, curvedBlade, bladeBend, singleLeaf } from "./garden-botany";
+import { meadowBlade, floweringShoot, species } from "./garden-wildflowers";
+import { firTier, singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 
@@ -45,7 +45,15 @@ export function landscape(
   curve: THREE.CatmullRomCurve3,
   lighting: ReturnType<typeof groundLighting>,
   tones: Record<
-    "ground" | "mount" | "mount2" | "grass" | "stone" | "shrub" | "boulder",
+    | "ground"
+    | "mount"
+    | "mount2"
+    | "grass"
+    | "blades"
+    | "flowers"
+    | "stone"
+    | "shrub"
+    | "boulder",
     Surface
   >,
   trees: GardenPlot[],
@@ -97,13 +105,21 @@ export function landscape(
   scene.add(soil);
 
   const dummy = new THREE.Object3D();
+  const detailMeshes: {
+    mesh: THREE.InstancedMesh;
+    near: THREE.BufferGeometry;
+    far: THREE.BufferGeometry;
+  }[] = [];
   function field(
     geometry: THREE.BufferGeometry,
     material: Surface,
     count: number,
     shadow = false,
+    closeUp?: () => THREE.BufferGeometry,
   ) {
     const mesh = new THREE.InstancedMesh(keep(geometry), material, count);
+    if (closeUp && !compact)
+      detailMeshes.push({ mesh, near: keep(closeUp()), far: geometry });
     mesh.count = 0;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
@@ -226,17 +242,24 @@ export function landscape(
       );
     }
   }
-  const grass = field(curvedBlade(), tones.grass, maxTufts * 8);
+  const grass = field(
+    meadowBlade(false),
+    tones.blades,
+    maxTufts * 8,
+    false,
+    () => meadowBlade(true),
+  );
   const plants = keep(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       side: THREE.DoubleSide,
     }),
   );
-  const flowers = [
-    field(wildflower(5), plants, maxTufts),
-    field(wildflower(10), plants, maxTufts),
-  ];
+  const flowers = species.map((kind) =>
+    field(floweringShoot(kind, false), tones.flowers, maxTufts, false, () =>
+      floweringShoot(kind, true),
+    ),
+  );
   const obstacles: Footprint[] = steps.map(({ x, z }) => ({
     x,
     z,
@@ -382,7 +405,7 @@ export function landscape(
     }
   }
   const blades = compact ? 8 : 18;
-  const carpet = field(curvedBlade(), tones.grass, tufts.length * blades);
+  const carpet = field(meadowBlade(false), tones.blades, tufts.length * blades);
   const hue = new THREE.Color();
   const straw = new THREE.Color(1.43, 0.83, 0.44);
   const fresh = new THREE.Color(0.77, 1.12, 0.72);
@@ -391,7 +414,7 @@ export function landscape(
     const h = 9 + random() * 17;
     const tint = 0.68 + random() * 0.6;
     const start = random() * Math.PI * 2;
-    const bloom = random() < 0.28;
+    const bloom = random() < 0.33;
     const hidden = exclusions.some(
       (tree) =>
         (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
@@ -401,7 +424,7 @@ export function landscape(
       const r = 2 + 11 * Math.sqrt((k + 0.5) / blades);
       const px = x + Math.cos(angle) * r,
         pz = z + Math.sin(angle) * r;
-      const length = 2 + detail() * 5;
+      const length = 3.8 + detail() * 5;
       hue
         .copy(fresh)
         .lerp(straw, detail() ** 3)
@@ -409,7 +432,7 @@ export function landscape(
       if (!hidden)
         carpet(
           px,
-          elevation(px, pz) - 1,
+          elevation(px, pz) - 0.66,
           pz,
           1,
           length,
@@ -426,41 +449,45 @@ export function landscape(
       const dx = x + Math.sin(yaw) * spread,
         dz = z + Math.cos(yaw) * spread;
       const height = h * (0.62 + random() * 0.38);
-      const lean = 0.04 + random() * 0.12;
+      const lean = 0.02 + random() * 0.17;
       if (hidden) continue;
       const y = elevation(dx, dz) - 1;
       grass(
         dx,
         y,
         dz,
-        2,
+        1.2 + spread * 0.26,
         height,
-        2,
+        1 + spread * 0.24,
         0,
         tint * (0.85 + (0.25 * height) / h),
         yaw,
         lean,
       );
-      if (b === 0 && bloom) {
-        const tip = new THREE.Vector3(0, 1, bladeBend).applyMatrix4(
-          dummy.matrix,
-        );
-        const flower = flowers[start < 3 ? 0 : 1]!;
-        const size = start < 3 ? 5 : 4;
-        flower(
-          tip.x,
-          tip.y,
-          tip.z,
-          size,
-          size,
-          size,
-          0.28,
-          start < 3 ? new THREE.Color(1, 0.53, 0.34) : 1,
-          yaw,
-        );
-      }
+    }
+    if (!hidden && bloom) {
+      const kind = Math.floor(((start * 0.79) % 1) * species.length);
+      const size = 12 + h * 0.68;
+      flowers[kind]!(
+        x,
+        elevation(x, z) - 0.6,
+        z,
+        size,
+        size,
+        size,
+        0.14 * Math.cos(start * 3),
+        0.9 + tint * 0.14,
+        start,
+      );
     }
   }
+  // Switch only geometry. Instance matrices, colors and the scene stay allocated.
+  return (distance: number) => {
+    for (const { mesh, near, far } of detailMeshes) {
+      mesh.geometry =
+        distance < (mesh.geometry === near ? 900 : 800) ? near : far;
+    }
+  };
 }
 
 export function lanternGlow(keep: Keep) {
