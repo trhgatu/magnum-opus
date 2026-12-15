@@ -9,6 +9,7 @@ import { gardenAir, gustDuration } from "./garden-air";
 import { useEffect, useRef, useState } from "react";
 import {
   barkMap,
+  canopyTips,
   rootFlare,
   mapleSpray,
   timber,
@@ -49,7 +50,7 @@ const PALETTE = {
     stone: "#dbc39b",
     mount: "#648a84",
     mount2: "#45645a",
-    bark: "#5a4636",
+    bark: "#957962",
     ink: "#2a2620",
     ember: "#b5532a",
     grass: "#7d9c45",
@@ -264,10 +265,11 @@ export default function GardenScene({
     materials.bark.map = keep(barkMap(seeded(71)));
     materials.bark.flatShading = false;
     materials.bark.bumpMap = materials.bark.map;
-    materials.bark.bumpScale = 0.34;
+    materials.bark.bumpScale = 0.23;
     const rootGeometry = keep(rootFlare());
     for (const leaf of [materials.leaf, materials.leaf2, materials.fade]) {
       leaf.vertexColors = true;
+      leaf.flatShading = false;
       leaf.side = THREE.DoubleSide;
       leaf.emissive.set(0x4f1c06);
       leaf.emissiveIntensity = 0.46;
@@ -389,9 +391,10 @@ export default function GardenScene({
         species: tree.variant === "QUIT" ? "thorn-bush" : "tree",
         weeks: tree.weeks,
       });
+      const tips = canopyTips(grown.nodes);
       const height =
         grown.nodes.length > 1
-          ? addTree(group, grown, tree, {
+          ? addTree(group, grown, tree, tips, {
               materials,
               keep,
               rootGeometry,
@@ -406,13 +409,14 @@ export default function GardenScene({
 
       // Sample visible branch tips only. Falling leaves are decorative copies.
       if (grown.species === "tree" && height > 65) {
-        const tips = grown.nodes.filter((n) => n.tip && n.y * grown.scale > 45);
+        const highTips = tips.filter((n) => n.y * grown.scale > 45);
         const random = seeded(hashSeed(tree.id + ":fall"));
-        for (let i = 0; i < Math.min(4, tips.length); i++) {
+        for (let i = 0; i < Math.min(4, highTips.length); i++) {
           const tip =
-            tips[
+            highTips[
               Math.floor(
-                ((i + random()) * tips.length) / Math.min(4, tips.length),
+                ((i + random()) * highTips.length) /
+                  Math.min(4, highTips.length),
               )
             ]!;
           origins.push(
@@ -843,6 +847,7 @@ function addTree(
   group: THREE.Group,
   grown: GrownTree,
   tree: GardenTreeResponse,
+  tips: ReturnType<typeof canopyTips>,
   kit: TreeKit,
 ): number {
   const { nodes, scale } = grown;
@@ -863,7 +868,7 @@ function addTree(
     trunk.scale.setScalar(scale);
     group.add(trunk);
   }
-  const tips: number[] = [];
+
   let twigCount = 0;
   nodes.forEach((node, i) => {
     if (i === 0) return;
@@ -877,7 +882,7 @@ function addTree(
       new THREE.Vector3(node.radius, length + 0.4, node.radius),
     );
     if (node.radius < timberRadius) branches.setMatrixAt(twigCount++, matrix);
-    if (node.tip) tips.push(i);
+
     height = Math.max(height, node.y);
   });
   branches.count = twigCount;
@@ -906,20 +911,20 @@ function addTree(
   const counts = [0, 0];
   const euler = new THREE.Euler();
   const leafSize = grown.species === "thorn-bush" ? 5 : 8.5;
-  tips.forEach((tipIndex, i) => {
-    const node = nodes[tipIndex]!;
-    const which = i % 2;
+  tips.forEach((node) => {
+    const exposure = THREE.MathUtils.clamp(node.y / height, 0, 1);
+    const which = random() < 0.16 + 0.63 * exposure ? 0 : 1;
     euler.set(random() * 0.7 - 0.35, random() * 6.28, random() * 0.7 - 0.35);
     rotation.setFromEuler(euler);
     const size = leafSize + random() * 3.5;
     matrix.compose(
       new THREE.Vector3(node.x, node.y, node.z),
       rotation,
-      new THREE.Vector3(size * 1.55, size * 1.28, size * 1.55),
+      new THREE.Vector3(size * 1.68, size * 1.45, size * 1.68),
     );
     leaves[which].setColorAt(
       counts[which]!,
-      new THREE.Color().setScalar(0.76 + (0.64 * (i % 7)) / 6),
+      new THREE.Color().setScalar(0.45 + 0.64 * exposure + 0.3 * random()),
     );
     leaves[which].setMatrixAt(counts[which]!, matrix);
     counts[which]! += 1;

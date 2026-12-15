@@ -1,9 +1,24 @@
 import type { GrownTree } from "@repo/garden-sim";
 import * as THREE from "three";
 
+// Dense forks can put hundreds of simulated tips almost at the same point.
+// Share a spray within each small cell, keeping its anchor on a real branch.
+export function canopyTips(nodes: GrownTree["nodes"]) {
+  const cells = new Set<string>();
+  return nodes.filter((node) => {
+    if (!node.tip) return false;
+    const cell = [node.x, node.y, node.z]
+      .map((n) => Math.round(n / 10))
+      .join(",");
+    if (cells.has(cell)) return false;
+    cells.add(cell);
+    return true;
+  });
+}
+
 // Folded, lobed leaves. Each spray shares a single geometry across all tips.
 export function mapleSpray(compact: boolean) {
-  return leafCluster(compact ? 3 : 7);
+  return leafCluster(compact ? 4 : 9);
 }
 
 export function singleLeaf() {
@@ -12,6 +27,7 @@ export function singleLeaf() {
 
 function leafCluster(count: number) {
   const vertices: number[] = [],
+    indices: number[] = [],
     colors: number[] = [];
   const edge = [
     [0, 0],
@@ -31,50 +47,75 @@ function leafCluster(count: number) {
     [0, 0],
   ];
   for (let i = 0; i < count; i++) {
-    const angle = i * 2.4,
-      length = 1.05 + (i % 3) * 0.19;
+    const angle = i * 2.39996;
+    const length = 1.05 + 0.31 * Math.sin(i * 4.7 + 0.5);
+    const rise = count === 1 ? 0 : 0.91 * Math.cos(i * 1.95) - 0.11;
+    const stem = count === 1 ? 0 : 0.24 + 0.18 * Math.sin(i * 2.1);
+    const start = vertices.length / 3;
     function vertex(x: number, z: number, vein = false) {
-      const radial = z * length;
+      const radial = z * length + stem;
       const y =
-        z * ((i % 3) - 0.85) * 0.5 +
-        0.28 * Math.sin(Math.PI * z) -
-        0.16 * Math.abs(x) +
-        (vein ? 0.09 : 0);
+        rise * (z + stem) +
+        0.32 * Math.sin(Math.PI * z) -
+        0.29 * Math.abs(x) +
+        (vein ? 0.06 : 0);
       vertices.push(
         x * Math.cos(angle) + radial * Math.sin(angle),
         y,
         radial * Math.cos(angle) - x * Math.sin(angle),
       );
-      const tint = (0.58 + 0.48 * z) * (i % 2 ? 0.9 : 1.15);
-      colors.push(tint, tint * (vein ? 0.68 : 1), tint * 0.84);
+      const tint = (0.62 + 0.5 * z) * (1 + 0.16 * Math.sin(i * 4.1));
+      colors.push(tint, tint * (vein ? 0.82 : 1), tint * 0.84);
     }
-    for (let n = 1; n < edge.length; n++) {
-      vertex(0, 0.37, true);
-      for (const index of [n - 1, n]) {
-        const [x, z] = edge[index]!;
-        vertex(x!, z!);
-      }
+    vertex(0, 0.38, true);
+    for (let n = 0; n < edge.length - 1; n++) {
+      const [x, z] = edge[n]!;
+      vertex(x!, z!);
+      indices.push(
+        start,
+        start + 1 + n,
+        start + 1 + ((n + 1) % (edge.length - 1)),
+      );
+    }
+    if (stem > 0) {
+      // A petiole connects the blade to the simulated tip.
+      const base = vertices.length / 3;
+      vertices.push(0, 0, 0);
+      colors.push(0.36, 0.18, 0.08);
+      vertex(-0.036, 0.05);
+      vertex(0.036, 0.05);
+      indices.push(base, base + 1, base + 2);
     }
   }
   const shape = new THREE.BufferGeometry();
   shape.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
   shape.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  shape.setIndex(indices);
   shape.computeVertexNormals();
   return shape;
 }
 
 // A ring of tapering ridges that meets the trunk and sinks below the moss.
 export function rootFlare() {
-  const shape = new THREE.CylinderGeometry(0.83, 1, 2.7, 48, 8, true);
+  const shape = new THREE.CylinderGeometry(0.83, 1, 2.7, 72, 12, true);
   const pos = shape.getAttribute("position");
   for (let i = 0; i < pos.count; i++) {
     const a = Math.atan2(pos.getZ(i), pos.getX(i));
-    const t = (1.35 - pos.getY(i)) / 2.7;
+    // Float32 cylinder coordinates can overshoot the top by a few ulps.
+    const t = THREE.MathUtils.clamp((1.35 - pos.getY(i)) / 2.7, 0, 1);
     const ridge = Math.pow(
-      0.5 + 0.5 * Math.cos(7 * a + t + Math.sin(3 * a)),
+      0.5 +
+        0.5 *
+          Math.cos(
+            6 * a +
+              0.65 * t +
+              0.95 * Math.sin(3 * a) +
+              0.55 * Math.cos(2 * a + t),
+          ),
       3,
     );
-    const radius = 1 + Math.pow(t, 3) * (1 + ridge * 3.7);
+    const reach = 1.45 + 0.62 * Math.sin(3 * a + 0.7) + 0.42 * Math.cos(5 * a);
+    const radius = 0.97 + Math.pow(t, 2.6) * (0.78 + ridge * reach);
     pos.setXYZ(
       i,
       Math.cos(a) * radius,
@@ -90,21 +131,37 @@ export function barkMap(random: () => number) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ead8c3";
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 460; i++) {
-    const x = random() * 256,
-      y = random() * 320 - 64;
-    ctx.lineWidth = 1 + random() * 4;
-    ctx.strokeStyle = i % 3 ? "#482d2070" : "#fff7c788";
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + 6, y + 14, x - 5, y + 35, x + 1, y + 72);
-    ctx.stroke();
+  // Horizontal grain is periodic so adjacent trunk rings share the same bark.
+  const pixels = ctx.createImageData(256, 256);
+  const tau = 2 * Math.PI;
+  for (let y = 0; y < 256; y++) {
+    const v = (y * tau) / 256;
+    for (let x = 0; x < 256; x++) {
+      const u = (x * tau) / 256;
+      const warp =
+        u + 0.026 * Math.sin(4 * u + v) + 0.014 * Math.cos(11 * u - 2 * v);
+      const crack = Math.pow(
+        0.5 + 0.5 * Math.cos(19 * warp + 1.6 * Math.sin(6 * u + v)),
+        8,
+      );
+      const fiber = Math.sin(61 * warp + 3 * Math.sin(9 * u + v));
+      const value =
+        199 +
+        21 * Math.sin(7 * warp) +
+        12 * fiber -
+        68 * crack +
+        31 * (random() - 0.5);
+      const offset = (y * 256 + x) * 4;
+      pixels.data[offset] = value;
+      pixels.data[offset + 1] = value * 0.94;
+      pixels.data[offset + 2] = value * 0.87;
+      pixels.data[offset + 3] = 255;
+    }
   }
+  ctx.putImageData(pixels, 0, 0);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapT = THREE.RepeatWrapping;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 }
 
@@ -144,7 +201,7 @@ export function curvedBlade() {
 // their own tube inside the parent, without changing the simulation's nodes.
 export const timberRadius = 3;
 export function timber(nodes: GrownTree["nodes"]) {
-  const sides = 10,
+  const sides = 16,
     positions: number[] = [],
     uv: number[] = [],
     indices: number[] = [];
@@ -152,6 +209,7 @@ export function timber(nodes: GrownTree["nodes"]) {
     number,
     { offset: number; axis: THREE.Vector3; v: number }
   >();
+  const seams: number[] = [];
   const mainChild = new Map<number, number>();
   nodes.forEach((node, i) => {
     if (!i || node.radius < timberRadius) return;
@@ -174,13 +232,19 @@ export function timber(nodes: GrownTree["nodes"]) {
     axis.normalize();
     const cross = new THREE.Vector3().crossVectors(along, axis);
     const offset = positions.length / 3;
+    seams.push(offset);
     for (let i = 0; i <= sides; i++) {
       const a = (2 * Math.PI * i) / sides;
       const p = axis
         .clone()
         .multiplyScalar(Math.cos(a))
         .addScaledVector(cross, Math.sin(a))
-        .multiplyScalar(radius * (1 + 0.045 * Math.sin(5 * a + v)));
+        .multiplyScalar(
+          radius *
+            (1 +
+              0.056 * Math.sin(5 * a + v) +
+              0.035 * Math.sin(3 * a - v * 0.7)),
+        );
       positions.push(origin.x + p.x, origin.y + p.y, origin.z + p.z);
       uv.push(i / sides, v);
     }
@@ -196,9 +260,20 @@ export function timber(nodes: GrownTree["nodes"]) {
     );
     const length = tangent.length();
     tangent.normalize();
+    const continuation = mainChild.get(node.parent) === i;
     const start =
-      (mainChild.get(node.parent) === i ? rings.get(node.parent) : undefined) ??
-      ring(node.parent, node.radius, tangent);
+      (continuation ? rings.get(node.parent) : undefined) ??
+      ring(node.parent, node.radius * (continuation ? 1.08 : 1.34), tangent);
+    // Bisect the incoming and outgoing tangents to round the elbow at a fork.
+    const child = nodes[mainChild.get(i) ?? -1];
+    if (child) {
+      const next = new THREE.Vector3(
+        child.x - node.x,
+        child.y - node.y,
+        child.z - node.z,
+      ).normalize();
+      if (tangent.dot(next) > -0.9) tangent.add(next).normalize();
+    }
     const end = ring(
       i,
       node.radius,
@@ -219,6 +294,17 @@ export function timber(nodes: GrownTree["nodes"]) {
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  // UV wraps duplicate a vertex. Average both sides to hide the lighting seam.
+  const normals = geo.getAttribute("normal");
+  for (const first of seams) {
+    const last = first + sides;
+    const n = new THREE.Vector3()
+      .fromBufferAttribute(normals, first)
+      .add(new THREE.Vector3().fromBufferAttribute(normals, last))
+      .normalize();
+    normals.setXYZ(first, n.x, n.y, n.z);
+    normals.setXYZ(last, n.x, n.y, n.z);
+  }
   return geo;
 }
 

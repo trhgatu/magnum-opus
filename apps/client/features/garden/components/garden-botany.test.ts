@@ -1,6 +1,7 @@
 import { grow } from "@repo/garden-sim";
 import { describe, it, expect } from "vitest";
 import {
+  canopyTips,
   curvedBlade,
   firTier,
   mapleSpray,
@@ -36,6 +37,37 @@ describe("Garden visual geometry", () => {
         expect(attribute.array.every(Number.isFinite)).toBe(true);
       shape.dispose();
     }
+  });
+  it("anchors each visible spray on a distinct branch tip cell", () => {
+    const tip = { x: 8, y: 12, z: 9, radius: 0.6, parent: 0, tip: true };
+    const far = { ...tip, x: 26 };
+    const tips = canopyTips([
+      { ...tip, tip: false },
+      tip,
+      { ...tip, y: 13 },
+      far,
+    ]);
+    expect(tips).toEqual([tip, far]);
+    expect(tips[0]).toBe(tip);
+  });
+  it("keeps lighting continuous across the trunk texture seam", () => {
+    const geometry = timber([
+      { x: 0, y: 0, z: 0, radius: 6, parent: -1, tip: false },
+      { x: 0, y: 8, z: 0, radius: 5, parent: 0, tip: false },
+      { x: 4, y: 14, z: 0, radius: 4, parent: 1, tip: true },
+    ])!;
+    const normal = geometry.getAttribute("normal");
+    const uv = geometry.getAttribute("uv");
+    let start = 0;
+    for (let i = 0; i < uv.count; i++) {
+      if (uv.getX(i) === 0) start = i;
+      if (uv.getX(i) === 1) {
+        expect(normal.getX(i)).toBe(normal.getX(start));
+        expect(normal.getY(i)).toBe(normal.getY(start));
+        expect(normal.getZ(i)).toBe(normal.getZ(start));
+      }
+    }
+    geometry.dispose();
   });
   it("uses fewer vertices for dense gardens and narrow screens", () => {
     const small = mapleSpray(true),
