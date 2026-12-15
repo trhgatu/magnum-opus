@@ -101,6 +101,7 @@ export function TodayRhythm({
                 <ul className="flex flex-col gap-2">
                   {group.items.map((habit) => (
                     <HabitOverviewRow
+                      expectedDay={context}
                       key={habit.id}
                       habit={habit}
                       description={describeHabitOverview(habit, context)}

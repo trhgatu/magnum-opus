@@ -5,6 +5,7 @@ import type {
   HabitFrequencyType,
   HabitResponse,
 } from "@repo/contracts";
+import { getCurrentUser } from "@/features/account/api/current-user";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -232,6 +233,7 @@ export async function deleteHabitPermanently(
 }
 
 export async function changeHabitCheckIn(input: {
+  expectedDay?: { today: string; timeZone: string };
   id: string;
   action: "check-in" | "undo";
 }): Promise<HabitCheckInMutationResult> {
@@ -240,6 +242,21 @@ export async function changeHabitCheckIn(input: {
   }
 
   try {
+    if (input.expectedDay) {
+      const { timeZone } = await getCurrentUser();
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(
+        new Date(),
+      );
+      if (
+        input.expectedDay.timeZone !== timeZone ||
+        input.expectedDay.today !== today
+      ) {
+        return {
+          status: "error",
+          message: "Ngày hoặc múi giờ đã thay đổi. Hãy chọn lại trên lịch mới.",
+        };
+      }
+    }
     await apiFetch(`/habits/${input.id}/check-ins/today`, {
       method: input.action === "check-in" ? "PUT" : "DELETE",
     });

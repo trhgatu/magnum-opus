@@ -6,6 +6,7 @@ import type {
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { TodayRetry } from "./today-retry";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   cycleDayNumber,
@@ -93,7 +94,11 @@ export async function Activity({
     activity = await activityPromise;
   } catch {
     // Nguồn hoạt động lỗi không làm hỏng trang Hôm nay.
-    return null;
+    return (
+      <p>
+        Chưa tải được hoạt động. <TodayRetry label="hoạt động" />
+      </p>
+    );
   }
   const cycle = activity.currentCycle;
   if (!cycle) return null;

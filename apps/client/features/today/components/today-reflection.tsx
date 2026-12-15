@@ -6,6 +6,7 @@ import type {
 import { PenLine } from "lucide-react";
 import Link from "next/link";
 
+import { TodayRetry } from "./today-retry";
 import { OnThisDayLink } from "@/features/today/components/on-this-day-link";
 import { describeDaysAgo } from "@/features/today/lib/today-focus";
 import { cn } from "@/lib/utils";
@@ -66,15 +67,19 @@ function OnThisDay({ items }: { items: readonly OnThisDayItemResponse[] }) {
  * Viết thì mở trình soạn nhật ký; ô viết nhanh ngay tại đây để sau.
  */
 export function TodayReflection({
+  loadingMemory = false,
+  historyFailed = false,
   entryToday,
   latestMemory,
   onThisDay = [],
   today,
   timeZone,
 }: {
-  entryToday: JournalEntryResponse | null;
-  latestMemory: MemoryResponse | null;
-  /** Rỗng khi không có gì, hoặc khi không tải được: thẻ vẫn như cũ. */
+  loadingMemory?: boolean;
+  historyFailed?: boolean;
+  entryToday: JournalEntryResponse | null | undefined;
+  latestMemory: MemoryResponse | null | undefined;
+  /** Khi có kết quả, ưu tiên ngày này năm xưa. */
   onThisDay?: readonly OnThisDayItemResponse[];
   today: string;
   timeZone: string;
@@ -91,18 +96,28 @@ export function TodayReflection({
         id="today-reflection"
         className="font-display text-[26px] leading-tight font-medium"
       >
-        {entryToday
-          ? (entryToday.title ?? "Hôm nay đã có một trang.")
-          : "Hôm nay bạn muốn ghi lại điều gì?"}
+        {entryToday === undefined
+          ? "Chưa tải được nhật ký hôm nay."
+          : entryToday
+            ? (entryToday.title ?? "Hôm nay đã có một trang.")
+            : "Hôm nay bạn muốn ghi lại điều gì?"}
       </h2>
       {entryToday ? (
         <p className="line-clamp-3 font-display text-lg leading-relaxed">
           {entryToday.content || "Trang còn trống, đang chờ vài dòng."}
         </p>
+      ) : entryToday === undefined ? (
+        <TodayRetry label="nhật ký" />
       ) : (
         <p className="text-sm">Vài dòng là đủ.</p>
       )}
 
+      {historyFailed && (
+        <span className="text-sm">
+          Chưa tải được Ngày này năm xưa.{" "}
+          <TodayRetry label="Ngày này năm xưa" />
+        </span>
+      )}
       {/* Đẩy xuống đáy thẻ khi thẻ cao hơn nội dung (hàng hai thẻ bằng nhau). */}
       {onThisDay.length > 0 ? (
         <div className="mt-auto pt-1">
@@ -115,7 +130,13 @@ export function TodayReflection({
           onThisDay.length > 0 ? "justify-end" : "mt-auto justify-between",
         )}
       >
-        {onThisDay.length > 0 ? null : latestMemory ? (
+        {onThisDay.length > 0 ? null : loadingMemory ? (
+          <span>Đang tải ký ức…</span>
+        ) : latestMemory === undefined ? (
+          <span className="text-sm">
+            Chưa tải được ký ức. <TodayRetry label="ký ức" />
+          </span>
+        ) : latestMemory ? (
           <Link
             href={`/memories/${latestMemory.id}`}
             className="rounded-sm text-[13px] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper-ink"
