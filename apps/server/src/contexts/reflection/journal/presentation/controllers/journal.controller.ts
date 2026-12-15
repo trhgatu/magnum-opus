@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -70,9 +71,13 @@ export class JournalController {
     @GetUser('id') ownerId: string,
     @Body() body: CreateJournalEntryDto,
   ) {
+    if (body.captureId && !body.content?.trim()) {
+      throw new BadRequestException('A capture requires non-blank content');
+    }
     const result = await this.commandBus.execute(
       new CreateJournalEntryCommand({
         ownerId,
+        captureId: body.captureId,
         title: body.title,
         content: body.content,
       }),

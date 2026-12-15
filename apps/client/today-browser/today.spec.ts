@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { test, expect, type Page } from "@playwright/test";
 
@@ -9,6 +10,8 @@ function fixture() {
   const failures = new Set<string>();
   const writes: string[] = [];
   const state = {
+    captures: [] as { captureId: string; content: string }[],
+    owner: id,
     timeZone: "UTC",
     checked: false,
     dropResponse: false,
@@ -37,7 +40,7 @@ function fixture() {
         });
       case "/users/me":
         return send({
-          id,
+          id: state.owner,
           email: "today@example.com",
           username: "today",
           timeZone,
@@ -95,6 +98,26 @@ function fixture() {
       case "/projects/" + id + "/activity":
         return send({ currentCycle: null });
       case "/journal/entries":
+        if (req.method === "POST") {
+          let body = "";
+          req.setEncoding("utf8");
+          req.on("data", (chunk: string) => {
+            body += chunk;
+          });
+          req.on("end", () => {
+            const data = JSON.parse(body) as {
+              captureId: string;
+              content: string;
+            };
+            state.captures.push(data);
+            if (state.dropResponse) {
+              res.destroy();
+              return;
+            }
+            send({ id, content: data.content }, 201);
+          });
+          return;
+        }
         return send({
           data: [
             {
@@ -240,5 +263,52 @@ scenario(
     await ring(page).click();
     await expect(page.getByText("1 / 1 đã ghi dấu")).toBeVisible();
     expect(api.writes).toEqual(["PUT"]);
+  },
+);
+
+scenario(
+  "retries a lost quick capture with the same key and rotates it for new notes",
+  async ({ page, api }) => {
+    await openToday(page);
+    const trigger = page.getByRole("button", { name: "Ghi nhanh" });
+    const input = page.getByLabel("Nội dung ghi nhanh");
+    const content = "Giữ lại\n  dòng hai";
+    const submit = async () => {
+      await trigger.click();
+      await input.fill(content);
+      await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+    };
+    api.dropResponse = true;
+    await submit();
+    await expect(page.getByText(/Chưa xác nhận được/)).toBeVisible();
+    await expect(input).toHaveValue(content);
+    expect(api.captures).toHaveLength(1);
+    api.dropResponse = false;
+    await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+    await expect(page.getByText("Đã lưu bản nháp.")).toBeVisible();
+    expect(api.captures[1]).toEqual(api.captures[0]);
+    await submit();
+    await expect(page.getByText("Đã lưu bản nháp.")).toBeVisible();
+    expect(api.captures).toHaveLength(3);
+    expect(api.captures[2].captureId).not.toBe(api.captures[0].captureId);
+  },
+);
+scenario(
+  "does not submit a capture after switching accounts",
+  async ({ page, api }) => {
+    await openToday(page);
+    await page.getByRole("button", { name: "Ghi nhanh" }).click();
+    await page.getByLabel("Nội dung ghi nhanh").fill("Riêng tư");
+    const reloaded = page.waitForEvent("load");
+    api.owner = randomUUID();
+    await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+    await expect(page.getByRole("dialog", { name: "Ghi nhanh" })).toHaveCount(
+      0,
+    );
+    await reloaded;
+    await expect(ring(page)).toBeVisible();
+    await page.getByRole("button", { name: "Ghi nhanh" }).click();
+    await expect(page.getByLabel("Nội dung ghi nhanh")).toHaveValue("");
+    expect(api.captures).toHaveLength(0);
   },
 );

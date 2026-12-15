@@ -29,6 +29,11 @@ export class CreateJournalEntryHandler implements ICommandHandler<
       content: command.content,
     });
 
+    if (command.captureId) {
+      return Result.ok(
+        await this.journalEntryRepository.createOnce(entry, command.captureId),
+      );
+    }
     await this.journalEntryRepository.create(entry);
 
     return Result.ok(entry);

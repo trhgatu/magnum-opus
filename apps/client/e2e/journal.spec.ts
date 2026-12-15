@@ -42,6 +42,57 @@ const openMoodEditor = async (
   }).toPass({ timeout: 20_000 });
 };
 
+test("captures a private draft without replacing the current page", async ({
+  page,
+}) => {
+  await login(page);
+  await page.setViewportSize({ width: 375, height: 750 });
+  const trigger = page.getByRole("button", { name: "Ghi nhanh" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const box = page.getByRole("dialog", { name: "Ghi nhanh" });
+  const input = box.getByLabel("Nội dung ghi nhanh");
+  await input.fill("   ");
+  await expect(
+    box.getByRole("button", { name: "Lưu bản nháp" }),
+  ).toBeDisabled();
+  await input.fill("Đang soạn");
+  page.once("dialog", (d) => d.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveValue("Đang soạn");
+  page.once("dialog", (d) => d.accept());
+  await box.getByRole("button", { name: "Hủy" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(input).toHaveValue("");
+  const content = "Ghi nhanh " + Date.now() + "\nDòng hai";
+  await input.fill(content);
+  await box.getByRole("button", { name: "Lưu bản nháp" }).click();
+  await expect(page.getByText("Đã lưu bản nháp.")).toBeVisible();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(trigger).toBeFocused();
+  await page.getByRole("link", { name: "Mở bài", exact: true }).click();
+  await expect(page.getByLabel("Nội dung", { exact: true })).toHaveValue(
+    content,
+  );
+});
+test("preserves an unfinished habit while capturing a note", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/habits/new");
+  const name = page.getByLabel("Tên thói quen");
+  await name.fill("Đọc sách");
+  await page.getByRole("button", { name: "Ghi nhanh" }).click();
+  await page.getByLabel("Nội dung ghi nhanh").fill("Ý tưởng giữa chừng");
+  await page
+    .getByRole("dialog", { name: "Ghi nhanh" })
+    .getByRole("button", { name: "Lưu bản nháp" })
+    .click();
+  await expect(page.getByText("Đã lưu bản nháp.")).toBeVisible();
+  await expect(page).toHaveURL(/\/habits\/new$/);
+  await expect(name).toHaveValue("Đọc sách");
+});
 test("completes the private Journal lifecycle through the BFF", async ({
   page,
 }) => {

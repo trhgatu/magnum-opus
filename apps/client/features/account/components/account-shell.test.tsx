@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/features/journal/actions/quick-capture", () => ({}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/journal",
 }));
@@ -34,7 +35,7 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-const user = { email: "vy@example.com", username: "vy" };
+const user = { id: "account", email: "vy@example.com", username: "vy" };
 
 describe("AccountShell", () => {
   it("connects the desktop collapse toggle through the shared sidebar context", () => {

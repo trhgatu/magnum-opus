@@ -26,7 +26,9 @@ export default async function ProtectedLayout({
 
   const user = await loadCurrentUser();
   return (
-    <AccountShell user={{ email: user.email, username: user.username }}>
+    <AccountShell
+      user={{ id: user.id, email: user.email, username: user.username }}
+    >
       {children}
     </AccountShell>
   );
