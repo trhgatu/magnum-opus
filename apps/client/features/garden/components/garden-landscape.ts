@@ -1,8 +1,9 @@
 import { firTier, curvedBlade } from "./garden-botany";
+import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 
 type Keep = <T extends { dispose: () => void }>(item: T) => T;
-type Surface = THREE.MeshLambertMaterial;
+type Surface = THREE.MeshStandardMaterial;
 
 // The inner clearing stays level so roots, lanterns and picking rings meet the soil.
 function elevation(x: number, z: number) {
@@ -22,9 +23,12 @@ export function landscape(
   keep: Keep,
   random: () => number,
   curve: THREE.CatmullRomCurve3,
+  lighting: ReturnType<typeof groundLighting>,
   tones: Record<"ground" | "mount" | "mount2" | "grass" | "stone", Surface>,
 ) {
-  const plane = keep(new THREE.PlaneGeometry(6400, 6400, 180, 180));
+  const plane = keep(
+    new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
+  );
   plane.rotateX(-Math.PI / 2);
   const positions = plane.getAttribute("position");
   const colors = [];
@@ -62,6 +66,8 @@ export function landscape(
   grain.generateMipmaps = true;
   grain.needsUpdate = true;
   tones.ground.map = grain;
+  tones.ground.bumpMap = grain;
+  tones.ground.bumpScale = 0.18;
   const soil = new THREE.Mesh(plane, tones.ground);
   soil.receiveShadow = true;
   scene.add(soil);
@@ -150,16 +156,10 @@ export function landscape(
   const steps = curve.getSpacedPoints(74);
   for (const point of steps) {
     const w = 19 + random() * 6;
-    stone(
-      point.x + random() * 6 - 3,
-      0,
-      point.z + random() * 6 - 3,
-      w,
-      5,
-      w * 0.87,
-      0,
-      0.73 + random() * 0.36,
-    );
+    const x = point.x + random() * 6 - 3,
+      z = point.z + random() * 6 - 3;
+    lighting.occlude(x, z, w * 1.65, 0.88);
+    stone(x, 0, z, w, 5, w * 0.87, 0, 0.73 + random() * 0.36);
   }
   const rock = field(
     new THREE.DodecahedronGeometry(1, 1),
@@ -171,7 +171,7 @@ export function landscape(
   const grass = field(curvedBlade(), tones.grass, 19200);
   const flower = field(
     new THREE.IcosahedronGeometry(1),
-    keep(new THREE.MeshLambertMaterial({ color: 0xffedb1 })),
+    keep(new THREE.MeshStandardMaterial({ color: 0xffedb1 })),
     1200,
   );
   for (let i = 0; i < 2400; i++) {
@@ -194,6 +194,7 @@ export function landscape(
           rz = z - k * w,
           h = w * (0.54 + random() * 0.6);
         const base = elevation(rx, rz) - w * 0.18;
+        lighting.occlude(rx, rz, w * 1.55, 0.95);
         rock(rx, base, rz, w, h, w * 0.86, 0.15, 0.6 + random() * 0.6);
         moss(
           rx,

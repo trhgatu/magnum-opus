@@ -14,6 +14,12 @@ import {
   timberRadius,
   mineralMap,
 } from "./garden-botany";
+import {
+  groundLighting,
+  skyDome,
+  shaftPosition,
+  lanternPaper,
+} from "./garden-lighting";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -140,17 +146,30 @@ export default function GardenScene({
     const materials = Object.fromEntries(
       (Object.keys(PALETTE.light) as Tone[]).map((tone) => [
         tone,
-        keep(new THREE.MeshLambertMaterial({ flatShading: true })),
+        keep(new THREE.MeshStandardMaterial({ flatShading: true })),
       ]),
-    ) as Record<Tone, THREE.MeshLambertMaterial>;
+    ) as Record<Tone, THREE.MeshStandardMaterial>;
 
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const updateSky = skyDome(keep, scene);
+    const lighting = groundLighting(
+      keep,
+      materials.ground,
+      canvas.clientWidth < 640,
+    );
+    materials.ground.roughness = 0.96;
+    materials.bark.roughness = 0.82;
+    materials.stone.roughness = 0.69;
+    materials.mount2.roughness = 0.87;
+    materials.ink.roughness = 0.5;
+    materials.ink.metalness = 0.25;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     const sky = new THREE.HemisphereLight(0xfff7e8, 0x97a9a1, 1.6);
     const sun = new THREE.DirectionalLight(0xffdfb6, 1.8);
-    sun.position.set(-1050, 850, -380);
+    sun.position.set(-850, 850, -1270);
     sun.castShadow = true;
     const resolution = canvas.clientWidth < 640 ? 1024 : 2048;
     sun.shadow.mapSize.set(resolution, resolution);
@@ -171,7 +190,7 @@ export default function GardenScene({
     const curve = new THREE.CatmullRomCurve3(
       PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
     );
-    landscape(scene, keep, seeded(11), curve, materials);
+    landscape(scene, keep, seeded(11), curve, lighting, materials);
 
     // Cỏ cao quanh cây bị bỏ quên.
     const bladeGeometry = keep(new THREE.ConeGeometry(1, 1, 3));
@@ -222,9 +241,16 @@ export default function GardenScene({
 
     const minerals = keep(mineralMap(seeded(86)));
     materials.stone.map = minerals;
+    materials.stone.bumpMap = minerals;
+    materials.stone.bumpScale = 0.35;
+    materials.stone.roughnessMap = minerals;
+    materials.mount2.bumpMap = minerals;
+    materials.mount2.bumpScale = 0.42;
     materials.mount2.map = minerals;
     materials.bark.map = keep(barkMap(seeded(71)));
     materials.bark.flatShading = false;
+    materials.bark.bumpMap = materials.bark.map;
+    materials.bark.bumpScale = 0.34;
     const rootGeometry = keep(rootFlare());
     for (const leaf of [materials.leaf, materials.leaf2, materials.fade]) {
       leaf.vertexColors = true;
@@ -348,6 +374,18 @@ export default function GardenScene({
             })
           : addSeed(group, materials, moundGeometry, stakeGeometry);
 
+      lighting.occlude(
+        position.x,
+        position.z,
+        Math.max(40, height * 0.48),
+        0.66,
+      );
+      lighting.occlude(
+        position.x,
+        position.z,
+        Math.max(24, height * 0.21),
+        0.94,
+      );
       group.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.castShadow = true;
@@ -399,8 +437,10 @@ export default function GardenScene({
 
     // Đèn lồng (BA §7.5): cột gỗ, thân giấy, mái nhỏ, đứng sát lối đá. Ngày
     // ước chừng (tháng, năm) thì có quầng đất nhạt rộng dưới chân, không phát
-    // sáng: vườn không dùng glow.
-    const postGeometry = keep(new THREE.BoxGeometry(3, 62, 3));
+    // sáng theo độ chính xác ngày.
+    const paperMap = keep(lanternPaper());
+    materials.paper.map = paperMap;
+    const postGeometry = keep(new THREE.BoxGeometry(4, 62, 4));
     postGeometry.translate(0, 31, 0);
     const paperGeometry = keep(new THREE.BoxGeometry(16, 20, 16));
     const capGeometry = keep(new THREE.ConeGeometry(18, 9, 4));
@@ -409,8 +449,8 @@ export default function GardenScene({
     const lanternHitGeometry = keep(new THREE.CylinderGeometry(24, 24, 96, 8));
     const lanternRingGeometry = keep(new THREE.RingGeometry(30, 35, 32));
     // Đèn vừa được thắp (BR-GDN-LN-007): giấy sáng màu hơn rồi nhạt dần.
-    // Chỉ đổi màu giấy, không phát sáng.
-    const litPapers: { material: THREE.MeshLambertMaterial; lit: number }[] =
+    // Ánh hắt trên đất và giấy dùng cùng độ sáng từ lanternLit.
+    const litPapers: { material: THREE.MeshStandardMaterial; lit: number }[] =
       [];
     lanternRingGeometry.rotateX(-Math.PI / 2);
     const glow = lanternGlow(keep);
@@ -430,11 +470,15 @@ export default function GardenScene({
         group.position.copy(position);
         group.add(new THREE.Mesh(postGeometry, materials.bark));
         const lit = lanternLit(lantern, today);
+        lighting.occlude(position.x, position.z, 22, 0.76);
         let paperMaterial = materials.paper;
         if (lit > 0) {
+          lighting.illuminate(position.x, position.z, lit);
           paperMaterial = keep(
-            new THREE.MeshLambertMaterial({ flatShading: true }),
+            new THREE.MeshStandardMaterial({ flatShading: true }),
           );
+          paperMaterial.map = paperMap;
+          paperMaterial.emissiveMap = paperMap;
           paperMaterial.emissive.set(0xffad40);
           paperMaterial.emissiveIntensity = lit * 1.75;
           const aura = new THREE.Sprite(glow);
@@ -510,6 +554,8 @@ export default function GardenScene({
           );
       };
     }
+    lighting.bindReceiver(materials.stone);
+    lighting.bindReceiver(materials.grass);
     let gustStart = -Infinity;
     let timer = 0;
     let frame = 0;
@@ -528,6 +574,9 @@ export default function GardenScene({
         breeze.value = !motion.matches && phase < 1 ? phase : 0;
         window.clearTimeout(timer);
         if (breeze.value > 0) timer = window.setTimeout(requestRender, 42);
+        const shafts = shaftPosition(controls.getAzimuthalAngle());
+        stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
+        stage.style.setProperty("--sun-strength", shafts.opacity.toFixed(2));
         renderer.render(scene, camera);
         placeTags();
       });
@@ -545,11 +594,16 @@ export default function GardenScene({
           .lerp(new THREE.Color(palette.paperLit), lit);
       }
       const dark = isDark();
-      sky.color.set(dark ? 0x9cbad8 : 0xfff7e8);
-      sky.intensity = dark ? 1.55 : 1.65;
+      renderer.toneMappingExposure = dark ? 1.09 : 1.03;
+      materials.ground.emissiveIntensity = dark ? 0.56 : 0.18;
+      materials.stone.emissiveIntensity = dark ? 0.84 : 0.22;
+      materials.grass.emissiveIntensity = dark ? 0.41 : 0.15;
+      sky.color.set(dark ? 0x95bfff : 0xfff6e9);
+      sky.intensity = dark ? 1.65 : 1.58;
       sun.color.set(dark ? 0xc2dcff : 0xffdfa0);
-      sun.intensity = (dark ? 1.0 : 1.55) + light * 0.85;
+      sun.intensity = (dark ? 1.12 : 2.15) + light * 1.05;
       const haze = new THREE.Color(dark ? 0x203448 : 0xffedd0);
+      updateSky(dark, haze);
       scene.background = haze;
       scene.fog = new THREE.Fog(haze);
       requestRender();
@@ -674,7 +728,7 @@ export default function GardenScene({
 }
 
 interface TreeKit {
-  materials: Record<Tone, THREE.MeshLambertMaterial>;
+  materials: Record<Tone, THREE.MeshStandardMaterial>;
   keep: (geometry: THREE.BufferGeometry) => THREE.BufferGeometry;
   rootGeometry: THREE.BufferGeometry;
   branchGeometry: THREE.BufferGeometry;
@@ -852,7 +906,7 @@ function addTree(
 /** Hạt mới gieo, chưa mọc: ụ đất có que tre. */
 function addSeed(
   group: THREE.Group,
-  materials: Record<Tone, THREE.MeshLambertMaterial>,
+  materials: Record<Tone, THREE.MeshStandardMaterial>,
   moundGeometry: THREE.BufferGeometry,
   stakeGeometry: THREE.BufferGeometry,
 ): number {

@@ -3,17 +3,35 @@
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 53%,
+    #142c2c45 108%
+  );
+}
+.air::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--sun-strength, 0);
   background:
-    radial-gradient(ellipse at 19% -8%, #fff5c1b0, transparent 36%),
-    linear-gradient(
-      119deg,
-      transparent 17%,
-      #ffe8a61a 19%,
-      transparent 25%,
-      #ffefa71f 28%,
-      transparent 39%
-    ),
-    radial-gradient(ellipse at center, transparent 53%, #142c2c45 108%);
+    radial-gradient(ellipse at var(--sun-left) -8%, #fff5c19e, transparent 40%),
+    conic-gradient(
+      from 90deg at var(--sun-left) -16%,
+      transparent 40deg,
+      #fff7ba22 48deg,
+      transparent 52deg,
+      #fffac030 62deg,
+      transparent 64deg,
+      #fff6c11c 70deg,
+      transparent 84deg,
+      #ffecad1a 107deg,
+      transparent 115deg
+    );
+  mask-image: linear-gradient(#000, transparent 92%);
+}
+:global(.dark) .air::before {
+  display: none;
 }
 
 :global(.dark) .air {
