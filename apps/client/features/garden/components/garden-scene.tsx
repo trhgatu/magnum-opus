@@ -198,7 +198,6 @@ export default function GardenScene({
     const curve = new THREE.CatmullRomCurve3(
       PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
     );
-    landscape(scene, keep, seeded(11), curve, lighting, materials);
 
     // Cỏ cao quanh cây bị bỏ quên.
     const bladeGeometry = keep(new THREE.ConeGeometry(1, 1, 3));
@@ -354,6 +353,19 @@ export default function GardenScene({
       }
     }
 
+    landscape(
+      scene,
+      keep,
+      seeded(11),
+      curve,
+      lighting,
+      materials,
+      placed.map(({ tree, position }) => ({
+        x: position.x,
+        z: position.z,
+        radius: tree.weeds > 0 ? 95 : 28,
+      })),
+    );
     const origins: THREE.Vector3[] = [];
     placed.forEach(({ tree, position }) => {
       const group = new THREE.Group();
