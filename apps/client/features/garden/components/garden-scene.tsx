@@ -53,6 +53,8 @@ const PALETTE = {
     ink: "#2a2620",
     ember: "#b5532a",
     grass: "#7d9c45",
+    shrub: "#ffffed",
+    boulder: "#eee8df",
     soil: "#a8977a",
     stake: "#c9a86a",
     fade: "#b8b19f",
@@ -71,6 +73,8 @@ const PALETTE = {
     ink: "#100e0b",
     ember: "#e07a4a",
     grass: "#417566",
+    shrub: "#83a8ac",
+    boulder: "#7490aa",
     soil: "#4d4436",
     stake: "#a88a52",
     fade: "#5d584d",
@@ -254,6 +258,9 @@ export default function GardenScene({
     materials.mount2.bumpMap = minerals;
     materials.mount2.bumpScale = 0.42;
     materials.mount2.map = minerals;
+    materials.boulder.map = minerals;
+    materials.boulder.bumpMap = minerals;
+    materials.boulder.bumpScale = 0.58;
     materials.bark.map = keep(barkMap(seeded(71)));
     materials.bark.flatShading = false;
     materials.bark.bumpMap = materials.bark.map;
@@ -357,6 +364,8 @@ export default function GardenScene({
       scene,
       keep,
       seeded(11),
+      seeded(47),
+      canvas.clientWidth < 640,
       curve,
       lighting,
       materials,
@@ -586,7 +595,10 @@ export default function GardenScene({
       materials.leaf2,
       materials.fade,
       materials.grass,
+      materials.shrub,
     ]) {
+      if (material === materials.shrub)
+        material.customProgramCacheKey = () => "shrub";
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
         shader.vertexShader =
@@ -598,7 +610,7 @@ export default function GardenScene({
  #ifdef USE_INSTANCING
  float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
  float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
- transformed.x+=wave*length(position)*.13*sin(gardenBreeze*3.14159);
+ transformed.x+=wave*${material === materials.shrub ? "position.y*.046" : "length(position)*.13"}*sin(gardenBreeze*3.14159);
  #endif
  `,
           );
