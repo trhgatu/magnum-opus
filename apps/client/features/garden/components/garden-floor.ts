@@ -165,26 +165,6 @@ export function fern() {
   return finish();
 }
 
-export function wildflower(petals: number) {
-  const { triangle, finish } = cluster();
-  for (let i = 0; i < petals; i++) {
-    const a = (i * Math.PI * 2) / petals;
-    const center = radial(a, 0, 0),
-      tip = radial(a, 1, 0.28);
-    const l = radial(a, 0.58, 0.17, -1.5 / petals),
-      r = radial(a, 0.58, 0.17, 1.5 / petals);
-    triangle(center, l, tip, 0xfff9dc);
-    triangle(center, tip, r, 0xffefd1);
-    triangle(
-      radial(a, 0, 0.29),
-      radial(a, 0.34, 0.09),
-      radial(a + (Math.PI * 2) / petals, 0.34, 0.09),
-      0xffac1d,
-    );
-  }
-  return finish();
-}
-
 export function mushroom() {
   const { triangle, finish } = cluster();
   const profile = [

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  fallenDebris,
-  fern,
-  mushroom,
-  pavingStone,
-  wildflower,
-} from "./garden-floor";
+import { fallenDebris, fern, mushroom, pavingStone } from "./garden-floor";
 
 describe("garden floor", () => {
   it("keeps leaf litter away from the path and within the canopy", () => {
@@ -24,13 +18,7 @@ describe("garden floor", () => {
     }
   });
   it("generates finite plant and stone geometry with matching colors", () => {
-    for (const g of [
-      fern(),
-      mushroom(),
-      pavingStone(),
-      wildflower(5),
-      wildflower(10),
-    ]) {
+    for (const g of [fern(), mushroom(), pavingStone()]) {
       const count = g.getAttribute("position").count;
       expect(count).toBeGreaterThan(0);
       expect(g.getAttribute("color").count).toBe(count);

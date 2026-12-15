@@ -185,18 +185,6 @@ export function firTier() {
   return shape;
 }
 
-export const bladeBend = 2.6;
-export function curvedBlade() {
-  const geometry = new THREE.PlaneGeometry(2, 1, 1, 3);
-  const pos = geometry.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const t = pos.getY(i) + 0.5;
-    pos.setXYZ(i, pos.getX(i) * (1 - t), t, t * t * bladeBend);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 // Share rings along the thickest continuation of each limb. Smaller forks start
 // their own tube inside the parent, without changing the simulation's nodes.
 export const timberRadius = 3;
