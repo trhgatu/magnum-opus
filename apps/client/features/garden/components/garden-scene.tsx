@@ -367,6 +367,7 @@ export default function GardenScene({
       keep,
       seeded(11),
       seeded(47),
+      seeded(239),
       canvas.clientWidth < 640,
       curve,
       lighting,
@@ -375,6 +376,9 @@ export default function GardenScene({
         x: position.x,
         z: position.z,
         radius: tree.weeds > 0 ? 95 : 28,
+        litter:
+          tree.variant === "BUILD" &&
+          tree.weeks.some((week) => week.status === "CARED"),
       })),
     );
     const origins: THREE.Vector3[] = [];
@@ -601,8 +605,13 @@ export default function GardenScene({
       materials.grass,
       materials.shrub,
     ]) {
-      if (material === materials.shrub)
-        material.customProgramCacheKey = () => "shrub";
+      const sway =
+        material === materials.shrub
+          ? "position.y*.046"
+          : material === materials.grass
+            ? "max(position.y,0.)*.48"
+            : "length(position)*.13";
+      material.customProgramCacheKey = () => sway;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
         shader.vertexShader =
@@ -614,7 +623,7 @@ export default function GardenScene({
  #ifdef USE_INSTANCING
  float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
  float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
- transformed.x+=wave*${material === materials.shrub ? "position.y*.046" : "length(position)*.13"}*sin(gardenBreeze*3.14159);
+ transformed.x+=wave*${sway}*sin(gardenBreeze*3.14159);
  #endif
  `,
           );
