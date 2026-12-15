@@ -1,4 +1,5 @@
-import { firTier, curvedBlade } from "./garden-botany";
+import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
+import { firTier, curvedBlade, bladeBend } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 
@@ -25,6 +26,7 @@ export function landscape(
   curve: THREE.CatmullRomCurve3,
   lighting: ReturnType<typeof groundLighting>,
   tones: Record<"ground" | "mount" | "mount2" | "grass" | "stone", Surface>,
+  trees: Footprint[],
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -93,10 +95,12 @@ export function landscape(
       d: number,
       tilt = 0,
       tint = 1,
+      yaw = random() * 6.28,
+      lean = 0,
     ) => {
       dummy.position.set(x, y, z);
       dummy.scale.set(w, h, d);
-      dummy.rotation.set(0, random() * 6.28, tilt);
+      dummy.rotation.set(lean, yaw, tilt, "YXZ");
       dummy.updateMatrix();
       mesh.setMatrixAt(mesh.count, dummy.matrix);
       mesh.setColorAt(mesh.count, shade.setScalar(tint));
@@ -168,22 +172,23 @@ export function landscape(
     true,
   );
   const moss = field(new THREE.IcosahedronGeometry(1, 1), tones.grass, 660);
-  const grass = field(curvedBlade(), tones.grass, 19200);
+  const grass = field(curvedBlade(), tones.grass, maxTufts * 8);
   const flower = field(
     new THREE.IcosahedronGeometry(1),
     keep(new THREE.MeshStandardMaterial({ color: 0xffedb1 })),
-    1200,
+    maxTufts,
   );
-  for (let i = 0; i < 2400; i++) {
+  const obstacles: Footprint[] = steps.map(({ x, z }) => ({
+    x,
+    z,
+    radius: 32,
+  }));
+  for (let i = 0; i < 220; i++) {
     const angle = random() * Math.PI * 2,
       r = Math.sqrt(random()) * 1300;
     const x = Math.sin(angle) * r,
       z = Math.cos(angle) * r;
-    if (steps.some((pt) => (pt.x - x) ** 2 + (pt.z - z) ** 2 < 48 ** 2))
-      continue;
-    const y = elevation(x, z);
     if (
-      i < 220 &&
       r > 450 &&
       !steps.some((pt) => (pt.x - x) ** 2 + (pt.z - z) ** 2 < 170 ** 2)
     ) {
@@ -194,6 +199,7 @@ export function landscape(
           rz = z - k * w,
           h = w * (0.54 + random() * 0.6);
         const base = elevation(rx, rz) - w * 0.18;
+        obstacles.push({ x: rx, z: rz, radius: w });
         lighting.occlude(rx, rz, w * 1.55, 0.95);
         rock(rx, base, rz, w, h, w * 0.86, 0.15, 0.6 + random() * 0.6);
         moss(
@@ -208,21 +214,45 @@ export function landscape(
         );
       }
     }
-    const h = 8 + random() * 21;
+  }
+  const tufts = sampleMeadow(random, obstacles);
+  // Mask after sampling so adding a tree cannot rearrange the rest of the meadow.
+  for (const { x, z, radius } of tufts) {
+    const h = 10 + random() * 16;
+    const tint = 0.68 + random() * 0.6;
+    const start = random() * Math.PI * 2;
+    const bloom = random() < 0.28;
+    const hidden = trees.some(
+      (tree) =>
+        (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
+    );
     for (let b = 0; b < 8; b++) {
-      const dx = x + random() * 24 - 12,
-        dz = z + random() * 24 - 12;
+      const yaw = start + ((b + random() * 0.55) * 2 * Math.PI) / 8;
+      const spread = 1 + random() * 2;
+      const dx = x + Math.sin(yaw) * spread,
+        dz = z + Math.cos(yaw) * spread;
+      const height = h * (0.62 + random() * 0.38);
+      const lean = 0.04 + random() * 0.12;
+      if (hidden) continue;
+      const y = elevation(dx, dz) - 1;
       grass(
         dx,
-        y - 2,
+        y,
         dz,
         2,
-        h * (0.6 + 0.5 * random()),
+        height,
         2,
-        random() * 0.9,
-        0.6 + random() * 0.85,
+        0,
+        tint * (0.85 + (0.25 * height) / h),
+        yaw,
+        lean,
       );
-      if (b < 2 && i % 5 === 0) flower(dx, y + h * 0.72, dz, 3.5, 2.3, 3.5);
+      if (b === 0 && bloom) {
+        const tip = new THREE.Vector3(0, 1, bladeBend).applyMatrix4(
+          dummy.matrix,
+        );
+        flower(tip.x, tip.y, tip.z, 3, 2, 3, 0, 1, yaw);
+      }
     }
   }
 }
