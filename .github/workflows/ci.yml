@@ -232,6 +232,9 @@ jobs:
       - name: Run Admin browser E2E
         run: pnpm --filter=admin e2e
 
+      - name: Run Today browser tests with simulated API failures
+        run: pnpm --filter=client e2e:today
+
       - name: Run Client browser E2E
         run: pnpm --filter=client e2e
 
