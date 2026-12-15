@@ -1,11 +1,19 @@
 import {
+  fallenDebris,
+  soilMap,
+  pavingStone,
+  fern,
+  mushroom,
+  wildflower,
+} from "./garden-floor";
+import {
   clearance,
   understory,
   shrubCrown,
   weatheredRock,
 } from "./garden-understory";
 import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
-import { firTier, curvedBlade, bladeBend } from "./garden-botany";
+import { firTier, curvedBlade, bladeBend, singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 
@@ -21,7 +29,8 @@ function elevation(x: number, z: number) {
     (105 +
       52 * Math.sin(x / 170) +
       35 * Math.cos(z / 115) +
-      18 * Math.sin((z + x) / 64))
+      18 * Math.sin((z + x) / 64) +
+      7 * Math.sin(x / 38) * Math.cos(z / 46))
   );
 }
 
@@ -30,6 +39,7 @@ export function landscape(
   keep: Keep,
   random: () => number,
   foliageRandom: () => number,
+  detail: () => number,
   compact: boolean,
   curve: THREE.CatmullRomCurve3,
   lighting: ReturnType<typeof groundLighting>,
@@ -37,7 +47,7 @@ export function landscape(
     "ground" | "mount" | "mount2" | "grass" | "stone" | "shrub" | "boulder",
     Surface
   >,
-  trees: Footprint[],
+  trees: (Footprint & { litter: boolean })[],
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -68,19 +78,19 @@ export function landscape(
   // A small repeating grain breaks up the smooth moss between larger patches.
   const texels = new Uint8Array(128 * 128 * 4);
   for (let i = 0; i < texels.length; i += 4) {
-    const shade = 148 + Math.floor(random() * 108);
+    const shade = 214 + Math.floor(random() * 42);
     texels.set([shade, shade, shade, 255], i);
   }
   const grain = keep(new THREE.DataTexture(texels, 128, 128));
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-  grain.repeat.set(18, 18);
+  grain.repeat.set(30, 30);
   grain.magFilter = THREE.LinearFilter;
   grain.minFilter = THREE.LinearMipMapLinearFilter;
   grain.generateMipmaps = true;
   grain.needsUpdate = true;
-  tones.ground.map = grain;
+  tones.ground.roughnessMap = grain;
   tones.ground.bumpMap = grain;
-  tones.ground.bumpScale = 0.18;
+  tones.ground.bumpScale = 0.32;
   const soil = new THREE.Mesh(plane, tones.ground);
   soil.receiveShadow = true;
   scene.add(soil);
@@ -105,7 +115,7 @@ export function landscape(
       h: number,
       d: number,
       tilt = 0,
-      tint = 1,
+      tint: number | THREE.Color = 1,
       yaw = random() * 6.28,
       lean = 0,
     ) => {
@@ -114,7 +124,10 @@ export function landscape(
       dummy.rotation.set(lean, yaw, tilt, "YXZ");
       dummy.updateMatrix();
       mesh.setMatrixAt(mesh.count, dummy.matrix);
-      mesh.setColorAt(mesh.count, shade.setScalar(tint));
+      mesh.setColorAt(
+        mesh.count,
+        typeof tint === "number" ? shade.setScalar(tint) : tint,
+      );
       mesh.count++;
     };
   }
@@ -167,26 +180,68 @@ export function landscape(
       );
     }
   }
-  const stone = field(new THREE.DodecahedronGeometry(1, 1), tones.stone, 75);
+  tones.stone.vertexColors = true;
+  const stone = field(pavingStone(), tones.stone, 75);
+  const pebble = field(
+    new THREE.IcosahedronGeometry(1, 0),
+    tones.mount2,
+    75 * 6,
+  );
+  const stride = curve.getLength() / 74;
   const steps = curve.getSpacedPoints(74);
-  for (const point of steps) {
+  for (const [index, point] of steps.entries()) {
+    const tangent = curve.getTangentAt(index / 74);
+    const yaw = Math.atan2(tangent.x, tangent.z);
     const w = 19 + random() * 6;
-    const x = point.x + random() * 6 - 3,
-      z = point.z + random() * 6 - 3;
-    lighting.occlude(x, z, w * 1.65, 0.88);
-    stone(x, 0, z, w, 5, w * 0.87, 0, 0.73 + random() * 0.36);
+    const offset = (random() - random()) * 4;
+    const x = point.x + tangent.z * offset,
+      z = point.z - tangent.x * offset;
+    lighting.occlude(x, z, w * 1.48, 0.56);
+    stone(
+      x,
+      0,
+      z,
+      w * 1.16,
+      3.6 + detail() * 2,
+      stride * 0.51,
+      0,
+      0.67 + random() * 0.37,
+      yaw + (random() - 0.5) * 0.36,
+    );
+    for (let k = 0; k < 6; k++) {
+      const offset = (k % 2 ? 1 : -1) * (w + 4 + detail() * 14);
+      const along = (detail() - 0.5) * stride;
+      const size = 0.9 + detail() * 2.7;
+      pebble(
+        x + offset * tangent.z + along * tangent.x,
+        0,
+        z - offset * tangent.x + along * tangent.z,
+        size,
+        size * 0.59,
+        size * 0.85,
+        0,
+        0.75 + detail(),
+        detail() * 6.28,
+      );
+    }
   }
   const grass = field(curvedBlade(), tones.grass, maxTufts * 8);
-  const flower = field(
-    new THREE.IcosahedronGeometry(1),
-    keep(new THREE.MeshStandardMaterial({ color: 0xffedb1 })),
-    maxTufts,
+  const plants = keep(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    }),
   );
+  const flowers = [
+    field(wildflower(5), plants, maxTufts),
+    field(wildflower(10), plants, maxTufts),
+  ];
   const obstacles: Footprint[] = steps.map(({ x, z }) => ({
     x,
     z,
     radius: 32,
   }));
+  tones.ground.map = keep(soilMap(obstacles, trees, compact, detail));
   const items = understory(random, obstacles);
   tones.boulder.vertexColors = true;
   tones.boulder.flatShading = false;
@@ -201,6 +256,9 @@ export function landscape(
     items.length - rocks,
     true,
   );
+  const frond = field(fern(), plants, items.length);
+  const fungi = field(mushroom(), plants, items.length * 3);
+  const accents: Footprint[] = [];
   for (const item of items) {
     const { x, z, radius, height, tint, yaw, kind } = item;
     // Reserve even hidden footprints to avoid shifting distant grass on tree changes.
@@ -214,6 +272,38 @@ export function landscape(
     )
       continue;
     const stone = kind === "rock";
+    if (stone) {
+      const side = radius + 21;
+      const fx = x + Math.cos(yaw) * side,
+        fz = z + Math.sin(yaw) * side;
+      const conflicts = (o: Footprint) =>
+        (o.x - fx) ** 2 + (o.z - fz) ** 2 < (o.radius + 21) ** 2;
+      if (
+        !items.some((o) => o !== item && conflicts(o)) &&
+        !trees.some(conflicts) &&
+        !accents.some(conflicts)
+      ) {
+        accents.push({ x: fx, z: fz, radius: 21 });
+        frond(fx, elevation(fx, fz) - 1, fz, 19, 30, 19, 0, 1, yaw);
+        const groupSize = Math.floor((yaw * 2) / Math.PI);
+        for (let i = 0; i < groupSize; i++) {
+          const mx = fx - Math.cos(yaw) * 10 + Math.sin(yaw) * (i - 1) * 7;
+          const mz = fz - Math.sin(yaw) * 10 - Math.cos(yaw) * (i - 1) * 7;
+          const h = i === 1 ? 10 : 6;
+          fungi(
+            mx,
+            elevation(mx, mz) - 0.5,
+            mz,
+            h * 0.75,
+            h,
+            h * 0.75,
+            0,
+            1,
+            yaw,
+          );
+        }
+      }
+    }
     lighting.occlude(x, z, radius * 1.45, 0.91);
     const place = stone ? rock : shrub;
     place(
@@ -229,16 +319,78 @@ export function landscape(
     );
   }
   const tufts = sampleMeadow(random, obstacles);
+  const exclusions = [...trees, ...accents];
+  const litterCount = compact ? 12 : 26;
+  const leaf = field(singleLeaf(), plants, trees.length * litterCount);
+  const twig = field(
+    new THREE.CylinderGeometry(0.4, 1, 1, 5),
+    keep(new THREE.MeshStandardMaterial({ color: 0x684228 })),
+    trees.length * 3,
+  );
+  for (const tree of trees) {
+    if (!tree.litter) continue;
+    for (const { x, z, a, twig: isTwig } of fallenDebris(
+      tree,
+      obstacles,
+      litterCount,
+    )) {
+      const y = elevation(x, z) + 0.28;
+      if (isTwig) twig(x, y, z, 0.78, 17, 0.78, Math.PI / 2, 1, a * 2);
+      else {
+        const size = 6 + 3 * Math.cos(a);
+        leaf(
+          x,
+          y,
+          z,
+          size,
+          1.4,
+          size,
+          0,
+          new THREE.Color(Math.sin(a) > 0.3 ? 0xc55416 : 0xf39726),
+          a * 3,
+        );
+      }
+    }
+  }
+  const blades = compact ? 8 : 18;
+  const carpet = field(curvedBlade(), tones.grass, tufts.length * blades);
+  const hue = new THREE.Color();
+  const straw = new THREE.Color(1.43, 0.83, 0.44);
+  const fresh = new THREE.Color(0.77, 1.12, 0.72);
   // Mask after sampling so adding a tree cannot rearrange the rest of the meadow.
   for (const { x, z, radius } of tufts) {
-    const h = 10 + random() * 16;
+    const h = 9 + random() * 17;
     const tint = 0.68 + random() * 0.6;
     const start = random() * Math.PI * 2;
     const bloom = random() < 0.28;
-    const hidden = trees.some(
+    const hidden = exclusions.some(
       (tree) =>
         (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
     );
+    for (let k = 0; k < blades; k++) {
+      const angle = start + k * 2.4;
+      const r = 2 + 11 * Math.sqrt((k + 0.5) / blades);
+      const px = x + Math.cos(angle) * r,
+        pz = z + Math.sin(angle) * r;
+      const length = 2 + detail() * 5;
+      hue
+        .copy(fresh)
+        .lerp(straw, detail() ** 3)
+        .multiplyScalar(tint);
+      if (!hidden)
+        carpet(
+          px,
+          elevation(px, pz) - 1,
+          pz,
+          1,
+          length,
+          0.72,
+          0,
+          hue,
+          angle,
+          0.14,
+        );
+    }
     for (let b = 0; b < 8; b++) {
       const yaw = start + ((b + random() * 0.55) * 2 * Math.PI) / 8;
       const spread = 1 + random() * 2;
@@ -264,7 +416,19 @@ export function landscape(
         const tip = new THREE.Vector3(0, 1, bladeBend).applyMatrix4(
           dummy.matrix,
         );
-        flower(tip.x, tip.y, tip.z, 3, 2, 3, 0, 1, yaw);
+        const flower = flowers[start < 3 ? 0 : 1]!;
+        const size = start < 3 ? 5 : 4;
+        flower(
+          tip.x,
+          tip.y,
+          tip.z,
+          size,
+          size,
+          size,
+          0.28,
+          start < 3 ? new THREE.Color(1, 0.53, 0.34) : 1,
+          yaw,
+        );
       }
     }
   }
