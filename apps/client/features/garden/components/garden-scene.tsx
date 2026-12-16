@@ -62,7 +62,7 @@ const PALETTE = {
   light: {
     ground: "#eeffe6",
     stone: "#dbc39b",
-    mount: "#648a84",
+    mount: "#eff8ff",
     mount2: "#45645a",
     bark: "#957962",
     ink: "#2a2620",
@@ -84,7 +84,7 @@ const PALETTE = {
   dark: {
     ground: "#77989a",
     stone: "#879a9b",
-    mount: "#294458",
+    mount: "#385979",
     mount2: "#213f47",
     bark: "#a88c70",
     ink: "#100e0b",
@@ -469,6 +469,7 @@ export default function GardenScene({
       seeded(11),
       seeded(47),
       seeded(239),
+      seeded(831),
       canvas.clientWidth < 640,
       curve,
       lighting,

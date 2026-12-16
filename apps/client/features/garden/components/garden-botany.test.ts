@@ -1,12 +1,6 @@
 import { grow } from "@repo/garden-sim";
 import { describe, it, expect } from "vitest";
-import {
-  canopyTips,
-  firTier,
-  mapleSpray,
-  rootFlare,
-  timber,
-} from "./garden-botany";
+import { canopyTips, mapleSpray, rootFlare, timber } from "./garden-botany";
 
 describe("Garden visual geometry", () => {
   it("keeps the simulation unchanged and generates finite bark positions", () => {
@@ -25,7 +19,6 @@ describe("Garden visual geometry", () => {
     for (const shape of [
       bark!,
 
-      firTier(),
       mapleSpray(false),
       mapleSpray(true),
       rootFlare(),
