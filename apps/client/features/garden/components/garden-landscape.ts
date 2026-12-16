@@ -1,5 +1,12 @@
 import { wildlife } from "./garden-wildlife";
-import { pondSite, pondWater, bank, touchesPond } from "./garden-pond";
+import {
+  pondSite,
+  pondWater,
+  bank,
+  touchesPond,
+  lilyPad,
+  lilyPetal,
+} from "./garden-pond";
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
   fallenDebris,
@@ -295,7 +302,7 @@ export function landscape(
     ...posts,
     ...obstacles,
   ]);
-  const water = pond && pondWater(scene, pond, compact, keep);
+  const padSites: Footprint[] = [];
   const wet = (o: Footprint) => pond && touchesPond(pond, o);
   for (const tree of trees) {
     if (!tree.bedId) continue;
@@ -567,19 +574,26 @@ export function landscape(
   if (pond) {
     const stones = field(weatheredRock(), tones.boulder, 96, true);
     const reeds = field(meadowBlade(!compact), tones.blades, 360);
-    const padGeometry = new THREE.CircleGeometry(1, 22, 0.16, 6);
-    padGeometry.rotateX(-Math.PI / 2);
     const pads = field(
-      padGeometry,
+      lilyPad(),
       keep(
-        new THREE.MeshStandardMaterial({ color: 0x527f40, roughness: 0.55 }),
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.48,
+          side: THREE.DoubleSide,
+        }),
       ),
       18,
     );
     const petals = field(
-      new THREE.SphereGeometry(1, 9, 6),
-      keep(new THREE.MeshStandardMaterial({ color: 0xffbdd1 })),
-      36,
+      lilyPetal(),
+      keep(
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          side: THREE.DoubleSide,
+        }),
+      ),
+      54,
     );
     for (let i = 0; i < 96; i++) {
       const a = (i * Math.PI) / 48;
@@ -624,26 +638,35 @@ export function landscape(
       const r = pond.radius * (i % 2 ? 0.63 : 0.46);
       const x = pond.x + Math.cos(a) * r,
         z = pond.z + Math.sin(a) * r * 0.69;
-      const w = 6 + detail() * 5;
-      pads(x, 0.94, z, w, 1, w * 0.89, 0, 0.7 + detail() * 0.62, a);
+      const w = Math.min(
+        7 + detail() * 6,
+        pond.radius * (i % 2 ? 0.058 : 0.048),
+      );
+      padSites.push({ x, z, radius: w });
+      pads(x, 0.68, z, w, 1, w * 0.89, 0, 0.76 + detail() * 0.44, a + i * 2.4);
       if (i % 6 === 2)
-        for (let j = 0; j < 12; j++) {
-          const yaw = j * 2.4;
+        for (let j = 0; j < 18; j++) {
+          const yaw = j * 2.4 + a;
+          const inner = j / 17;
           petals(
-            x + Math.sin(yaw) * 2.4,
-            2.7,
-            z + Math.cos(yaw) * 2.4,
-            1.6,
-            1.4,
-            4.1,
+            x,
+            1.15,
+            z,
+            2.25 - inner * 0.84,
+            2.5,
+            8.4 - inner * 3.6,
             0,
-            0.76 + 0.02 * j,
+            new THREE.Color(0xffffff).lerp(
+              new THREE.Color(0xffb030),
+              inner ** 6,
+            ),
             yaw,
-            -0.25 - j * 0.065,
+            -0.12 - inner * 1.04,
           );
         }
     }
   }
+  const water = pond && pondWater(scene, pond, compact, keep, padSites);
   const animate = wildlife(scene, keep, blooms, perches, pond, compact);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
   return (distance: number, elapsed: number, dark: boolean) => {
