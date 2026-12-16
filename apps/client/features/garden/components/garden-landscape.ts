@@ -1,3 +1,4 @@
+import { pondSite, pondWater, bank, touchesPond } from "./garden-pond";
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
   fallenDebris,
@@ -60,6 +61,7 @@ export function landscape(
     | "boulder",
     Surface
   >,
+  posts: Footprint[],
   trees: GardenPlot[],
 ) {
   const plane = keep(
@@ -282,6 +284,13 @@ export function landscape(
     z,
     radius: 32,
   }));
+  const pond = pondSite([
+    ...trees.map((t) => ({ ...t, radius: Math.max(t.radius, 80) })),
+    ...posts,
+    ...obstacles,
+  ]);
+  const water = pond && pondWater(scene, pond, compact, keep);
+  const wet = (o: Footprint) => pond && touchesPond(pond, o);
   for (const tree of trees) {
     if (!tree.bedId) continue;
     for (let i = 0; i < 36; i++) {
@@ -332,6 +341,7 @@ export function landscape(
     const { x, z, radius, height, tint, yaw, kind } = item;
     // Reserve even hidden footprints to avoid shifting distant grass on tree changes.
     obstacles.push(item);
+    if (wet(item)) continue;
     if (
       trees.some(
         (t) =>
@@ -348,6 +358,7 @@ export function landscape(
       const conflicts = (o: Footprint) =>
         (o.x - fx) ** 2 + (o.z - fz) ** 2 < (o.radius + 21) ** 2;
       if (
+        !wet({ x: fx, z: fz, radius: 21 }) &&
         !items.some((o) => o !== item && conflicts(o)) &&
         !trees.some(conflicts) &&
         !accents.some(conflicts)
@@ -432,10 +443,12 @@ export function landscape(
     const tint = 0.68 + random() * 0.6;
     const start = random() * Math.PI * 2;
     const bloom = random() < 0.33;
-    const hidden = exclusions.some(
-      (tree) =>
-        (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
-    );
+    const hidden =
+      wet({ x, z, radius }) ||
+      exclusions.some(
+        (tree) =>
+          (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
+      );
     for (let k = 0; k < blades; k++) {
       const angle = start + k * 2.4;
       const r = 2 + 11 * Math.sqrt((k + 0.5) / blades);
@@ -498,8 +511,89 @@ export function landscape(
       );
     }
   }
+  if (pond) {
+    const stones = field(weatheredRock(), tones.boulder, 96, true);
+    const reeds = field(meadowBlade(!compact), tones.blades, 360);
+    const padGeometry = new THREE.CircleGeometry(1, 22, 0.16, 6);
+    padGeometry.rotateX(-Math.PI / 2);
+    const pads = field(
+      padGeometry,
+      keep(
+        new THREE.MeshStandardMaterial({ color: 0x527f40, roughness: 0.55 }),
+      ),
+      18,
+    );
+    const petals = field(
+      new THREE.SphereGeometry(1, 9, 6),
+      keep(new THREE.MeshStandardMaterial({ color: 0xffbdd1 })),
+      36,
+    );
+    for (let i = 0; i < 96; i++) {
+      const a = (i * Math.PI) / 48;
+      const r = pond.radius * bank(a);
+      const x = pond.x + Math.cos(a) * r,
+        z = pond.z + Math.sin(a) * r * 0.69;
+      const w = 4 + detail() * 9;
+      if (detail() < 0.77) {
+        stones(
+          x,
+          -1,
+          z,
+          w,
+          w * (0.36 + detail() * 0.61),
+          w * 0.78,
+          0,
+          0.7 + detail() * 0.6,
+          a,
+        );
+        lighting.occlude(x, z, w * 1.45, 0.86);
+      }
+      if (i % 16 < 5) {
+        for (let j = 0; j < 12; j++) {
+          const yaw = detail() * Math.PI * 2;
+          reeds(
+            x + Math.cos(yaw) * 8,
+            -1,
+            z + Math.sin(yaw) * 8,
+            1.4,
+            14 + detail() * 28,
+            2,
+            0,
+            0.68 + detail() * 0.6,
+            yaw,
+            0.15 + detail() * 0.36,
+          );
+        }
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = Math.floor(i / 6) * 2.15 + 0.52 + (i % 6) * 0.17;
+      const r = pond.radius * (i % 2 ? 0.63 : 0.46);
+      const x = pond.x + Math.cos(a) * r,
+        z = pond.z + Math.sin(a) * r * 0.69;
+      const w = 6 + detail() * 5;
+      pads(x, 0.94, z, w, 1, w * 0.89, 0, 0.7 + detail() * 0.62, a);
+      if (i % 6 === 2)
+        for (let j = 0; j < 12; j++) {
+          const yaw = j * 2.4;
+          petals(
+            x + Math.sin(yaw) * 2.4,
+            2.7,
+            z + Math.cos(yaw) * 2.4,
+            1.6,
+            1.4,
+            4.1,
+            0,
+            0.76 + 0.02 * j,
+            yaw,
+            -0.25 - j * 0.065,
+          );
+        }
+    }
+  }
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (distance: number) => {
+  return (distance: number, phase: number, dark: boolean) => {
+    if (water) water(phase, dark);
     for (const { mesh, near, far } of detailMeshes) {
       mesh.geometry =
         distance < (mesh.geometry === near ? 900 : 800) ? near : far;

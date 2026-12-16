@@ -463,6 +463,18 @@ export default function GardenScene({
       }
     }
 
+    const posts = path.lanterns.flatMap((spot) => {
+      const center = curve.getPointAt(spot.t);
+      const tangent = curve.getTangentAt(spot.t);
+      center.addScaledVector(
+        new THREE.Vector3(-tangent.z, 0, tangent.x),
+        spot.side * (spot.lanterns.length > 1 ? 70 : 40),
+      );
+      return spot.lanterns.map(({ lantern, dx, dz }) => ({
+        lantern,
+        position: center.clone().add(new THREE.Vector3(dx, 0, dz)),
+      }));
+    });
     const updateMeadowDetail = landscape(
       scene,
       keep,
@@ -474,6 +486,11 @@ export default function GardenScene({
       curve,
       lighting,
       materials,
+      posts.map(({ position }) => ({
+        x: position.x,
+        z: position.z,
+        radius: 52,
+      })),
       placed.map(({ tree, position }) => ({
         x: position.x,
         z: position.z,
@@ -613,97 +630,85 @@ export default function GardenScene({
     }[] = [];
     lanternRingGeometry.rotateX(-Math.PI / 2);
     const glow = lanternGlow(keep);
-    for (const spot of path.lanterns) {
-      const point = curve.getPointAt(spot.t);
-      const tangent = curve.getTangentAt(spot.t);
-      const center = point
-        .clone()
-        .add(
-          new THREE.Vector3(-tangent.z, 0, tangent.x).multiplyScalar(
-            spot.side * (spot.lanterns.length > 1 ? 70 : 40),
+    for (const { lantern, position } of posts) {
+      const group = new THREE.Group();
+      group.position.copy(position);
+      group.add(new THREE.Mesh(postGeometry, materials.bark));
+      const lit = lanternLit(lantern, today);
+      lighting.occlude(position.x, position.z, 22, 0.76);
+      let paperMaterial = materials.paper;
+      if (lit > 0) {
+        lighting.illuminate(position.x, position.z, lit);
+        paperMaterial = keep(
+          new THREE.MeshStandardMaterial({ flatShading: true }),
+        );
+        paperMaterial.side = THREE.DoubleSide;
+        paperMaterial.roughness = 0.94;
+        paperMaterial.map = paperMap;
+        paperMaterial.emissiveMap = paperMap;
+        paperMaterial.emissive.set(0xffad40);
+        paperMaterial.emissiveIntensity = lit * 1.75;
+        const aura = new THREE.Sprite(glow);
+        aura.position.y = 56;
+        aura.scale.setScalar(48 + lit * 45);
+        group.add(aura);
+        litPapers.push({
+          material: paperMaterial,
+          lit,
+          offset: hashSeed(lantern.id) % 37,
+          aura,
+        });
+      }
+      const paper = new THREE.Mesh(paperGeometry, paperMaterial);
+      paper.position.y = 56;
+      group.add(paper);
+      const frame = new THREE.InstancedMesh(frameGeometry, materials.bark, 4);
+      for (let i = 0; i < 4; i++)
+        frame.setMatrixAt(
+          i,
+          new THREE.Matrix4().makeTranslation(
+            i % 2 ? 8 : -8,
+            56,
+            i < 2 ? 8 : -8,
           ),
         );
-      for (const { lantern, dx, dz } of spot.lanterns) {
-        const position = center.clone().add(new THREE.Vector3(dx, 0, dz));
-        const group = new THREE.Group();
-        group.position.copy(position);
-        group.add(new THREE.Mesh(postGeometry, materials.bark));
-        const lit = lanternLit(lantern, today);
-        lighting.occlude(position.x, position.z, 22, 0.76);
-        let paperMaterial = materials.paper;
-        if (lit > 0) {
-          lighting.illuminate(position.x, position.z, lit);
-          paperMaterial = keep(
-            new THREE.MeshStandardMaterial({ flatShading: true }),
-          );
-          paperMaterial.side = THREE.DoubleSide;
-          paperMaterial.roughness = 0.94;
-          paperMaterial.map = paperMap;
-          paperMaterial.emissiveMap = paperMap;
-          paperMaterial.emissive.set(0xffad40);
-          paperMaterial.emissiveIntensity = lit * 1.75;
-          const aura = new THREE.Sprite(glow);
-          aura.position.y = 56;
-          aura.scale.setScalar(48 + lit * 45);
-          group.add(aura);
-          litPapers.push({
-            material: paperMaterial,
-            lit,
-            offset: hashSeed(lantern.id) % 37,
-            aura,
-          });
-        }
-        const paper = new THREE.Mesh(paperGeometry, paperMaterial);
-        paper.position.y = 56;
-        group.add(paper);
-        const frame = new THREE.InstancedMesh(frameGeometry, materials.bark, 4);
-        for (let i = 0; i < 4; i++)
-          frame.setMatrixAt(
-            i,
-            new THREE.Matrix4().makeTranslation(
-              i % 2 ? 8 : -8,
-              56,
-              i < 2 ? 8 : -8,
-            ),
-          );
-        group.add(frame);
-        const cap = new THREE.Mesh(capGeometry, materials.ink);
-        cap.position.y = 69;
-        cap.rotation.y = Math.PI / 4;
-        group.add(cap);
-        cap.castShadow = true;
-        const sill = new THREE.Mesh(capGeometry, materials.bark);
-        sill.rotation.set(Math.PI, Math.PI / 4, 0);
-        sill.scale.set(1, 0.35, 1);
-        sill.position.y = 46;
-        group.add(sill);
-        if (lantern.precision === "MONTH" || lantern.precision === "YEAR") {
-          const halo = new THREE.Mesh(haloGeometry, materials.halo);
-          const radius = lantern.precision === "YEAR" ? 52 : 34;
-          halo.scale.set(radius, 1, radius);
-          halo.position.y = 0.8;
-          group.add(halo);
-        }
-        scene.add(group);
-
-        const ring = new THREE.Mesh(lanternRingGeometry, ringMaterial);
-        ring.position.set(position.x, 1.5, position.z);
-        ring.visible = false;
-        scene.add(ring);
-        rings.set(lantern.id, ring);
-
-        const hit = new THREE.Mesh(lanternHitGeometry, hitMaterial);
-        hit.position.set(position.x, 48, position.z);
-        hit.userData.id = lantern.id;
-        scene.add(hit);
-        hits.push(hit);
-
-        addTag(
-          lantern.id,
-          lanternDate(lantern),
-          new THREE.Vector3(position.x, -14, position.z + 24),
-        );
+      group.add(frame);
+      const cap = new THREE.Mesh(capGeometry, materials.ink);
+      cap.position.y = 69;
+      cap.rotation.y = Math.PI / 4;
+      group.add(cap);
+      cap.castShadow = true;
+      const sill = new THREE.Mesh(capGeometry, materials.bark);
+      sill.rotation.set(Math.PI, Math.PI / 4, 0);
+      sill.scale.set(1, 0.35, 1);
+      sill.position.y = 46;
+      group.add(sill);
+      if (lantern.precision === "MONTH" || lantern.precision === "YEAR") {
+        const halo = new THREE.Mesh(haloGeometry, materials.halo);
+        const radius = lantern.precision === "YEAR" ? 52 : 34;
+        halo.scale.set(radius, 1, radius);
+        halo.position.y = 0.8;
+        group.add(halo);
       }
+      scene.add(group);
+
+      const ring = new THREE.Mesh(lanternRingGeometry, ringMaterial);
+      ring.position.set(position.x, 1.5, position.z);
+      ring.visible = false;
+      scene.add(ring);
+      rings.set(lantern.id, ring);
+
+      const hit = new THREE.Mesh(lanternHitGeometry, hitMaterial);
+      hit.position.set(position.x, 48, position.z);
+      hit.userData.id = lantern.id;
+      scene.add(hit);
+      hits.push(hit);
+
+      addTag(
+        lantern.id,
+        lanternDate(lantern),
+        new THREE.Vector3(position.x, -14, position.z + 24),
+      );
     }
 
     const updateAir = gardenAir(
@@ -823,7 +828,7 @@ export default function GardenScene({
           scene.fog.near = 1100 + light * 400 + retreat;
           scene.fog.far = 3150 + light * 850 + retreat;
         }
-        updateMeadowDetail(controls.getDistance());
+
         const phase = canMove()
           ? Math.min(1, (performance.now() - gustStart) / gustDuration)
           : 1;
@@ -835,6 +840,7 @@ export default function GardenScene({
           material.emissiveIntensity = lit * 1.75 * pulse;
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
+        updateMeadowDetail(controls.getDistance(), breeze.value, isDark());
         updateAir(breeze.value, isDark(), canvas.height, cycle);
         window.clearTimeout(timer);
         if (phase < 1)
