@@ -37,6 +37,16 @@ export function bank(a: number) {
   );
 }
 
+// Coordinates are relative to the pond radius, before the shoreline distortion.
+export function swim(phase: number, index: number, pose: THREE.Vector4) {
+  const a = phase * Math.PI * 2 + index * 2.1;
+  const r = 0.24 + index * 0.083;
+  const x = r * Math.cos(a),
+    y = 0.57 * r * Math.sin(a);
+  const heading = Math.atan2(0.57 * Math.cos(a), -Math.sin(a));
+  return pose.set(x, y, Math.cos(heading), Math.sin(heading));
+}
+
 const waterShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -44,14 +54,19 @@ const waterShader = {
     textureMatrix: { value: null },
     night: { value: false },
     phase: { value: 0 },
+    fish: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
+    pondRadius: { value: 1 },
   },
   vertexShader: `
  uniform mat4 textureMatrix;
+ uniform float pondRadius;
+ varying vec2 pondPoint;
  varying vec4 mirror;
  varying vec2 local;
  varying vec3 eye;
  void main(){
  mirror=textureMatrix*vec4(position,1.);
+ pondPoint=position.xy/pondRadius;
  local=uv*2.-1.;
  eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -60,6 +75,8 @@ const waterShader = {
  uniform sampler2D tDiffuse;
  uniform bool night;
  uniform float phase;
+ varying vec2 pondPoint;
+ uniform vec4 fish[3];
  varying vec4 mirror;
  varying vec2 local;
  varying vec3 eye;
@@ -74,6 +91,21 @@ const waterShader = {
  vec3 reflected=texture2D(tDiffuse,clamp(sampleUV,.001,.999)).rgb;
  float edge=smoothstep(.56,1.,length(local));
  vec3 water=mix(vec3(.008,.076,.081),vec3(.114,.245,.147),edge);
+ // Koi lie below the surface highlights. Refract them with the same wave normals.
+ for(int i=0;i<3;i++){
+ vec4 pose=fish[i];
+ vec2 d=pondPoint+tilt*.003-pose.xy;
+ vec2 q=vec2(dot(d,pose.zw),dot(d,vec2(-pose.w,pose.z)))*11.;
+ if(dot(q,q)<3.){
+ float bend=sin(9.*t+float(i)+q.x*2.)*.18;
+ q.y+=bend*smoothstep(.0,1.1,-q.x);
+ float body=length(q*vec2(1.18,3.6));
+ float tail=max(abs(q.x+1.)*3.2,abs(q.y)*4.8+1.75*(q.x+1.));
+ float shape=min(body,tail);
+ vec3 pigment=mix(vec3(.85,.19,.024),vec3(.93,.82,.61),smoothstep(.1,.25,sin(q.x*8.+float(i))+q.y*4.));
+ water=mix(water,pigment*(1.-.32*abs(q.y)),.74*(1.-smoothstep(.78,1.08,shape)));
+ }
+ }
  if(night)water*=vec3(.13,.21,.34);
  vec3 viewDir=normalize(eye);
  float fresnel=pow(1.-clamp(viewDir.y,0.,1.),3.);
@@ -121,6 +153,8 @@ export function pondWater(
   pond.position.set(site.x, 0.35, site.z);
   scene.add(pond);
   const uniforms = (pond.material as THREE.ShaderMaterial).uniforms;
+  uniforms.pondRadius!.value = site.radius;
+  const fish = uniforms.fish!.value as THREE.Vector4[];
   const capture = pond.onBeforeRender.bind(pond);
   const last = new THREE.Matrix4();
   const projection = new THREE.Matrix4();
@@ -132,6 +166,7 @@ export function pondWater(
       projection.equals(camera.projectionMatrix)
     )
       return;
+    pond.getReflectionCamera(camera).layers.disable(1);
     capture(renderer, world, camera, ...args);
     last.copy(camera.matrixWorld);
     projection.copy(camera.projectionMatrix);
@@ -141,5 +176,6 @@ export function pondWater(
     dirty ||= uniforms.night!.value !== dark;
     uniforms.night!.value = dark;
     uniforms.phase!.value = phase;
+    fish.forEach((pose, i) => swim(phase, i, pose));
   };
 }
