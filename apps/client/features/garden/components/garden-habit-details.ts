@@ -98,6 +98,7 @@ export function vinePath(level: number, base: number, angle: number) {
 
 // Two opening leaves share a midrib fold and meet the growing tip at the origin.
 export function seedlingLeaves() {
+  const uv: number[] = [];
   const positions: number[] = [],
     indices: number[] = [],
     colors: number[] = [];
@@ -113,6 +114,7 @@ export function seedlingLeaves() {
           j * width,
         );
         colors.push(0.68 + 0.31 * t, 0.84 + 0.16 * t, 0.56 + 0.19 * t);
+        uv.push(0.5 + j * width, t);
       }
       if (i === 0) continue;
       for (const k of [base, base + 1]) {
@@ -126,6 +128,7 @@ export function seedlingLeaves() {
     "position",
     new THREE.Float32BufferAttribute(positions, 3),
   );
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
