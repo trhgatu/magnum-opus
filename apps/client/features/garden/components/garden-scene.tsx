@@ -24,6 +24,7 @@ import {
   canopyTips,
   rootFlare,
   mapleSpray,
+  mapleVeins,
   timber,
   timberRadius,
   mineralMap,
@@ -67,12 +68,14 @@ const PALETTE = {
     mount: "#eff8ff",
     mount2: "#45645a",
     bark: "#957962",
+    timber: "#946c50",
     ink: "#2a2620",
     ember: "#b5532a",
     grass: "#7d9c45",
     blades: "#91b951",
     flowers: "#fffdf4",
     shrub: "#ffffed",
+    sprout: "#ffffed",
     boulder: "#eee8df",
     soil: "#a8977a",
     stake: "#c9a86a",
@@ -89,12 +92,14 @@ const PALETTE = {
     mount: "#385979",
     mount2: "#213f47",
     bark: "#a88c70",
+    timber: "#aa8565",
     ink: "#100e0b",
     ember: "#e07a4a",
     grass: "#417566",
     blades: "#417566",
     flowers: "#96bbd9",
     shrub: "#83a8ac",
+    sprout: "#83a8ac",
     boulder: "#7490aa",
     soil: "#4d4436",
     stake: "#a88a52",
@@ -346,6 +351,10 @@ export default function GardenScene({
     materials.bark.flatShading = false;
     materials.bark.bumpMap = materials.bark.map;
     materials.bark.bumpScale = 0.23;
+    materials.timber.map = materials.timber.bumpMap = materials.bark.map;
+    materials.timber.bumpScale = 0.38;
+    materials.timber.flatShading = false;
+    materials.timber.roughness = 0.94;
     materials.stake.map = materials.bark.map;
     materials.soil.map = minerals;
     materials.soil.flatShading = false;
@@ -354,7 +363,12 @@ export default function GardenScene({
     materials.ember.map = materials.bark.map;
     materials.ember.flatShading = false;
     const rootGeometry = keep(rootFlare());
+    const veins = keep(mapleVeins());
+    materials.sprout.vertexColors = true;
+    materials.sprout.side = THREE.DoubleSide;
+    materials.sprout.flatShading = false;
     for (const leaf of [materials.leaf, materials.leaf2, materials.fade]) {
+      leaf.map = veins;
       leaf.vertexColors = true;
       leaf.flatShading = false;
       leaf.side = THREE.DoubleSide;
@@ -731,6 +745,9 @@ export default function GardenScene({
     const breeze = { value: 0 };
     const depths = new Map<THREE.Material, THREE.MeshDepthMaterial>();
     for (const material of [
+      materials.timber,
+      materials.ember,
+      materials.sprout,
       materials.leaf,
       materials.leaf2,
       materials.fade,
@@ -741,47 +758,85 @@ export default function GardenScene({
     ]) {
       const grass = material === materials.blades;
       const botanical = grass || material === materials.flowers;
-      const sway = grass
-        ? "position.y*position.y*.83"
-        : material === materials.flowers
-          ? "max(position.y,0.)*max(position.y,0.)*.046"
-          : material === materials.shrub
-            ? "position.y*.046"
-            : material === materials.grass
-              ? "max(position.y,0.)*.48"
-              : "length(position)*.13";
+      const wood =
+        material === materials.timber || material === materials.ember;
+      const canopy =
+        material === materials.sprout ||
+        material === materials.leaf ||
+        material === materials.leaf2 ||
+        material === materials.fade;
+      const sway = wood
+        ? "0."
+        : grass
+          ? "position.y*position.y*.83"
+          : material === materials.flowers
+            ? "max(position.y,0.)*max(position.y,0.)*.046"
+            : material === materials.shrub
+              ? "position.y*.046"
+              : material === materials.grass
+                ? "max(position.y,0.)*.48"
+                : "length(position)*.105";
       const deform = (source: string) =>
         "uniform float gardenBreeze;\n" +
         source.replace(
           "#include <begin_vertex>",
           `
  #include <begin_vertex>
+ ${
+   wood
+     ? ""
+     : `
  #ifdef USE_INSTANCING
  float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
  ${botanical ? "offset+=.55*instanceMatrix[0].x/max(.01,length(instanceMatrix[0].xyz))-.01*length(instanceMatrix[1].xyz);" : ""}
  float wave=sin(offset+gardenBreeze*18.849556)+.33*sin(offset*.47+gardenBreeze*31.415927);
  transformed.x+=wave*${sway}*(.18+.82*pow(abs(sin(gardenBreeze*3.141593)),2.));
  #endif
+ `
+ }
+ ${
+   wood || canopy
+     ? `
+ // Evaluate in world space so adjacent branches and batched leaf bases
+ // agree at their joint even when the instance scales differ.
+ mat4 treeFrame=modelMatrix;
+ #ifdef USE_INSTANCING
+ treeFrame=modelMatrix*instanceMatrix;
+ #endif
+ vec3 treePoint=(treeFrame*vec4(position,1.)).xyz;
+ float flex=smoothstep(8.,215.,treePoint.y);
+ float drift=sin(dot(treePoint.xz,vec2(.008,.005))+gardenBreeze*6.283185-treePoint.y*.009);
+ vec3 delta=vec3(1.,0.,.32)*flex*drift*(.48+2.6*sin(gardenBreeze*3.141593));
+ float bow=smoothstep(9.,50.,treePoint.y)*(1.-smoothstep(50.,106.,treePoint.y));
+ float bearing=dot(treePoint.xz,vec2(.009,-.007));
+ delta.xz+=4.5*bow*vec2(cos(bearing),sin(bearing));
+ mat3 basis=mat3(treeFrame);
+ vec3 scales=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+ transformed+=(delta*basis)/max(scales,vec3(.00001));
+ `
+     : ""
+ }
  `,
         );
       material.customProgramCacheKey = () => sway;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
+        if (material === materials.timber) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <roughnessmap_fragment>",
+            `#include <roughnessmap_fragment>
+             roughnessFactor *= 1. - .3 * smoothstep(.16,.78,sampledDiffuseColor.g);`,
+          );
+        }
         // A little light passes through the back of thin leaves when facing the sun.
-        if (
-          botanical ||
-          material === materials.leaf ||
-          material === materials.leaf2 ||
-          material === materials.fade ||
-          material === materials.shrub
-        )
+        if (botanical || canopy || material === materials.shrub)
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `
  #if NUM_DIR_LIGHTS > 0
  float back=max(0.,-dot(normal,directionalLights[0].direction));
  float rim=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),3.);
- outgoingLight+=diffuseColor.rgb*directionalLights[0].color*back*(.05+.13*rim);
+ outgoingLight+=diffuseColor.rgb*directionalLights[0].color*back*${canopy ? "vec3(1.,.85,.52)*(.09+.27*rim)" : "(.05+.13*rim)"};
  #endif
  #include <opaque_fragment>
  `,
@@ -789,12 +844,7 @@ export default function GardenScene({
 
         shader.vertexShader = deform(shader.vertexShader);
       };
-      if (
-        material === materials.leaf ||
-        material === materials.leaf2 ||
-        material === materials.fade ||
-        material === materials.shrub
-      ) {
+      if (wood || canopy || material === materials.shrub) {
         depths.set(material, movingShadow(keep, breeze, deform, sway));
       }
     }
@@ -809,6 +859,7 @@ export default function GardenScene({
     lighting.bindReceiver(materials.blades);
     lighting.bindReceiver(materials.flowers);
     const nearby = [
+      materials.timber,
       materials.bark,
       materials.boulder,
       materials.shrub,
@@ -1074,12 +1125,12 @@ function addTree(
 
   const branches = new THREE.InstancedMesh(
     kit.branchGeometry,
-    kit.materials.bark,
+    kit.materials.timber,
     nodes.length - 1,
   );
   const wood = timber(nodes);
   if (wood) {
-    const trunk = new THREE.Mesh(kit.keep(wood), kit.materials.bark);
+    const trunk = new THREE.Mesh(kit.keep(wood), kit.materials.timber);
     trunk.scale.setScalar(scale);
     group.add(trunk);
   }
@@ -1104,7 +1155,8 @@ function addTree(
   branches.scale.setScalar(scale);
   group.add(branches);
   if (grown.species !== "thorn-bush") {
-    const roots = new THREE.Mesh(kit.rootGeometry, kit.materials.bark);
+    const roots = new THREE.Mesh(kit.rootGeometry, kit.materials.timber);
+    roots.rotation.y = seeded(hashSeed(tree.id + ":roots"))() * Math.PI * 2;
     roots.scale.setScalar(nodes[1]!.radius * scale);
     group.add(roots);
   }
@@ -1119,7 +1171,7 @@ function addTree(
       faded
         ? kit.materials.fade
         : young
-          ? kit.materials.shrub
+          ? kit.materials.sprout
           : kit.materials.leaf,
       tips.length,
     ),
@@ -1128,7 +1180,7 @@ function addTree(
       faded
         ? kit.materials.fade
         : young
-          ? kit.materials.shrub
+          ? kit.materials.sprout
           : kit.materials.leaf2,
       tips.length,
     ),
@@ -1139,9 +1191,17 @@ function addTree(
   tips.forEach((node) => {
     const exposure = THREE.MathUtils.clamp(node.y / height, 0, 1);
     const which = random() < 0.16 + 0.63 * exposure ? 0 : 1;
-    euler.set(random() * 0.7 - 0.35, random() * 6.28, random() * 0.7 - 0.35);
+    const parent = nodes[node.parent] ?? node;
+    const heading = Math.atan2(node.x - parent.x, node.z - parent.z);
+    euler.set(
+      random() * 0.7 - 0.35,
+      heading + (random() - 0.5) * 2.4,
+      random() * 0.7 - 0.35,
+    );
     rotation.setFromEuler(euler);
-    const size = leafSize + random() * 3.5;
+    const size =
+      (leafSize + random() * 3.5) *
+      (young ? 1 : 0.76 + 0.22 * exposure + 0.12 * Math.sin(heading * 3));
     matrix.compose(
       new THREE.Vector3(node.x, node.y, node.z),
       rotation,
@@ -1178,7 +1238,7 @@ function addTree(
   if (grown.knots.length > 0) {
     const knots = new THREE.InstancedMesh(
       kit.knotGeometry,
-      kit.materials.bark,
+      kit.materials.timber,
       grown.knots.length,
     );
     grown.knots.forEach((nodeIndex, i) => {
@@ -1223,7 +1283,7 @@ function addTree(
   if (grown.species === "thorn-bush") {
     const thorns = new THREE.InstancedMesh(
       kit.bladeGeometry,
-      kit.materials.bark,
+      kit.materials.timber,
       Math.max(1, Math.floor(nodes.length / 3)),
     );
     let count = 0;

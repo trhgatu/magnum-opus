@@ -51,6 +51,9 @@ describe("habit details", () => {
   });
   it("anchors the opening leaves on the stem", () => {
     const leaves = seedlingLeaves();
+    expect(leaves.getAttribute("uv").count).toBe(
+      leaves.getAttribute("position").count,
+    );
     leaves.computeBoundingBox();
     expect(leaves.boundingBox!.min.x).toBe(-1);
     expect(leaves.boundingBox!.max.x).toBe(1);
