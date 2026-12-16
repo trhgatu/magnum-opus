@@ -87,8 +87,7 @@ const waterShader = {
  float rings=length(p-vec2(-.24,.07));
  float wave=sin(108.*rings-t*5.)*exp(-rings*6.)*sin(t*.5);
  vec2 tilt=vec2(sin(p.y*70.+p.x*11.+t)+wave,swell+wave*2.);
- vec2 sampleUV=mirror.xy/mirror.w+tilt*vec2(.002,.005);
- vec3 reflected=texture2D(tDiffuse,clamp(sampleUV,.001,.999)).rgb;
+ vec2 wake=vec2(0.);
  float edge=smoothstep(.56,1.,length(local));
  vec3 water=mix(vec3(.008,.076,.081),vec3(.114,.245,.147),edge);
  // Koi lie below the surface highlights. Refract them with the same wave normals.
@@ -96,6 +95,11 @@ const waterShader = {
  vec4 pose=fish[i];
  vec2 d=pondPoint+tilt*.003-pose.xy;
  vec2 q=vec2(dot(d,pose.zw),dot(d,vec2(-pose.w,pose.z)))*11.;
+ if(q.x<0. && q.x>-3. && abs(q.y)<1.6){
+ float ridge=abs(q.y)+.42*q.x;
+ float amp=smoothstep(-3.,-.9,q.x)*smoothstep(0.,.8,-q.x)*(1.-smoothstep(.0,.45,abs(ridge)));
+ wake+=amp*sin(14.*ridge+4.*t)*mat2(pose.zw,-pose.w,pose.z)*vec2(.42,sign(q.y));
+ }
  if(dot(q,q)<3.){
  float bend=sin(9.*t+float(i)+q.x*2.)*.18;
  q.y+=bend*smoothstep(.0,1.1,-q.x);
@@ -106,6 +110,9 @@ const waterShader = {
  water=mix(water,pigment*(1.-.32*abs(q.y)),.74*(1.-smoothstep(.78,1.08,shape)));
  }
  }
+ tilt+=wake;
+ vec2 sampleUV=mirror.xy/mirror.w+tilt*vec2(.002,.005);
+ vec3 reflected=texture2D(tDiffuse,clamp(sampleUV,.001,.999)).rgb;
  if(night)water*=vec3(.13,.21,.34);
  vec3 viewDir=normalize(eye);
  float fresnel=pow(1.-clamp(viewDir.y,0.,1.),3.);
