@@ -77,7 +77,8 @@ export function sunHaze(
  float jitter=interleavedGradientNoise(gl_FragCoord.xy);
  for(int i=0;i<6;i++){
  vec3 probe=foot+stepUV*((float(i)+jitter)/6.);
- haze+=texture(directionalShadowMap[0],probe);
+ // Denser mist near the ground, thinning toward the canopy.
+ haze+=texture(directionalShadowMap[0],probe)*(1.5-(float(i)+jitter)/6.);
  }
  float fade=1.-smoothstep(.39,.50,max(abs(foot.x-.5),abs(foot.y-.5)));
  outgoingLight+=vec3(1.,.79,.44)*gardenHaze*fade*haze/6.*(.09+pow(facing,3.))*span/175.;
@@ -124,8 +125,10 @@ export function groundLighting(
     const r = (radius / terrainWidth) * size;
     const gradient = ctx.createRadialGradient(u, v, 0, u, v, r);
     gradient.addColorStop(0, color);
-    if (color === "black") gradient.addColorStop(0.32, color);
-    else gradient.addColorStop(0.48, "rgba(255,255,255,.30)");
+    if (color === "black") {
+      gradient.addColorStop(0.18, color);
+      gradient.addColorStop(0.55, "rgba(0,0,0,.38)");
+    } else gradient.addColorStop(0.48, "rgba(255,255,255,.30)");
     gradient.addColorStop(1, "transparent");
     ctx.globalAlpha = strength;
     ctx.fillStyle = gradient;
@@ -169,7 +172,14 @@ export function groundLighting(
       };
     },
     occlude(x: number, z: number, radius: number, strength: number) {
-      spot(shade.context, x, z, radius, "black", strength);
+      spot(
+        shade.context,
+        x,
+        z,
+        radius * 1.18,
+        "black",
+        Math.min(1, strength * 1.2),
+      );
     },
     illuminate(x: number, z: number, lit: number) {
       spot(warmth.context, x, z, 190, "white", lit * 0.21);

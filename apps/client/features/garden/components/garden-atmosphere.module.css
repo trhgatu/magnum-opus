@@ -21,6 +21,8 @@
       transparent 40deg,
       #fff7ba22 48deg,
       transparent 52deg,
+      #fffac026 58deg,
+      transparent 60deg,
       #fffac030 62deg,
       transparent 64deg,
       #fff6c11c 70deg,
@@ -29,6 +31,17 @@
       transparent 115deg
     );
   mask-image: linear-gradient(#000, transparent 92%);
+}
+.air::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 64% 15% at 12% 32%, #fff3cc21, transparent),
+    radial-gradient(ellipse 50% 12% at 92% 27%, #d9f4ed20, transparent);
+}
+:global(.dark) .air::after {
+  opacity: 0.35;
 }
 :global(.dark) .air::before {
   display: none;

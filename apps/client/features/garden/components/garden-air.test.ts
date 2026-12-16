@@ -48,6 +48,14 @@ describe("garden air", () => {
       expect(leaves.instanceMatrix.array).not.toEqual(first);
       update(0, false, 520, 1);
       expect(leaves.visible).toBe(false);
+      const positions = lights.geometry.getAttribute("position");
+      const rest = positions.getX(0);
+      update(0.5, false, 520, 1);
+      const drift = positions.getX(0);
+      update(0.5, true, 520, 1);
+      expect(drift).toBeGreaterThan(positions.getX(0));
+      update(1, false, 520, 1);
+      expect(positions.getX(0)).toBeCloseTo(rest);
     },
   );
 });

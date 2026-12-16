@@ -134,7 +134,7 @@ export function gardenAir(
       const t = phase * Math.PI * 2;
       positions.setXYZ(
         i,
-        x + 24 * Math.cos(t + seed),
+        x + 24 * Math.cos(t + seed) + (dark ? 0 : 46 * envelope * envelope),
         y * (dark ? 1 : 2.3) + 11 * Math.sin(2 * t + seed),
         z + 17 * Math.sin(t + seed),
       );

@@ -161,7 +161,7 @@ export default function GardenScene({
     );
     renderer.setPixelRatio(
       Math.min(
-        canvas.clientWidth < 640 ? 1.5 : 2,
+        canvas.clientWidth < 640 ? 1.25 : 2,
         window.devicePixelRatio || 1,
       ),
     );
@@ -220,7 +220,7 @@ export default function GardenScene({
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = 1.8;
     sun.shadow.bias = -0.00025;
-    sun.shadow.radius = compact ? 2.2 : 4.1;
+    sun.shadow.radius = compact ? 2.6 : 5;
     scene.add(sun, sky);
     keep(sun.shadow);
     const curve = new THREE.CatmullRomCurve3(
