@@ -122,6 +122,10 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
     "data-engine",
     /three/i,
   );
+  await tree.click();
+  await expect(tree).toHaveAttribute("aria-pressed", "true");
+  await page.locator("main canvas").press("Escape");
+  await expect(tree).toHaveAttribute("aria-pressed", "false");
   // Date navigation rebuilds the WebGL scene on CI's software renderer.
   const expectGarden = expect.configure({ timeout: 15000 });
   await page.getByLabel("Xem khu vườn tại ngày").fill("2020-01-01");

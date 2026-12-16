@@ -53,11 +53,19 @@
     radial-gradient(ellipse at center, transparent 51%, #070f2973 110%);
 }
 
+.bedSign:hover,
+.bedSign:focus-visible,
+.bedSign[aria-pressed="true"] {
+  outline: 2px solid #ffedc7;
+  outline-offset: 2px;
+}
+
 .bedSign {
   position: absolute;
   left: 0;
   top: 0;
-  pointer-events: none;
+  cursor: pointer;
+  min-height: 32px;
   max-width: min(14rem, 45%);
   overflow: hidden;
   white-space: nowrap;

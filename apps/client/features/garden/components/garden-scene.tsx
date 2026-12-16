@@ -82,7 +82,7 @@ interface GardenSceneProps {
   /** Sáng tỏ 0..1 (BA §7.4): chỉ đổi sương và nắng, không đổi cây. */
   light: number;
   selection: { id: string } | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
 }
 
 const PALETTE = {
@@ -469,7 +469,7 @@ export default function GardenScene({
     // cây đã có trong danh sách bên dưới cảnh.
     const tags: {
       id: string;
-      element: HTMLSpanElement;
+      element: HTMLElement;
       point: THREE.Vector3;
       /** Tên luống luôn hiện; tên cây chỉ hiện khi được chọn. */
       always?: boolean;
@@ -480,9 +480,18 @@ export default function GardenScene({
       point: THREE.Vector3,
       always = false,
     ) => {
-      const element = document.createElement("span");
-      // Tên đã có trong danh sách bên dưới cảnh: không đọc lặp lại.
-      element.setAttribute("aria-hidden", "true");
+      const element = document.createElement(always ? "button" : "span");
+      if (element instanceof HTMLButtonElement) {
+        element.type = "button";
+        element.setAttribute("aria-label", "Xem luống " + text);
+        element.title = text;
+        element.addEventListener("click", () => {
+          canvas.focus({ preventScroll: true });
+          onSelectRef.current(id);
+        });
+      } else {
+        element.setAttribute("aria-hidden", "true");
+      }
       element.className = always
         ? styles.bedSign!
         : "pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded border bg-background px-1.5 text-xs text-foreground";
@@ -1084,6 +1093,9 @@ export default function GardenScene({
     };
     highlightRef.current = (id) => {
       selected = id;
+      for (const tag of tags)
+        if (tag.always)
+          tag.element.setAttribute("aria-pressed", String(tag.id === id));
       for (const [ringId, ring] of rings)
         ring.visible = ringId === id || membership.get(ringId) === id;
       const box = id && bounds.get(id);
@@ -1115,7 +1127,11 @@ export default function GardenScene({
       controls.enableDamping = !motion.matches;
       requestRender();
     };
-    resetCamera.current = home;
+    const reset = () => {
+      home();
+      onSelectRef.current(null);
+    };
+    resetCamera.current = reset;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (
@@ -1123,7 +1139,7 @@ export default function GardenScene({
         ["+", "=", "-", "_"].includes(event.key)
       )
         cancelFlight();
-      if (event.key === "Home") home();
+      if (event.key === "Home" || event.key === "Escape") reset();
       else if (event.key === "+" || event.key === "=") {
         zoom.start();
         controls.dollyIn(0.8);
@@ -1154,7 +1170,7 @@ export default function GardenScene({
       for (const tag of tags) {
         projected.copy(tag.point).project(camera);
         tag.element.hidden =
-          projected.z > 1 ||
+          Math.abs(projected.z) > 1 ||
           // Ngoài khung hình thì ẩn, để nhãn không tràn ra khỏi cảnh.
           Math.abs(projected.x) > 1 ||
           Math.abs(projected.y) > 1 ||
@@ -1270,7 +1286,7 @@ export default function GardenScene({
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label="Khu vườn 3D. Dùng phím mũi tên để di chuyển, cộng và trừ để thu phóng, Home để về toàn cảnh."
+        aria-label="Khu vườn 3D. Dùng phím mũi tên để di chuyển, cộng và trừ để thu phóng, Home hoặc Escape để về toàn cảnh."
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
       />
       <div aria-hidden="true" className={styles.air} />
