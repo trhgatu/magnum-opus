@@ -1,3 +1,4 @@
+import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
 import { it, expect, describe } from "vitest";
 import * as THREE from "three";
@@ -5,7 +6,7 @@ import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
 import { swim } from "./garden-pond";
 
 describe("garden wildlife", () => {
-  it.each(["bird", "butterfly", "dragonfly"] as const)(
+  it.each(["bird", "butterfly"] as const)(
     "returns each %s to its starting position between gusts",
     (kind) => {
       const v = new THREE.Vector3();
@@ -16,6 +17,40 @@ describe("garden wildlife", () => {
       }
     },
   );
+  it.each([130, 165, 202])(
+    "keeps dragonflies in separate patrols above a pond of radius %i",
+    (radius) => {
+      const actor = new THREE.Object3D();
+      for (const i of [0, 1]) {
+        const side = i ? 1 : -1;
+        const center = new THREE.Vector3(side * radius * 0.34, 19, 0);
+        let hovering = false,
+          darting = false;
+        for (let ms = 0; ms < 22000; ms += 40) {
+          const speed = patrolPond(center, radius, ms, i, actor);
+          const { x, y, z } = actor.position;
+          expect(Math.hypot(x, z / 0.69) + 16).toBeLessThan(radius * 0.73);
+          expect(side * x).toBeGreaterThan(16);
+          expect(y).toBeGreaterThan(5);
+          hovering ||= speed === 0;
+          darting ||= speed > 0.95;
+        }
+        expect(hovering && darting).toBe(true);
+      }
+    },
+  );
+  it("turns smoothly across patrol boundaries", () => {
+    const actor = new THREE.Object3D();
+    const center = new THREE.Vector3();
+    for (let leg = 1; leg <= 5; leg++) {
+      patrolPond(center, 130, 1850 * leg - 0.1, 0, actor);
+      const before = actor.quaternion.clone();
+      const point = actor.position.clone();
+      patrolPond(center, 130, 1850 * leg, 0, actor);
+      expect(before.angleTo(actor.quaternion)).toBeLessThan(0.001);
+      expect(actor.position.distanceTo(point)).toBeLessThan(0.01);
+    }
+  });
   it("limits visitors to separated flowers or perches", () => {
     const points = [0, 1, 120, 270, 900].map((x) => new THREE.Vector3(x, 0, 0));
     expect(wildlifeAnchors(points, 2, 90)).toEqual([points[0], points[2]]);
