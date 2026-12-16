@@ -22,7 +22,7 @@ const bundle = await build({
         }));
         createRoot(document.querySelector("main")).render(
           <GardenScene trees={trees} lanterns={[]} today="2026-03-30"
-            light={0.8} selectedId={null} onSelect={() => {}} />
+            light={0.8} selection={null} onSelect={() => {}} />
         );
         return gustDuration;
       };

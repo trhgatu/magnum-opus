@@ -35,7 +35,16 @@ const chip =
 const chipOn = "border-primary bg-primary text-primary-foreground";
 
 export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string } | null>(null);
+  const selectedId = selection?.id ?? null;
+  const select = (id: string) => setSelection({ id });
+  const beds = new Map<string, { name: string; count: number }>();
+  for (const { bed } of trees) {
+    if (!bed) continue;
+    const key = `bed:${bed.id}`;
+    beds.set(key, { name: bed.name, count: (beds.get(key)?.count ?? 0) + 1 });
+  }
+  const bed = selectedId ? beds.get(selectedId) : undefined;
   const selected = trees.find((tree) => tree.id === selectedId) ?? null;
   const labels = lanternLabels(lanterns);
   const selectedLantern =
@@ -49,13 +58,17 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
           lanterns={lanterns}
           today={today}
           light={light}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
+          selection={selection}
+          onSelect={select}
         />
       </div>
 
       <div aria-live="polite" className="min-h-16 max-w-[70ch]">
-        {selected ? (
+        {bed ? (
+          <p className="font-display text-lg">
+            {bed.name} · {bed.count} thói quen
+          </p>
+        ) : selected ? (
           <div className="flex flex-col gap-2">
             <p className="font-display text-lg leading-7">
               {gardenStory(selected)}
@@ -92,6 +105,24 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
         )}
       </div>
 
+      {beds.size ? (
+        <section aria-label="Nhóm thói quen" className="flex flex-wrap gap-2">
+          {Array.from(beds, ([id, item]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === selectedId}
+              onClick={() => select(id)}
+              className={cn(
+                chip,
+                id === selectedId ? chipOn : "hover:bg-muted",
+              )}
+            >
+              Nhóm {item.name} · {item.count}
+            </button>
+          ))}
+        </section>
+      ) : null}
       {/* Danh sách cây: cách chọn cây bằng bàn phím và trình đọc màn hình. */}
       {trees.length ? (
         <section
@@ -110,7 +141,7 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
                 <button
                   type="button"
                   aria-pressed={tree.id === selectedId}
-                  onClick={() => setSelectedId(tree.id)}
+                  onClick={() => select(tree.id)}
                   className={cn(
                     chip,
                     tree.id === selectedId ? chipOn : "hover:bg-muted",
@@ -142,7 +173,7 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
                 <button
                   type="button"
                   aria-pressed={lantern.id === selectedId}
-                  onClick={() => setSelectedId(lantern.id)}
+                  onClick={() => select(lantern.id)}
                   className={cn(
                     chip,
                     lantern.id === selectedId ? chipOn : "hover:bg-muted",
