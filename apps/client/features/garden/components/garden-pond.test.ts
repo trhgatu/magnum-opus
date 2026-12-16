@@ -1,6 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { bank, pondSite, touchesPond } from "./garden-pond";
+import * as THREE from "three";
+import {
+  bank,
+  pondSite,
+  touchesPond,
+  lilyPad,
+  lilyPetal,
+  padShade,
+  swim,
+} from "./garden-pond";
 describe("garden pond", () => {
+  it("keeps each koi heading tangent to its path, including the loop boundary", () => {
+    for (let i = 0; i < 3; i++) {
+      const pose = (phase: number) => swim(phase, i, new THREE.Vector4());
+      const turns = [];
+      for (let frame = 0; frame < 120; frame++) {
+        const phase = frame / 120;
+        const current = pose(phase);
+        const diff = pose((phase + 0.0001) % 1).sub(pose((phase + 0.9999) % 1));
+        const speed = Math.hypot(diff.x, diff.y);
+        turns.push(speed);
+        expect((current.z * diff.x + current.w * diff.y) / speed).toBeCloseTo(
+          1,
+          5,
+        );
+        const other = swim(phase, (i + 1) % 3, new THREE.Vector4());
+        expect(
+          Math.hypot(other.x - current.x, other.y - current.y),
+        ).toBeGreaterThan(0.17);
+      }
+      expect(Math.max(...turns)).toBeGreaterThan(1.4 * Math.min(...turns));
+    }
+  });
+
+  it("keeps leaf and petal geometry finite and tinted", () => {
+    for (const geometry of [lilyPad(), lilyPetal()]) {
+      expect(geometry.getAttribute("position").count).toBe(
+        geometry.getAttribute("color").count,
+      );
+      for (const attribute of Object.values(geometry.attributes))
+        expect(attribute.array.every(Number.isFinite)).toBe(true);
+      geometry.dispose();
+    }
+  });
+
+  it("places the pad shadow in the correct quadrant of an offset pond", () => {
+    const map = padShade({ x: 415, z: 232, radius: 200 }, [
+      { x: 515, z: 182, radius: 12 },
+    ]);
+    const { data, width } = map.image;
+    if (!data) throw new Error("Missing pond shadow pixels");
+    expect(data[80 * width + 96]).toBeLessThan(200);
+    expect(data[48 * width + 96]).toBe(255);
+    expect(data[80 * width + 32]).toBe(255);
+    map.dispose();
+  });
   it("moves away from occupied sites and omits water in crowded gardens", () => {
     const first = pondSite([])!;
     const blocker = { ...first, radius: 100 };
