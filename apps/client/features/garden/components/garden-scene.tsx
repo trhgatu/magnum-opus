@@ -15,6 +15,8 @@ import {
 import { meadowBlade } from "./garden-wildflowers";
 import { fern } from "./garden-floor";
 import { gardenAir, gustDuration } from "./garden-air";
+import { gardenClock, resolutionScale } from "./garden-motion";
+import { batchTrees } from "./garden-batches";
 import { useEffect, useRef, useState } from "react";
 import {
   singleLeaf,
@@ -504,8 +506,10 @@ export default function GardenScene({
       })),
     );
     const origins: THREE.Vector3[] = [];
+    const treeGroups: THREE.Group[] = [];
     placed.forEach(({ tree, position }) => {
       const group = new THREE.Group();
+      treeGroups.push(group);
       group.position.copy(position);
       scene.add(group);
 
@@ -609,6 +613,7 @@ export default function GardenScene({
     // Đèn lồng (BA §7.5): cột gỗ, thân giấy, mái nhỏ, đứng sát lối đá. Ngày
     // ước chừng (tháng, năm) thì có quầng đất nhạt rộng dưới chân, không phát
     // sáng theo độ chính xác ngày.
+    batchTrees(scene, treeGroups);
     const paperMap = keep(lanternPaper());
     materials.paper.map = paperMap;
     materials.paper.roughness = 0.94;
@@ -721,9 +726,7 @@ export default function GardenScene({
       seeded(133),
       canvas.clientWidth < 640,
     );
-    const intervals = seeded(319);
     let visible = false;
-    let wake = 0;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
     const depths = new Map<THREE.Material, THREE.MeshDepthMaterial>();
@@ -756,8 +759,8 @@ export default function GardenScene({
  #ifdef USE_INSTANCING
  float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
  ${botanical ? "offset+=.55*instanceMatrix[0].x/max(.01,length(instanceMatrix[0].xyz))-.01*length(instanceMatrix[1].xyz);" : ""}
- float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
- transformed.x+=wave*${sway}*sin(gardenBreeze*3.14159);
+ float wave=sin(offset+gardenBreeze*18.849556)+.33*sin(offset*.47+gardenBreeze*31.415927);
+ transformed.x+=wave*${sway}*(.18+.82*pow(abs(sin(gardenBreeze*3.141593)),2.));
  #endif
  `,
         );
@@ -815,14 +818,30 @@ export default function GardenScene({
     for (const material of nearby) lighting.bindReceiver(material);
     const canMove = () =>
       visible && !document.hidden && !motion.matches && !pauseRef.current;
-    let cycle = -1;
-    let gustStart = -Infinity;
-    let timer = 0;
+    const clock = gardenClock(compact);
+    const resolutionFor = resolutionScale(compact, renderer.getPixelRatio());
+    let previousTime = 0;
     let frame = 0;
+    let dirty = true;
     const requestRender = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
+      dirty = true;
+      schedule();
+    };
+    const schedule = () => {
+      if (frame || !visible || document.hidden) return;
+      frame = requestAnimationFrame((now) => {
         frame = 0;
+        if (!visible || document.hidden) return;
+        const moving = canMove();
+        const elapsed = clock.tick(now, dirty);
+        if (moving) schedule();
+        if (elapsed === undefined) return;
+        if (!moving) clock.suspend();
+        const updateOverlay = dirty;
+        dirty = false;
+        const ratio = resolutionFor(moving ? elapsed - previousTime : 0);
+        previousTime = elapsed;
+        if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
         controls.update();
         // Giữ khoảng sương tương đối với tâm vườn khi thu nhỏ.
         if (scene.fog instanceof THREE.Fog) {
@@ -831,30 +850,27 @@ export default function GardenScene({
           scene.fog.far = 3150 + light * 850 + retreat;
         }
 
-        const phase = canMove()
-          ? Math.min(1, (performance.now() - gustStart) / gustDuration)
-          : 1;
-        breeze.value = phase < 1 ? phase : 0;
-        if (refreshShadow(breeze.value, performance.now()))
-          renderer.shadowMap.needsUpdate = true;
+        const time = motion.matches ? 0 : elapsed;
+        const wind = time / gustDuration;
+        const cycle = Math.floor(wind);
+        const phase = wind - cycle;
+        breeze.value = phase;
+        if (refreshShadow(phase, now)) renderer.shadowMap.needsUpdate = true;
         for (const { material, lit, offset, aura } of litPapers) {
           const pulse = lanternPulse(breeze.value, offset);
           material.emissiveIntensity = lit * 1.75 * pulse;
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
-        updateMeadowDetail(controls.getDistance(), breeze.value, isDark());
-        updateAir(breeze.value, isDark(), canvas.height, cycle);
-        window.clearTimeout(timer);
-        if (phase < 1)
-          timer = window.setTimeout(
-            requestRender,
-            canvas.clientWidth < 640 ? 60 : 40,
-          );
-        const shafts = shaftPosition(controls.getAzimuthalAngle());
-        stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
-        stage.style.setProperty("--sun-strength", shafts.opacity.toFixed(2));
+        const dark = isDark();
+        updateMeadowDetail(controls.getDistance(), time, dark);
+        updateAir(phase, dark, canvas.height, cycle);
         renderer.render(scene, camera);
-        placeTags();
+        if (updateOverlay || dirty) {
+          const shafts = shaftPosition(controls.getAzimuthalAngle());
+          stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
+          stage.style.setProperty("--sun-strength", shafts.opacity.toFixed(2));
+          placeTags();
+        }
       });
     };
     const isDark = () => document.documentElement.classList.contains("dark");
@@ -934,20 +950,11 @@ export default function GardenScene({
       }
     };
 
-    const gust = () => {
-      if (!canMove() || performance.now() - gustStart < gustDuration) return;
-      cycle++;
-      gustStart = performance.now();
-      window.clearTimeout(wake);
-      wake = window.setTimeout(gust, gustDuration + 5500 + intervals() * 7000);
-      requestRender();
-    };
     const sync = () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(wake);
-      gustStart = -Infinity;
-      if (canMove()) gust();
-      else if (visible && !document.hidden) requestRender();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      clock.suspend();
+      requestRender();
     };
     syncMotion.current = sync;
     const visibility = new IntersectionObserver(([entry]) => {
@@ -958,7 +965,6 @@ export default function GardenScene({
     document.addEventListener("visibilitychange", sync);
     motion.addEventListener("change", sync);
     controls.addEventListener("change", requestRender);
-    controls.addEventListener("end", gust);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -999,13 +1005,10 @@ export default function GardenScene({
     home();
 
     return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(wake);
       visibility.disconnect();
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", sync);
       syncMotion.current = () => {};
-      controls.removeEventListener("end", gust);
       cancelAnimationFrame(frame);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointerup", onPointerUp);

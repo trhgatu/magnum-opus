@@ -1,0 +1,44 @@
+// Keep simulation time independent of refresh rate. Suspension freezes the
+// clock so switching tabs doesn't skip an entire flight or gust.
+export function gardenClock(compact: boolean) {
+  const interval = 1000 / (compact ? 30 : 60);
+  let previous: number | undefined;
+  let deadline = 0;
+  let elapsed = 0;
+  return {
+    suspend() {
+      previous = undefined;
+      deadline = 0;
+    },
+    tick(now: number, forced: boolean) {
+      if (!forced && now + 1 < deadline) return;
+      if (previous !== undefined) elapsed += now - previous;
+      previous = now;
+      deadline =
+        forced || now - deadline >= interval
+          ? now + interval
+          : deadline + interval;
+      return elapsed;
+    },
+  };
+}
+
+// Step down after sustained pressure and recover more slowly to avoid resizing
+// the drawing buffer back and forth during a short orbit or shader compilation.
+export function resolutionScale(compact: boolean, maximum: number) {
+  let ratio = maximum;
+  let slow = 0;
+  let fast = 0;
+  return (delta: number) => {
+    slow = delta > (compact ? 46 : 27) ? slow + 1 : 0;
+    fast = delta > 0 && delta < (compact ? 39 : 20) ? fast + 1 : 0;
+    if (slow >= 8) {
+      ratio = Math.max(Math.min(maximum, 0.75), ratio - 0.25);
+      slow = 0;
+    } else if (fast >= (compact ? 150 : 300)) {
+      ratio = Math.min(maximum, ratio + 0.25);
+      fast = 0;
+    }
+    return ratio;
+  };
+}
