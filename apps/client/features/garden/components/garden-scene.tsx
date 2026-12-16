@@ -28,6 +28,10 @@ import {
 } from "./garden-botany";
 import {
   groundLighting,
+  sunDirection,
+  sunHaze,
+  shadowRefresh,
+  movingShadow,
   skyDome,
   shaftPosition,
   lanternPaper,
@@ -196,7 +200,10 @@ export default function GardenScene({
     renderer.shadowMap.type = THREE.PCFShadowMap;
     const sky = new THREE.HemisphereLight(0xfff7e8, 0x97a9a1, 1.6);
     const sun = new THREE.DirectionalLight(0xffdfb6, 1.8);
-    sun.position.set(-850, 850, -1270);
+    sun.position.copy(sunDirection);
+    const compact = canvas.clientWidth < 640;
+    const hazeStrength = compact ? null : sunHaze(materials.ground, sun);
+    const refreshShadow = shadowRefresh(compact);
     sun.castShadow = true;
     const resolution = canvas.clientWidth < 640 ? 1024 : 2048;
     sun.shadow.mapSize.set(resolution, resolution);
@@ -211,7 +218,7 @@ export default function GardenScene({
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = 1.8;
     sun.shadow.bias = -0.00025;
-    sun.shadow.radius = 3;
+    sun.shadow.radius = compact ? 2.2 : 4.1;
     scene.add(sun, sky);
     keep(sun.shadow);
     const curve = new THREE.CatmullRomCurve3(
@@ -529,14 +536,14 @@ export default function GardenScene({
       lighting.occlude(
         position.x,
         position.z,
-        Math.max(40, height * 0.48),
-        0.66,
+        Math.max(40, height * 0.45),
+        0.43,
       );
       lighting.occlude(
         position.x,
         position.z,
-        Math.max(24, height * 0.21),
-        0.94,
+        Math.max(24, height * 0.17),
+        0.87,
       );
       group.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -711,6 +718,7 @@ export default function GardenScene({
     let wake = 0;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
+    const depths = new Map<THREE.Material, THREE.MeshDepthMaterial>();
     for (const material of [
       materials.leaf,
       materials.leaf2,
@@ -731,11 +739,31 @@ export default function GardenScene({
             : material === materials.grass
               ? "max(position.y,0.)*.48"
               : "length(position)*.13";
+      const deform = (source: string) =>
+        "uniform float gardenBreeze;\n" +
+        source.replace(
+          "#include <begin_vertex>",
+          `
+ #include <begin_vertex>
+ #ifdef USE_INSTANCING
+ float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
+ ${botanical ? "offset+=.55*instanceMatrix[0].x/max(.01,length(instanceMatrix[0].xyz))-.01*length(instanceMatrix[1].xyz);" : ""}
+ float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
+ transformed.x+=wave*${sway}*sin(gardenBreeze*3.14159);
+ #endif
+ `,
+        );
       material.customProgramCacheKey = () => sway;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
         // A little light passes through the back of thin leaves when facing the sun.
-        if (botanical)
+        if (
+          botanical ||
+          material === materials.leaf ||
+          material === materials.leaf2 ||
+          material === materials.fade ||
+          material === materials.shrub
+        )
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `
@@ -747,26 +775,36 @@ export default function GardenScene({
  #include <opaque_fragment>
  `,
           );
-        shader.vertexShader =
-          "uniform float gardenBreeze;\n" +
-          shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            `
- #include <begin_vertex>
- #ifdef USE_INSTANCING
- float offset=dot(instanceMatrix[3].xz,vec2(.016,.023));
- ${botanical ? "offset+=.55*instanceMatrix[0].x/max(.01,length(instanceMatrix[0].xyz))-.01*length(instanceMatrix[1].xyz);" : ""}
- float wave=sin(offset+gardenBreeze*16.)+.33*sin(offset*.47+gardenBreeze*31.);
- transformed.x+=wave*${sway}*sin(gardenBreeze*3.14159);
- #endif
- `,
-          );
+
+        shader.vertexShader = deform(shader.vertexShader);
       };
+      if (
+        material === materials.leaf ||
+        material === materials.leaf2 ||
+        material === materials.fade ||
+        material === materials.shrub
+      ) {
+        depths.set(material, movingShadow(keep, breeze, deform, sway));
+      }
     }
+    scene.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.castShadow) {
+        const depth = depths.get(object.material);
+        if (depth) object.customDepthMaterial = depth;
+      }
+    });
     lighting.bindReceiver(materials.stone);
     lighting.bindReceiver(materials.grass);
     lighting.bindReceiver(materials.blades);
     lighting.bindReceiver(materials.flowers);
+    const nearby = [
+      materials.bark,
+      materials.boulder,
+      materials.shrub,
+      materials.soil,
+      materials.stake,
+    ];
+    for (const material of nearby) lighting.bindReceiver(material);
     const canMove = () =>
       visible && !document.hidden && !motion.matches && !pauseRef.current;
     let cycle = -1;
@@ -789,6 +827,8 @@ export default function GardenScene({
           ? Math.min(1, (performance.now() - gustStart) / gustDuration)
           : 1;
         breeze.value = phase < 1 ? phase : 0;
+        if (refreshShadow(breeze.value, performance.now()))
+          renderer.shadowMap.needsUpdate = true;
         for (const { material, lit, offset, aura } of litPapers) {
           const pulse = lanternPulse(breeze.value, offset);
           material.emissiveIntensity = lit * 1.75 * pulse;
@@ -822,15 +862,20 @@ export default function GardenScene({
           .lerp(new THREE.Color(palette.paperLit), lit);
       }
       renderer.toneMappingExposure = dark ? 1.09 : 1.03;
-      materials.ground.emissiveIntensity = dark ? 0.56 : 0.18;
-      materials.stone.emissiveIntensity = dark ? 0.84 : 0.22;
-      materials.grass.emissiveIntensity = dark ? 0.41 : 0.15;
+      if (hazeStrength) hazeStrength.value = dark ? 0 : 0.09 + 0.085 * light;
+      sun.shadow.intensity = dark ? 0.68 : 0.88;
+      sky.groundColor.set(dark ? 0x364454 : 0xa89767);
+      for (const material of nearby)
+        material.emissiveIntensity = dark ? 0.74 : 0.09;
+      materials.ground.emissiveIntensity = dark ? 0.78 : 0.12;
+      materials.stone.emissiveIntensity = dark ? 1.04 : 0.16;
+      materials.grass.emissiveIntensity = dark ? 0.75 : 0.12;
       materials.blades.emissiveIntensity = materials.flowers.emissiveIntensity =
         materials.grass.emissiveIntensity;
-      sky.color.set(dark ? 0x95bfff : 0xfff6e9);
-      sky.intensity = dark ? 1.65 : 1.58;
-      sun.color.set(dark ? 0xc2dcff : 0xffdfa0);
-      sun.intensity = (dark ? 1.12 : 2.15) + light * 1.05;
+      sky.color.set(dark ? 0x97c2ff : 0xfff8ef);
+      sky.intensity = dark ? 1.88 : 1.72;
+      sun.color.set(dark ? 0xabcfff : 0xffdc9d);
+      sun.intensity = (dark ? 1.04 : 2.38) + light * 1.05;
       const haze = new THREE.Color(dark ? 0x203448 : 0xffedd0);
       updateSky(dark, haze);
       scene.background = haze;

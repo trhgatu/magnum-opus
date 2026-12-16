@@ -11,6 +11,85 @@ export function terrainPixel(x: number, z: number, size: number) {
   ] as const;
 }
 
+// Shadow passes share the render loop. Always restore the resting pose on pause.
+export function shadowRefresh(compact: boolean) {
+  let last = -Infinity;
+  let moving = false;
+  return (phase: number, now: number) => {
+    if (phase === 0) {
+      const reset = moving;
+      moving = false;
+      last = -Infinity;
+      return reset;
+    }
+    if (now - last < (compact ? 220 : 112)) return false;
+    last = now;
+    moving = true;
+    return true;
+  };
+}
+
+export const sunDirection = new THREE.Vector3(-850, 850, -1270);
+
+export function movingShadow(
+  keep: Keep,
+  breeze: { value: number },
+  deform: (source: string) => string,
+  key: string,
+) {
+  const depth = keep(
+    new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      side: THREE.DoubleSide,
+    }),
+  );
+  depth.customProgramCacheKey = () => key;
+  depth.onBeforeCompile = (shader) => {
+    shader.uniforms.gardenBreeze = breeze;
+    shader.vertexShader = deform(shader.vertexShader);
+  };
+  return depth;
+}
+
+// Sample the existing sun shadow along the final stretch of each view ray.
+// The ground is the endpoint, so the haze stays behind trees and foreground plants.
+export function sunHaze(
+  ground: THREE.MeshStandardMaterial,
+  sun: THREE.DirectionalLight,
+) {
+  const strength = { value: 0 };
+  ground.onBeforeCompile = (shader) => {
+    shader.uniforms.gardenHaze = strength;
+    shader.uniforms.gardenShadow = { value: sun.shadow.matrix };
+    shader.fragmentShader =
+      "uniform float gardenHaze;\nuniform mat4 gardenShadow;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+ #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHT_SHADOWS > 0
+ if(gardenHaze>0.){
+ vec3 eye=normalize(vViewPosition);
+ float facing=clamp(dot(-eye,directionalLights[0].direction),0.,1.);
+ float span=min(length(vViewPosition),175.);
+ vec3 stepUV=(gardenShadow*vec4(eye*mat3(viewMatrix),0.)).xyz*span;
+ vec3 foot=vDirectionalShadowCoord[0].xyz;
+ float haze=0.;
+ float jitter=interleavedGradientNoise(gl_FragCoord.xy);
+ for(int i=0;i<6;i++){
+ vec3 probe=foot+stepUV*((float(i)+jitter)/6.);
+ haze+=texture(directionalShadowMap[0],probe);
+ }
+ float fade=1.-smoothstep(.39,.50,max(abs(foot.x-.5),abs(foot.y-.5)));
+ outgoingLight+=vec3(1.,.79,.44)*gardenHaze*fade*haze/6.*(.09+pow(facing,3.))*span/175.;
+ }
+ #endif
+ #include <opaque_fragment>
+ `,
+      );
+  };
+  return strength;
+}
+
 // Paint in world units. One pair of maps for the entire clearing avoids a light
 // per lantern and a fullscreen depth pass on each camera move.
 export function groundLighting(
@@ -30,7 +109,7 @@ export function groundLighting(
   const shade = layer("white"),
     warmth = layer("black");
   ground.aoMap = shade.texture;
-  ground.aoMapIntensity = 1;
+  ground.aoMapIntensity = 0.84;
   ground.emissiveMap = warmth.texture;
   ground.emissive.set(0xff9e3e);
   function spot(
@@ -60,23 +139,41 @@ export function groundLighting(
       const previous = material.onBeforeCompile;
       material.onBeforeCompile = function (shader, renderer) {
         previous.call(this, shader, renderer);
-        shader.vertexShader = shader.vertexShader.replace(
-          "#include <project_vertex>",
-          `
+        shader.vertexShader =
+          "varying float gardenHeight;\n" +
+          shader.vertexShader.replace(
+            "#include <project_vertex>",
+            `
  #include <project_vertex>
- #if defined(USE_INSTANCING) && defined(USE_EMISSIVEMAP)
- vec3 gardenPos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
- vEmissiveMapUv=vec2(.5)+gardenPos.xz*vec2(1.,-1.)/${terrainWidth}.;
+ vec4 gardenPos=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ gardenPos=instanceMatrix*gardenPos;
  #endif
+ gardenPos=modelMatrix*gardenPos;
+ gardenHeight=gardenPos.y;
+ vEmissiveMapUv=vec2(.5)+gardenPos.xz*vec2(1.,-1.)/${terrainWidth}.;
  `,
-        );
+          );
+        // Sample toward the surface normal so the lantern-facing side catches more light.
+        shader.fragmentShader =
+          "varying float gardenHeight;\n" +
+          shader.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            `
+ vec3 gardenNormal=normal*mat3(viewMatrix);
+ vec2 lampUv=vEmissiveMapUv+gardenNormal.xz*vec2(1.,-1.)*32./${terrainWidth}.;
+ float falloff=1.-smoothstep(48.,167.,gardenHeight);
+ totalEmissiveRadiance*=texture2D(emissiveMap,lampUv).rgb*falloff*(.32+.68*sqrt(diffuseColor.rgb));
+ `,
+          );
       };
     },
     occlude(x: number, z: number, radius: number, strength: number) {
       spot(shade.context, x, z, radius, "black", strength);
     },
     illuminate(x: number, z: number, lit: number) {
-      spot(warmth.context, x, z, 128, "white", lit * 0.4);
+      spot(warmth.context, x, z, 190, "white", lit * 0.21);
+      spot(warmth.context, x, z, 102, "white", lit * 0.55);
       spot(warmth.context, x, z, 48, "white", lit * 0.5);
     },
   };
@@ -103,7 +200,7 @@ export function skyDome(keep: Keep, scene: THREE.Scene) {
  uniform vec3 horizon,zenith,glow;
  void main(){
  vec3 ray=normalize(direction);
- float facing=max(dot(ray,normalize(vec3(-.5,.31,-1.))),0.);
+ float facing=max(dot(ray,normalize(vec3(-.85,.85,-1.27))),0.);
  vec3 sky=mix(horizon,zenith,smoothstep(.13,.55,ray.y));
  sky+=smoothstep(.04,.3,ray.y)*glow*(.46*pow(facing,18.)+1.4*pow(facing,240.));
  gl_FragColor=vec4(sky,1.);
@@ -128,7 +225,7 @@ export function skyDome(keep: Keep, scene: THREE.Scene) {
 
 // Match the screen-space light shafts to the direction of the key light.
 export function shaftPosition(azimuth: number) {
-  const angle = azimuth + Math.atan2(-850, 1270);
+  const angle = azimuth + Math.atan2(sunDirection.x, -sunDirection.z);
   return {
     left: 50 + Math.sin(angle) * 67,
     opacity: THREE.MathUtils.smoothstep(Math.cos(angle), 0.05, 0.78),
