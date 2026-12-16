@@ -37,7 +37,8 @@ const chipOn = "border-primary bg-primary text-primary-foreground";
 export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
   const [selection, setSelection] = useState<{ id: string } | null>(null);
   const selectedId = selection?.id ?? null;
-  const select = (id: string) => setSelection({ id });
+  const select = (id: string | null) =>
+    setSelection(id === null ? null : { id });
   const beds = new Map<string, { name: string; count: number }>();
   for (const { bed } of trees) {
     if (!bed) continue;
@@ -99,8 +100,8 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
         ) : (
           <p className="text-sm text-muted-foreground">
             Kéo để xoay, kéo chuột phải hoặc dùng hai ngón tay để di chuyển.
-            Cuộn hoặc chụm hai ngón để thu phóng. Chạm vào cây hay đèn để nghe
-            nó kể.
+            Cuộn hoặc chụm hai ngón để thu phóng. Chạm vào cây, biển tên luống
+            hoặc đèn để xem gần.
           </p>
         )}
       </div>
