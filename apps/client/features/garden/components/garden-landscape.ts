@@ -330,10 +330,11 @@ export function landscape(
   const rocks = items.filter((o) => o.kind === "rock").length;
   const rock = field(weatheredRock(), tones.boulder, rocks, true);
   const shrub = field(
-    shrubCrown(foliageRandom, compact),
+    shrubCrown(foliageRandom, true),
     tones.shrub,
     items.length - rocks,
     true,
+    () => shrubCrown(foliageRandom, false),
   );
   const frond = field(fern(), plants, items.length);
   const fungi = field(mushroom(), plants, items.length * 3);
@@ -600,9 +601,9 @@ export function landscape(
   }
   const animate = wildlife(scene, keep, blooms, perches, pond, compact);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (distance: number, phase: number, dark: boolean) => {
-    animate(phase, dark);
-    if (water) water(phase, dark);
+  return (distance: number, elapsed: number, dark: boolean) => {
+    animate(elapsed, dark);
+    if (water) water((elapsed % 5600) / 5600, dark);
     for (const { mesh, near, far } of detailMeshes) {
       mesh.geometry =
         distance < (mesh.geometry === near ? 900 : 800) ? near : far;
