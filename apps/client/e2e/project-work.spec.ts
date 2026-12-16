@@ -122,11 +122,15 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
     "data-engine",
     /three/i,
   );
+  // Date navigation rebuilds the WebGL scene on CI's software renderer.
+  const expectGarden = expect.configure({ timeout: 15000 });
   await page.getByLabel("Xem khu vườn tại ngày").fill("2020-01-01");
+  await expectGarden(page).toHaveURL("/garden?at=2020-01-01");
   const today = page.getByRole("link", { name: "Về hôm nay" });
-  await expect(today).toBeVisible();
-  await expect(tree).toHaveCount(0);
+  await expectGarden(today).toBeVisible();
+  await expectGarden(tree).toHaveCount(0);
   await today.click();
-  await expect(tree).toBeVisible();
+  await expectGarden(page).toHaveURL("/garden");
+  await expectGarden(tree).toBeVisible();
   expect(errors).toEqual([]);
 });
