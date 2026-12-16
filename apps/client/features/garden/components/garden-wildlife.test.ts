@@ -1,3 +1,4 @@
+import { nectarRoute, visitFlower } from "./garden-butterfly";
 import { it, expect, describe } from "vitest";
 import * as THREE from "three";
 import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
@@ -19,6 +20,72 @@ describe("garden wildlife", () => {
     const points = [0, 1, 120, 270, 900].map((x) => new THREE.Vector3(x, 0, 0));
     expect(wildlifeAnchors(points, 2, 90)).toEqual([points[0], points[2]]);
     expect(wildlifeAnchors(points, 6, 90)).toHaveLength(3);
+  });
+  it("picks distinct nearby blooms without sharing a neighboring patch", () => {
+    const home = new THREE.Vector3();
+    const flowers = [
+      home,
+      new THREE.Vector3(1, 45, 0),
+      new THREE.Vector3(100, 0, 0),
+      new THREE.Vector3(45, 3, 0),
+      new THREE.Vector3(0, 2, 60),
+      new THREE.Vector3(-70, 0, 0),
+      new THREE.Vector3(0, 0, -70),
+    ];
+    expect(nectarRoute(home, flowers)).toEqual([home, ...flowers.slice(3, 6)]);
+    expect(nectarRoute(home, flowers.slice(0, 3))).toEqual([home]);
+  });
+  it("lands, rests and starts the next leg without a jump", () => {
+    const actor = new THREE.Object3D();
+    const route = [
+      new THREE.Vector3(),
+      new THREE.Vector3(50, 5, 0),
+      new THREE.Vector3(0, 4, 50),
+    ];
+    expect(visitFlower(route, 1200, 0, actor)).toBe(1);
+    expect(actor.position.y).toBeGreaterThan(15);
+    for (const time of [3500, 4299, 4300]) {
+      expect(visitFlower(route, time, 0, actor)).toBe(0);
+      expect(actor.position.toArray()).toEqual([50, 5, 0]);
+    }
+    visitFlower(route, 4301, 0, actor);
+    expect(actor.position.distanceTo(route[1]!)).toBeLessThan(0.001);
+    visitFlower(route, 8600, 0, actor);
+    expect(actor.position.equals(route[2]!)).toBe(true);
+    visitFlower(route, 12900, 0, actor);
+    expect(actor.position.length()).toBe(0);
+  });
+  it("freezes wings and bodies at fixed time and perches at reduced-motion time zero", () => {
+    const scene = new THREE.Scene();
+    const home = new THREE.Vector3(1, 2, 3);
+    const update = wildlife(
+      scene,
+      (x) => x,
+      [home, new THREE.Vector3(60, 3, 0), new THREE.Vector3(290, 4, 0)],
+      [],
+      null,
+      true,
+    );
+    const meshes = scene.children as THREE.InstancedMesh[];
+    expect(meshes).toHaveLength(2);
+    update(1100, false);
+    const frames = meshes.map((m) => m.instanceMatrix.array.slice());
+    update(1100, false);
+    meshes.forEach((m, i) => expect(m.instanceMatrix.array).toEqual(frames[i]));
+    update(0, false);
+    const pose = new THREE.Matrix4();
+    meshes[0]!.getMatrixAt(0, pose);
+    expect(new THREE.Vector3().setFromMatrixPosition(pose)).toEqual(home);
+    meshes[0]!.getMatrixAt(1, pose);
+    expect(new THREE.Vector3().setFromMatrixPosition(pose).toArray()).toEqual([
+      290, 4, 0,
+    ]);
+    expect(meshes[1]!.instanceMatrix.array).not.toEqual(frames[1]);
+    for (const m of meshes) {
+      m.geometry.dispose();
+      m.dispose();
+    }
+    (meshes[0]!.material as THREE.Material).dispose();
   });
   it("keeps koi within the smallest shoreline and closes their paths", () => {
     for (let i = 0; i < 3; i++) {
