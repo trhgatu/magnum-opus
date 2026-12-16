@@ -16,6 +16,12 @@ import { meadowBlade } from "./garden-wildflowers";
 import { fern } from "./garden-floor";
 import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
+import {
+  gardenRain,
+  weatherAt,
+  weatherLabels,
+  type WeatherMode,
+} from "./garden-weather";
 import { batchTrees } from "./garden-batches";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -133,12 +139,15 @@ export default function GardenScene({
   onSelect,
 }: GardenSceneProps) {
   const [paused, setPaused] = useState(false);
+  const [weather, setWeather] = useState<WeatherMode>("auto");
+  const weatherRef = useRef(weather);
   const pauseRef = useRef(false);
   const syncMotion = useRef(() => {});
   useEffect(() => {
     pauseRef.current = paused;
+    weatherRef.current = weather;
     syncMotion.current();
-  }, [paused]);
+  }, [paused, weather]);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onSelectRef = useRef(onSelect);
@@ -211,6 +220,12 @@ export default function GardenScene({
     const sun = new THREE.DirectionalLight(0xffdfb6, 1.8);
     sun.position.copy(sunDirection);
     const compact = canvas.clientWidth < 640;
+    const updateRain = gardenRain(scene, keep, compact, seeded(914));
+    const haze = new THREE.Color();
+    const overcast = new THREE.Color();
+    scene.background = haze;
+    const fog = new THREE.Fog(haze);
+    scene.fog = fog;
     const hazeStrength = compact ? null : sunHaze(materials.ground, sun);
     const refreshShadow = shadowRefresh(compact);
     sun.castShadow = true;
@@ -872,6 +887,8 @@ export default function GardenScene({
     const clock = gardenClock(compact);
     const resolutionFor = resolutionScale(compact, renderer.getPixelRatio());
     let previousTime = 0;
+    let windTime = 0;
+    let lastSun = -1;
     let frame = 0;
     let dirty = true;
     const requestRender = () => {
@@ -890,19 +907,39 @@ export default function GardenScene({
         if (!moving) clock.suspend();
         const updateOverlay = dirty;
         dirty = false;
-        const ratio = resolutionFor(moving ? elapsed - previousTime : 0);
+        const delta = elapsed - previousTime;
+        const ratio = resolutionFor(moving ? delta : 0);
         previousTime = elapsed;
         if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
         controls.update();
-        // Giữ khoảng sương tương đối với tâm vườn khi thu nhỏ.
-        if (scene.fog instanceof THREE.Fog) {
-          const retreat = Math.max(0, controls.getDistance() - 1340);
-          scene.fog.near = 1100 + light * 400 + retreat;
-          scene.fog.far = 3150 + light * 850 + retreat;
-        }
-
         const time = motion.matches ? 0 : elapsed;
-        const wind = time / gustDuration;
+        const dark = isDark();
+        const {
+          cloud,
+          rain,
+          mist,
+          wind: speed,
+        } = weatherAt(weatherRef.current, time);
+        const retreat = Math.max(0, controls.getDistance() - 1340);
+        fog.near = 1100 + light * 400 + retreat - 1020 * mist;
+        fog.far = 3150 + light * 850 + retreat - 1190 * mist;
+        overcast.set(dark ? 0x354b66 : 0xc1d2da);
+        haze
+          .set(dark ? 0x203448 : 0xffedd0)
+          .lerp(overcast, Math.min(1, cloud + mist * 0.7));
+        fog.color.copy(haze);
+        updateSky(dark, haze, cloud, time);
+        updateRain(time, rain, dark);
+        const sunlight = 1 - 0.8 * cloud - 0.16 * mist;
+        sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
+        sun.shadow.intensity = (dark ? 0.68 : 0.88) * sunlight;
+        sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
+        if (hazeStrength)
+          hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
+        materials.ground.roughness = 0.96 - 0.39 * rain;
+        materials.stone.roughness = 0.69 - 0.42 * rain;
+        windTime += delta * speed;
+        const wind = motion.matches ? 0 : windTime / gustDuration;
         const cycle = Math.floor(wind);
         const phase = wind - cycle;
         breeze.value = phase;
@@ -912,15 +949,18 @@ export default function GardenScene({
           material.emissiveIntensity = lit * 1.75 * pulse;
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
-        const dark = isDark();
         updateMeadowDetail(controls.getDistance(), time, dark);
         updateAir(phase, dark, canvas.height, cycle);
         renderer.render(scene, camera);
-        if (updateOverlay || dirty) {
+        if (updateOverlay || dirty || sunlight !== lastSun) {
           const shafts = shaftPosition(controls.getAzimuthalAngle());
           stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
-          stage.style.setProperty("--sun-strength", shafts.opacity.toFixed(2));
-          placeTags();
+          stage.style.setProperty(
+            "--sun-strength",
+            (shafts.opacity * sunlight).toFixed(2),
+          );
+          lastSun = sunlight;
+          if (updateOverlay || dirty) placeTags();
         }
       });
     };
@@ -938,8 +978,6 @@ export default function GardenScene({
           .lerp(new THREE.Color(palette.paperLit), lit);
       }
       renderer.toneMappingExposure = dark ? 1.09 : 1.03;
-      if (hazeStrength) hazeStrength.value = dark ? 0 : 0.09 + 0.085 * light;
-      sun.shadow.intensity = dark ? 0.68 : 0.88;
       sky.groundColor.set(dark ? 0x364454 : 0xa89767);
       for (const material of nearby)
         material.emissiveIntensity = dark ? 0.74 : 0.09;
@@ -949,13 +987,7 @@ export default function GardenScene({
       materials.blades.emissiveIntensity = materials.flowers.emissiveIntensity =
         materials.grass.emissiveIntensity;
       sky.color.set(dark ? 0x97c2ff : 0xfff8ef);
-      sky.intensity = dark ? 1.88 : 1.72;
       sun.color.set(dark ? 0xabcfff : 0xffdc9d);
-      sun.intensity = (dark ? 1.04 : 2.38) + light * 1.05;
-      const haze = new THREE.Color(dark ? 0x203448 : 0xffedd0);
-      updateSky(dark, haze);
-      scene.background = haze;
-      scene.fog = new THREE.Fog(haze);
       requestRender();
     };
     highlightRef.current = (id) => {
@@ -1084,6 +1116,18 @@ export default function GardenScene({
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing"
       />
       <div aria-hidden="true" className={styles.air} />
+      <select
+        aria-label="Thời tiết trong vườn"
+        className="absolute left-3 bottom-3 z-10 min-h-10 max-w-[42%] rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
+        value={weather}
+        onChange={(event) => setWeather(event.target.value as WeatherMode)}
+      >
+        {Object.entries(weatherLabels).map(([mode, label]) => (
+          <option className="bg-slate-900 text-white" key={mode} value={mode}>
+            {label}
+          </option>
+        ))}
+      </select>
       <button
         type="button"
         className="absolute right-3 bottom-3 z-10 min-h-10 rounded-full bg-black/55 px-4 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white motion-reduce:hidden"

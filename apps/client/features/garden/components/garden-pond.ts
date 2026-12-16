@@ -165,16 +165,22 @@ export function pondWater(
   const capture = pond.onBeforeRender.bind(pond);
   const last = new THREE.Matrix4();
   const projection = new THREE.Matrix4();
+  let lastMist = -1;
   let dirty = true;
   pond.onBeforeRender = (renderer, world, camera, ...args) => {
+    // Refresh at a few points during a weather change, never on every raindrop.
+    const mist =
+      world.fog instanceof THREE.Fog ? Math.round(world.fog.near / 100) : 0;
     if (
       !dirty &&
+      mist === lastMist &&
       last.equals(camera.matrixWorld) &&
       projection.equals(camera.projectionMatrix)
     )
       return;
     pond.getReflectionCamera(camera).layers.disable(1);
     capture(renderer, world, camera, ...args);
+    lastMist = mist;
     last.copy(camera.matrixWorld);
     projection.copy(camera.projectionMatrix);
     dirty = false;

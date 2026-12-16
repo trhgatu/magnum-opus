@@ -200,6 +200,9 @@ export function skyDome(keep: Keep, scene: THREE.Scene) {
         horizon: { value: new THREE.Color() },
         zenith: { value: new THREE.Color() },
         glow: { value: new THREE.Color() },
+        cloud: { value: 0 },
+        drift: { value: 0 },
+        cloudColor: { value: new THREE.Color() },
       },
       vertexShader: `varying vec3 direction;
  void main(){
@@ -208,11 +211,30 @@ export function skyDome(keep: Keep, scene: THREE.Scene) {
  }`,
       fragmentShader: `varying vec3 direction;
  uniform vec3 horizon,zenith,glow;
+ uniform float cloud,drift;
+ uniform vec3 cloudColor;
+ float hashCloud(vec2 p){
+   vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
+   v+=dot(v,v.yzx+33.33);
+   return fract((v.x+v.y)*v.z);
+ }
+ float cloudNoise(vec2 p){
+   vec2 i=floor(p), f=fract(p);
+   f=f*f*(3.-2.*f);
+   return mix(mix(hashCloud(i),hashCloud(i+vec2(1,0)),f.x),
+              mix(hashCloud(i+vec2(0,1)),hashCloud(i+1.),f.x),f.y);
+ }
  void main(){
  vec3 ray=normalize(direction);
  float facing=max(dot(ray,normalize(vec3(-.85,.85,-1.27))),0.);
  vec3 sky=mix(horizon,zenith,smoothstep(.13,.55,ray.y));
- sky+=smoothstep(.04,.3,ray.y)*glow*(.46*pow(facing,18.)+1.4*pow(facing,240.));
+ sky+=smoothstep(.04,.3,ray.y)*glow*(.46*pow(facing,18.)+1.4*pow(facing,240.))*(1.-cloud);
+ if(cloud>.001 && ray.y>-.12){
+   vec2 p=ray.xz*1.65/(ray.y+.23)-vec2(drift,drift*.23);
+   float density=.58*cloudNoise(p)+.29*cloudNoise(p*2.2)+.13*cloudNoise(p*5.4);
+   float cover=smoothstep(.54-.4*cloud,.85-.4*cloud,density);
+   sky=mix(sky,cloudColor*(1.38-1.03*density),cover*smoothstep(-.12,.025,ray.y)*min(1.,cloud*2.));
+ }
  gl_FragColor=vec4(sky,1.);
 
  #include <colorspace_fragment>
@@ -226,9 +248,14 @@ export function skyDome(keep: Keep, scene: THREE.Scene) {
   dome.frustumCulled = false;
   dome.renderOrder = -1;
   scene.add(dome);
-  return (dark: boolean, haze: THREE.Color) => {
+  return (dark: boolean, haze: THREE.Color, cloud: number, time: number) => {
+    material.uniforms.cloud!.value = cloud;
+    material.uniforms.drift!.value = time * 0.000075;
+    material.uniforms.cloudColor!.value.set(dark ? 0x485b80 : 0xe3ecf0);
     material.uniforms.horizon!.value.copy(haze);
-    material.uniforms.zenith!.value.set(dark ? 0x07112b : 0x6aa7be);
+    material.uniforms
+      .zenith!.value.set(dark ? 0x07112b : 0x6aa7be)
+      .multiplyScalar(1 - 0.48 * cloud);
     material.uniforms.glow!.value.set(dark ? 0x526d99 : 0xffcd77);
   };
 }
