@@ -21,6 +21,50 @@ describe("garden air", () => {
     expect(at(1).x).toBeGreaterThan(tip.x);
     expect(tip.toArray()).toEqual([10, 100, 30]);
   });
+  it("lands on the terrain and lets wind change drift independently of gravity", () => {
+    const tip = new THREE.Vector3(0, 120, 0);
+    const at = (progress: number, travel: number, petal = false) =>
+      leafFlight(tip, progress, 0, new THREE.Vector3(), petal, travel);
+    expect(at(0.5, 0.3).y).toBeCloseTo(at(0.5, 0.8).y);
+    expect(at(0.5, 0.3).x).toBeLessThan(at(0.5, 0.8).x);
+    expect(at(1, 1, true).x).toBeGreaterThan(at(1, 1).x);
+    expect(at(1, 1).z).toBeCloseTo(0.32 * at(1, 1).x);
+    expect(
+      leafFlight(tip, 1, 0, new THREE.Vector3(), true, 1, () => 17).y,
+    ).toBe(19);
+  });
+  it("keeps landed leaves still across gusts, pauses and weather changes", () => {
+    const scene = new THREE.Scene();
+    const update = gardenAir(
+      scene,
+      (x) => x,
+      [new THREE.Vector3(0, 100, 0)],
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(),
+        new THREE.Vector3(100, 0, 0),
+      ]),
+      () => 0,
+      false,
+      () => 6,
+    );
+    const leaves = scene.children.find(
+      (o) => o instanceof THREE.InstancedMesh,
+    )!;
+    const pose = () => leaves.instanceMatrix.array.slice();
+    update(0.5, false, 500, 0, "autumn", 3100);
+    const before = pose();
+    update(0.5, false, 500, 0, "autumn", 3100);
+    expect(pose()).toEqual(before);
+    update(0.56, false, 500, 0, "autumn", 3300);
+    const landed = pose();
+    expect(landed[13]).toBeCloseTo(8);
+    update(0.6, false, 500, 0, "autumn", 3400);
+    expect(pose()).toEqual(landed);
+    update(0.8, false, 500, 0, "autumn", 4400);
+    expect(Math.hypot(...pose().slice(0, 3))).toBe(0);
+    update(0, false, 500, 0, "autumn", 0);
+    expect(leaves.visible).toBe(false);
+  });
   it.each([
     [true, 8, 18],
     [false, 18, 42],
@@ -77,7 +121,10 @@ describe("garden air", () => {
       const first = leaves.instanceMatrix.array.slice();
       update(0.5, true, 520, 1);
       expect(leaves.instanceMatrix.array).not.toEqual(first);
-      update(0, false, 520, 1);
+      update(0, false, 520, 2, "autumn", 9300);
+      // A new gust does not reset the independent fall clock.
+      expect(leaves.visible).toBe(true);
+      update(0, false, 520, 0);
       expect(leaves.visible).toBe(false);
       const positions = lights.geometry.getAttribute("position");
       const rest = positions.getX(0);
@@ -93,8 +140,11 @@ describe("garden air", () => {
       expect(leaves.count).toBe(Math.ceil(count / 4));
       update(0.5, false, 520, 1, "spring");
       expect(leaves.count).toBe(count);
+      expect(leaves.geometry.index!.count).toBe(30);
+      const blossom = leaves.geometry;
       const pink = leaves.instanceColor!.array.slice();
       update(0.5, false, 520, 1, "autumn");
+      expect(leaves.geometry).not.toBe(blossom);
       expect(leaves.instanceColor!.array).not.toEqual(pink);
     },
   );

@@ -11,7 +11,7 @@ export type SeasonChoice = "calendar" | Season;
 
 // One cupped blossom per existing tip. Share the leaf material and instance
 // transforms so changing seasons doesn't allocate a mesh per tree.
-export function blossomSpray() {
+export function blossomSpray(petals: 1 | 5 = 5) {
   const positions: number[] = [],
     colors: number[] = [],
     uv: number[] = [],
@@ -28,7 +28,7 @@ export function blossomSpray() {
     [0.45, 0.62],
     [0.26, 0.24],
   ] as const;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < petals; i++) {
     const angle = (i * Math.PI * 2) / 5;
     const start = positions.length / 3;
     const vertex = (x: number, t: number) => {
