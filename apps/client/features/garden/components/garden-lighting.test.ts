@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { shaftPosition, terrainPixel, terrainWidth } from "./garden-lighting";
+import {
+  shadowRefresh,
+  shaftPosition,
+  terrainPixel,
+  terrainWidth,
+} from "./garden-lighting";
 
 describe("Garden lighting", () => {
+  it.each([true, false])(
+    "limits shadow passes and restores the resting pose (compact %s)",
+    (compact) => {
+      const refresh = shadowRefresh(compact);
+      expect(refresh(0, 0)).toBe(false);
+      expect(refresh(0.1, 100)).toBe(true);
+      expect(refresh(0.11, 140)).toBe(false);
+      expect(refresh(0.12, 220)).toBe(!compact);
+      expect(refresh(0, 230)).toBe(true);
+      expect(refresh(0, 250)).toBe(false);
+    },
+  );
   it.each([512, 1024])("aligns ground and instance UVs at %i px", (size) => {
     expect(terrainPixel(0, 0, size)).toEqual([size / 2, size / 2]);
     for (const [x, z] of [
