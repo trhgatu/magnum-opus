@@ -60,8 +60,8 @@ const routeBudgets = new Map([
   ["/today", 571 * KIBIBYTE],
   // three.js và garden-sim tải riêng (next/dynamic, ssr: false), không nằm
   // trong first-load: đo được 523.4 KiB khi thêm trang.
-  // +~5.2 KiB (đo được 528.6 KiB): thanh điều khiển Time-Travel (?at=) trong
-  // GardenView (useRouter, buttonVariants, icons).
+  // V5.0.3: GardenTimeline dựng trên server, chỉ ô chọn ngày cần useRouter.
+  // First-load đo được 526.6 KiB. Cảnh 3D vẫn được tải riêng.
   ["/garden", 530 * KIBIBYTE],
 ]);
 

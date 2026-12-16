@@ -21,6 +21,18 @@ it.each([
   },
 );
 
+it("responds to repeated frame drops without carrying pressure across pauses", () => {
+  const scale = resolutionScale(false, 2);
+  for (const delta of [
+    34, 34, 34, 34, 34, 34, 34, 0, 34, 17, 17, 17, 17, 17, 17, 17,
+  ]) {
+    expect(scale(delta)).toBe(2);
+  }
+  for (const delta of [34, 34, 34, 17, 34, 34, 34])
+    expect(scale(delta)).toBe(2);
+  expect(scale(17)).toBe(1.75);
+});
+
 it("ignores isolated stalls and slowly restores the pixel ratio", () => {
   const scale = resolutionScale(true, 1.25);
   expect(scale(800)).toBe(1.25);

@@ -28,17 +28,25 @@ export function gardenClock(compact: boolean) {
 export function resolutionScale(compact: boolean, maximum: number) {
   let ratio = maximum;
   let slow = 0;
+  let samples = 0;
   let fast = 0;
   return (delta: number) => {
-    slow = delta > (compact ? 46 : 27) ? slow + 1 : 0;
-    fast = delta > 0 && delta < (compact ? 39 : 20) ? fast + 1 : 0;
-    if (slow >= 8) {
+    if (delta <= 0) {
+      slow = samples = fast = 0;
+      return ratio;
+    }
+    // A single on-time frame should not hide a run of missed deadlines.
+    samples++;
+    if (delta > (compact ? 46 : 27)) slow++;
+    fast = delta < (compact ? 39 : 20) ? fast + 1 : 0;
+    if (samples === 8 && slow >= 6) {
       ratio = Math.max(Math.min(maximum, 0.75), ratio - 0.25);
-      slow = 0;
+      fast = 0;
     } else if (fast >= (compact ? 150 : 300)) {
       ratio = Math.min(maximum, ratio + 0.25);
       fast = 0;
     }
+    if (samples === 8) samples = slow = 0;
     return ratio;
   };
 }
