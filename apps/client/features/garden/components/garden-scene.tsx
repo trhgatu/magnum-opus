@@ -552,33 +552,7 @@ export default function GardenScene({
         position: center.clone().add(new THREE.Vector3(dx, 0, dz)),
       }));
     });
-    const updateMeadowDetail = landscape(
-      scene,
-      keep,
-      seeded(11),
-      seeded(47),
-      seeded(239),
-      seeded(831),
-      canvas.clientWidth < 640,
-      curve,
-      lighting,
-      materials,
-      posts.map(({ position }) => ({
-        x: position.x,
-        z: position.z,
-        radius: 52,
-      })),
-      placed.map(({ tree, position }) => ({
-        x: position.x,
-        z: position.z,
-        bedId: tree.bed?.id ?? null,
-        radius: tree.bed ? 100 : tree.weeds > 0 ? 95 : 28,
-        litter:
-          tree.variant === "BUILD" &&
-          tree.weeks.some((week) => week.status === "CARED"),
-      })),
-      seasonRef,
-    );
+    const branches: THREE.Vector3[] = [];
     const origins: THREE.Vector3[] = [];
     const treeGroups: THREE.Group[] = [];
     placed.forEach(({ tree, position }) => {
@@ -615,6 +589,17 @@ export default function GardenScene({
       // Sample visible branch tips only. Falling leaves are decorative copies.
       if (grown.species === "tree" && height > 65) {
         const highTips = tips.filter((n) => n.y * grown.scale > 45);
+        const top = highTips.reduce(
+          (best, tip) => (!best || tip.y > best.y ? tip : best),
+          highTips[0],
+        );
+        if (top)
+          branches.push(
+            new THREE.Vector3(top.x, top.y, top.z)
+              .multiplyScalar(grown.scale)
+              .add(position)
+              .add(new THREE.Vector3(0, 8, 0)),
+          );
         const random = seeded(hashSeed(tree.id + ":fall"));
         for (let i = 0; i < Math.min(4, highTips.length); i++) {
           const tip =
@@ -697,6 +682,34 @@ export default function GardenScene({
         new THREE.Vector3(position.x, -14, position.z + 30),
       );
     });
+    const updateMeadowDetail = landscape(
+      scene,
+      keep,
+      seeded(11),
+      seeded(47),
+      seeded(239),
+      seeded(831),
+      canvas.clientWidth < 640,
+      curve,
+      lighting,
+      materials,
+      posts.map(({ position }) => ({
+        x: position.x,
+        z: position.z,
+        radius: 52,
+      })),
+      placed.map(({ tree, position }) => ({
+        x: position.x,
+        z: position.z,
+        bedId: tree.bed?.id ?? null,
+        radius: tree.bed ? 100 : tree.weeds > 0 ? 95 : 28,
+        litter:
+          tree.variant === "BUILD" &&
+          tree.weeks.some((week) => week.status === "CARED"),
+      })),
+      seasonRef,
+      branches,
+    );
 
     // Đèn lồng (BA §7.5): cột gỗ, thân giấy, mái nhỏ, đứng sát lối đá. Ngày
     // ước chừng (tháng, năm) thì có quầng đất nhạt rộng dưới chân, không phát
