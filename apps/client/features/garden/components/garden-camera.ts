@@ -56,12 +56,13 @@ export function constrainView(
   camera: THREE.PerspectiveCamera,
   target: THREE.Vector3,
   ground: (x: number, z: number) => number,
+  pivotHeight?: number,
 ) {
   const eye = camera.position;
   const distance = eye.distanceTo(target);
   const radius = Math.hypot(target.x, target.z);
   const scale = radius > 780 ? 780 / radius : 1;
-  const y = homeTarget.y * Math.min(1, distance / homeDistance);
+  const y = pivotHeight ?? homeTarget.y * Math.min(1, distance / homeDistance);
   eye.x += target.x * (scale - 1);
   eye.z += target.z * (scale - 1);
   eye.y += y - target.y;
@@ -102,5 +103,39 @@ export function gardenTap() {
       start = null;
       return tap;
     },
+  };
+}
+
+export function focusFlight(
+  camera: THREE.PerspectiveCamera,
+  target: THREE.Vector3,
+  bounds: THREE.Box3,
+  group: boolean,
+  start: number,
+) {
+  const from = camera.position.clone();
+  const pivot = target.clone();
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const halfAngle = Math.atan(
+    Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
+      Math.min(1, camera.aspect),
+  );
+  const distance = THREE.MathUtils.clamp(
+    (1.18 * sphere.radius) / Math.sin(halfAngle),
+    60,
+    2600,
+  );
+  const direction = from.clone().sub(pivot).setY(0);
+  if (!direction.lengthSq()) direction.z = 1;
+  const eye = direction
+    .normalize()
+    .setY(group ? 0.95 : 0.42)
+    .setLength(distance)
+    .add(sphere.center);
+  return (now: number, reduced: boolean) => {
+    const t = reduced ? 1 : THREE.MathUtils.smoothstep(now - start, 0, 760);
+    camera.position.lerpVectors(from, eye, t);
+    target.lerpVectors(pivot, sphere.center, t);
+    return t === 1;
   };
 }

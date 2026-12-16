@@ -61,6 +61,7 @@ import { elevation, landscape, lanternGlow } from "./garden-landscape";
 import {
   configureCamera,
   constrainView,
+  focusFlight,
   gardenTap,
   homePosition,
   homeTarget,
@@ -80,7 +81,7 @@ interface GardenSceneProps {
   today: string;
   /** Sáng tỏ 0..1 (BA §7.4): chỉ đổi sương và nắng, không đổi cây. */
   light: number;
-  selectedId: string | null;
+  selection: { id: string } | null;
   onSelect: (id: string) => void;
 }
 
@@ -152,7 +153,7 @@ export default function GardenScene({
   lanterns,
   today,
   light,
-  selectedId,
+  selection,
   onSelect,
 }: GardenSceneProps) {
   const [paused, setPaused] = useState(false);
@@ -184,8 +185,8 @@ export default function GardenScene({
   }, [onSelect]);
 
   useEffect(() => {
-    highlightRef.current(selectedId);
-  }, [selectedId]);
+    highlightRef.current(selection?.id ?? null);
+  }, [selection]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -456,6 +457,13 @@ export default function GardenScene({
 
     const UP = new THREE.Vector3(0, 1, 0);
     const hits: THREE.Mesh[] = [];
+    const bounds = new Map<string, THREE.Box3>();
+    const membership = new Map<string, string>();
+    let flight: ReturnType<typeof focusFlight> | undefined;
+    let pivotHeight: number | undefined;
+    const cancelFlight = () => {
+      flight = undefined;
+    };
     const rings = new Map<string, THREE.Mesh>();
     // Chỉ hiện tên cây đang chọn: vườn đông thì nhãn chồng lên nhau; tên mọi
     // cây đã có trong danh sách bên dưới cảnh.
@@ -642,6 +650,20 @@ export default function GardenScene({
       ring.visible = false;
       scene.add(ring);
       rings.set(tree.id, ring);
+      const box = new THREE.Box3().expandByPoint(position);
+      for (const node of grown.nodes)
+        box.expandByPoint(
+          new THREE.Vector3(node.x, node.y, node.z)
+            .multiplyScalar(grown.scale)
+            .add(position),
+        );
+      box.expandByScalar(20);
+      bounds.set(tree.id, box);
+      if (tree.bed) {
+        const key = "bed:" + tree.bed.id;
+        membership.set(tree.id, key);
+        bounds.set(key, (bounds.get(key) ?? new THREE.Box3()).union(box));
+      }
 
       const hitHeight = Math.max(80, height);
       const hit = new THREE.Mesh(
@@ -761,6 +783,13 @@ export default function GardenScene({
       ring.visible = false;
       scene.add(ring);
       rings.set(lantern.id, ring);
+      bounds.set(
+        lantern.id,
+        new THREE.Box3().setFromCenterAndSize(
+          new THREE.Vector3(position.x, 48, position.z),
+          new THREE.Vector3(36, 96, 36),
+        ),
+      );
 
       const hit = new THREE.Mesh(lanternHitGeometry, hitMaterial);
       hit.position.set(position.x, 48, position.z);
@@ -950,8 +979,14 @@ export default function GardenScene({
         const ratio = resolutionFor(moving ? delta : 0);
         previousTime = elapsed;
         if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+        if (flight) {
+          const done = flight(now, motion.matches);
+          pivotHeight = controls.target.y;
+          if (done) flight = undefined;
+          else requestRender();
+        }
         controls.update();
-        constrainView(goal, controls.target, elevation);
+        constrainView(goal, controls.target, elevation, pivotHeight);
         goal.updateMatrixWorld();
         if (zoom.step(camera, goal, now, motion.matches)) {
           camera.position.y = Math.max(
@@ -1049,12 +1084,27 @@ export default function GardenScene({
     };
     highlightRef.current = (id) => {
       selected = id;
-      for (const [ringId, ring] of rings) ring.visible = ringId === id;
+      for (const [ringId, ring] of rings)
+        ring.visible = ringId === id || membership.get(ringId) === id;
+      const box = id && bounds.get(id);
+      if (box) {
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = !motion.matches;
+        zoom.stop();
+        flight = focusFlight(
+          goal,
+          controls.target,
+          box,
+          id.startsWith("bed:"),
+          performance.now(),
+        );
+      }
       requestRender();
     };
-    highlightRef.current(selectedId);
-
     const home = () => {
+      cancelFlight();
+      pivotHeight = undefined;
       // Flush any pending orbit/pan inertia before restoring the overview.
       controls.enableDamping = false;
       controls.update();
@@ -1068,6 +1118,11 @@ export default function GardenScene({
     resetCamera.current = home;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (
+        event.key.startsWith("Arrow") ||
+        ["+", "=", "-", "_"].includes(event.key)
+      )
+        cancelFlight();
       if (event.key === "Home") home();
       else if (event.key === "+" || event.key === "=") {
         zoom.start();
@@ -1160,6 +1215,8 @@ export default function GardenScene({
     applyTheme();
     resize();
     home();
+    highlightRef.current(selection?.id ?? null);
+    controls.addEventListener("start", cancelFlight);
 
     return () => {
       visibility.disconnect();
@@ -1168,6 +1225,7 @@ export default function GardenScene({
       syncMotion.current = () => {};
       cancelAnimationFrame(frame);
       resetCamera.current = () => {};
+      controls.removeEventListener("start", cancelFlight);
       controls.removeEventListener("change", requestRender);
       canvas.removeEventListener("wheel", zoom.start);
       canvas.removeEventListener("pointerdown", zoom.stop);
