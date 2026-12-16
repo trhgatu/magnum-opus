@@ -85,8 +85,9 @@ export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Kéo để đi vòng quanh vườn, cuộn để lại gần, chạm vào một cây hay một
-            đèn để nghe nó kể.
+            Kéo để xoay, kéo chuột phải hoặc dùng hai ngón tay để di chuyển.
+            Cuộn hoặc chụm hai ngón để thu phóng. Chạm vào cây hay đèn để nghe
+            nó kể.
           </p>
         )}
       </div>
