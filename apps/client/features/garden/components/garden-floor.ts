@@ -10,10 +10,11 @@ export function fallenDebris(
 ) {
   const result = [];
   for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + tree.x;
-    const r = 24 + ((i * 31 + Math.abs(tree.z)) % 56);
-    const x = tree.x + Math.sin(a) * r,
-      z = tree.z + Math.cos(a) * r;
+    const a = i * 2.4 + tree.x + 0.35 * Math.sin(i * 4.1);
+    const r = 22 + ((i * 31 + Math.abs(tree.z)) % 42);
+    const drift = 10 * Math.cos(a - 1.2);
+    const x = tree.x + Math.sin(a) * (r + drift),
+      z = tree.z + Math.cos(a) * (r + drift);
     if (
       obstacles.some(
         (o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.radius + 9) ** 2,
@@ -25,12 +26,53 @@ export function fallenDebris(
   return result;
 }
 
+// Interpolate the same periodic noise at several scales so the tile edges
+// match. Keep the random stream independent of the number of visible plants.
+export function mossTile(random: () => number) {
+  const size = 128;
+  const noise = Float32Array.from({ length: size * size }, random);
+  const at = (x: number, y: number) => noise[(y & 127) * size + (x & 127)]!;
+  const mix = THREE.MathUtils.lerp;
+  function sample(x: number, y: number, stride: number) {
+    const a = x - (x % stride),
+      b = y - (y % stride);
+    const u = (x - a) / stride,
+      v = (y - b) / stride;
+    return mix(
+      mix(at(a, b), at(a + stride, b), u),
+      mix(at(a, b + stride), at(a + stride, b + stride), u),
+      v,
+    );
+  }
+  const pixels = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const fleck = at(x, y);
+      const moss = THREE.MathUtils.smoothstep(
+        sample(x, y, 16) * 0.38 +
+          sample(x, y, 4) * 0.33 +
+          sample(x, y, 2) * 0.19 +
+          fleck * 0.1,
+        0.29,
+        0.68,
+      );
+      const grain = 44 * (fleck - 0.5);
+      const index = (y * size + x) * 4;
+      pixels[index] = 224 - 20 * moss + grain;
+      pixels[index + 1] = 195 + 38 * moss + grain;
+      pixels[index + 2] = 159 + 32 * moss + grain;
+      pixels[index + 3] = 255;
+    }
+  return pixels;
+}
+
 // An independent color layer preserves the fine, repeating bump and roughness detail.
 export function soilMap(
   steps: Footprint[],
   trees: GardenPlot[],
   compact: boolean,
   random: () => number,
+  rocks: Footprint[] = [],
 ) {
   const size = compact ? 512 : 1024;
   const canvas = document.createElement("canvas");
@@ -52,18 +94,32 @@ export function soilMap(
       z = random() * 2840 - 1420;
     wash(x, z, 20 + random() * 98, i % 3 ? "#a6ac6e52" : "#efc89073");
   }
+  for (const { x, z, radius } of rocks) {
+    wash(x + radius * 0.42, z - radius * 0.3, radius * 1.7, "#79b36bdd");
+  }
+  for (const { x, z } of steps) {
+    wash(x + 11, z - 12, 63, "#72a85989");
+    wash(x, z, 41 + random() * 13, "#eea769e0");
+  }
   paintBeds(ctx, trees);
-  for (const { x, z } of steps) wash(x, z, 41 + random() * 13, "#ffa866d3");
-  for (const { x, z } of trees) wash(x, z, 90, "#a75531f2");
+  for (const { x, z } of trees) {
+    wash(x, z, 74, "#b26b40f2");
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + x;
+      wash(
+        x + Math.sin(a) * 42,
+        z + Math.cos(a) * 42,
+        18 + 8 * Math.cos(z + i),
+        "#ce895886",
+      );
+    }
+  }
   // Break up the broad washes with a small, repeating layer of soil grains.
   const grit = document.createElement("canvas");
   grit.width = grit.height = 128;
   const tile = grit.getContext("2d")!;
   const pixels = tile.createImageData(128, 128);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const value = Math.floor(164 + random() * 92);
-    pixels.data.set([value, value, value, 255], i);
-  }
+  pixels.data.set(mossTile(random));
   tile.putImageData(pixels, 0, 0);
   ctx.globalCompositeOperation = "multiply";
   ctx.fillStyle = ctx.createPattern(grit, "repeat")!;

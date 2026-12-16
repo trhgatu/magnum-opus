@@ -5,7 +5,11 @@ export const tuftRadius = 16;
 export const maxTufts = 2400;
 const spacing = tuftRadius * 2;
 
-export function sampleMeadow(random: () => number, obstacles: Footprint[]) {
+export function sampleMeadow(
+  random: () => number,
+  obstacles: Footprint[],
+  layer: "tuft" | "turf" = "tuft",
+) {
   // Poisson disk sampling by bounded dart throwing. Index discs in every cell
   // touched by their clearance zone so each candidate needs only one lookup.
   const cells = new Map<string, Footprint[]>();
@@ -38,7 +42,8 @@ export function sampleMeadow(random: () => number, obstacles: Footprint[]) {
       0.46 +
       0.41 * Math.sin(x / 115 + z / 57) +
       0.36 * Math.cos(z / 89 - x / 45);
-    if (random() > density) continue;
+    if (random() > (layer === "tuft" ? density : 0.85 - density * 0.5))
+      continue;
     const near = cells.get(key(cell(x), cell(z)));
     if (
       near?.some(

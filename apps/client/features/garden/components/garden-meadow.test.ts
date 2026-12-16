@@ -8,6 +8,20 @@ function randomSource() {
   };
 }
 describe("decorative grass", () => {
+  it("fills gaps without overlapping existing clumps or path stones", () => {
+    const obstacles = [{ x: 0, z: 0, radius: 45 }];
+    const occupied = [...obstacles, ...sampleMeadow(randomSource(), obstacles)];
+    const turf = sampleMeadow(randomSource(), occupied, "turf");
+    expect(turf.length).toBeGreaterThan(0);
+    expect(
+      turf.every((t) =>
+        occupied.every(
+          (o) =>
+            (t.x - o.x) ** 2 + (t.z - o.z) ** 2 >= (t.radius + o.radius) ** 2,
+        ),
+      ),
+    ).toBe(true);
+  });
   it("keeps adjacent tufts apart across cell boundaries and clears rocks and steps", () => {
     const obstacles = [
       { x: -32, z: 31, radius: 100 },
