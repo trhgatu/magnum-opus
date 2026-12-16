@@ -534,6 +534,7 @@ export default function GardenScene({
           tree.variant === "BUILD" &&
           tree.weeks.some((week) => week.status === "CARED"),
       })),
+      seasonRef,
     );
     const origins: THREE.Vector3[] = [];
     const treeGroups: THREE.Group[] = [];
@@ -940,12 +941,7 @@ export default function GardenScene({
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
         const dark = isDark();
-        updateMeadowDetail(
-          controls.getDistance(),
-          time,
-          dark,
-          seasonRef.current,
-        );
+        updateMeadowDetail(controls.getDistance(), time, dark);
         updateAir(phase, dark, canvas.height, cycle, seasonRef.current);
         renderer.render(scene, camera);
         if (updateOverlay || dirty) {

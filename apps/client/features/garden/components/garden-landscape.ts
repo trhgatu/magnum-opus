@@ -1,5 +1,4 @@
 import { wildlife } from "./garden-wildlife";
-import type { Season } from "./garden-season";
 import { pondSite, pondWater, bank, touchesPond } from "./garden-pond";
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
@@ -26,6 +25,7 @@ import { ridge, forestCrown, firTexture } from "./garden-horizon";
 import { singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
+import type { Season } from "./garden-season";
 
 type Keep = <T extends { dispose: () => void }>(item: T) => T;
 type Surface = THREE.MeshStandardMaterial;
@@ -70,6 +70,7 @@ export function landscape(
   >,
   posts: Footprint[],
   trees: GardenPlot[],
+  seasonRef: { readonly current: Season },
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -647,7 +648,8 @@ export function landscape(
   }
   const animate = wildlife(scene, keep, blooms, perches, pond, compact);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (distance: number, elapsed: number, dark: boolean, season: Season) => {
+  return (distance: number, elapsed: number, dark: boolean) => {
+    const season = seasonRef.current;
     animate(elapsed, dark || season === "winter");
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {
