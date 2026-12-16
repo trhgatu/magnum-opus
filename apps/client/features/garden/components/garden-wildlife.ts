@@ -1,3 +1,4 @@
+import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -10,7 +11,7 @@ const turn = Math.PI * 2;
 // Each excursion starts and ends at its perch. A smooth envelope keeps the
 // transition to the idle frame continuous, even with staggered take-offs.
 export function flight(
-  kind: Species,
+  kind: Exclude<Species, "dragonfly">,
   phase: number,
   index: number,
   target: THREE.Vector3,
@@ -30,12 +31,7 @@ export function flight(
       lift * (128 + 20 * Math.sin(2 * a)),
       -143 * lift * lift,
     );
-  if (kind === "dragonfly")
-    return target.set(
-      sign * 64 * Math.sin(a),
-      lift * (17 + 6 * Math.cos(a * 4)),
-      38 * Math.sin(2 * a),
-    );
+
   return target.set(
     sign * lift * (41 * Math.sin(a) + 13 * Math.sin(a * 3)),
     lift * (31 + 10 * Math.sin(a * 4)),
@@ -208,6 +204,7 @@ export function wildlife(
       glass,
       anchors.length * 2,
     );
+    bodies.name = `garden-${kind}-bodies`;
     for (const mesh of [bodies, wings]) {
       mesh.frustumCulled = false;
       mesh.layers.set(1);
@@ -221,7 +218,7 @@ export function wildlife(
       kind === "butterfly"
         ? anchors.map((home) => nectarRoute(home, flowers))
         : undefined;
-    const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 4100 : 5300;
+    const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 2900 : 5300;
     updates.push((elapsed, dark) => {
       bodies.visible = wings.visible = !dark;
       if (dark) return;
@@ -232,7 +229,10 @@ export function wildlife(
             : (elapsed / period + i * 0.37) % 1;
         const route = routes?.[i];
         let active: number;
-        if (route && route.length > 1) {
+        if (kind === "dragonfly") {
+          if (!pond) return;
+          active = patrolPond(origin, pond.radius, elapsed, i, actor);
+        } else if (route && route.length > 1) {
           active = visitFlower(route, elapsed, i, actor);
         } else {
           flight(kind, phase, i, offset);
@@ -270,7 +270,7 @@ export function wildlife(
           kind === "bird"
             ? -0.19 + active * (0.38 + 0.69 * beat)
             : kind === "dragonfly"
-              ? 0.1 + 0.26 * beat
+              ? 0.1 + (0.23 + 0.12 * active) * beat
               : 1.13 + active * (0.74 * beat - 0.72);
         for (let k = 0; k < 2; k++) {
           const side = k ? 1 : -1;
@@ -297,11 +297,7 @@ export function wildlife(
       "dragonfly",
       [-1, 1].map(
         (side) =>
-          new THREE.Vector3(
-            pond.x + side * pond.radius * 0.24,
-            19,
-            pond.z + side * pond.radius * 0.12,
-          ),
+          new THREE.Vector3(pond.x + side * pond.radius * 0.34, 19, pond.z),
       ),
     );
   return (elapsed: number, dark: boolean) => {
