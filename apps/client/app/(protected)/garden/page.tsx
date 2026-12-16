@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/system/empty-state";
 import { PageHeading } from "@/components/system/page-heading";
 import { getGarden } from "@/features/garden/api/garden";
+import { GardenTimeline } from "@/features/garden/components/garden-timeline";
 import { GardenView } from "@/features/garden/components/garden-view";
 import { getToday } from "@/features/today/api/today";
 import { ApiError } from "@/lib/api";
@@ -73,13 +74,15 @@ export default async function GardenPage({
       />
 
       {garden.trees.length > 0 || garden.lanterns.length > 0 || isTimeTravel ? (
-        <GardenView
-          trees={garden.trees}
-          lanterns={garden.lanterns}
-          today={garden.today}
-          ownerToday={ownerToday}
-          light={garden.light}
-        />
+        <div className="flex flex-col gap-6">
+          <GardenTimeline today={garden.today} ownerToday={ownerToday} />
+          <GardenView
+            trees={garden.trees}
+            lanterns={garden.lanterns}
+            today={garden.today}
+            light={garden.light}
+          />
+        </div>
       ) : (
         <EmptyState
           title="Vườn còn trống"

@@ -4,18 +4,11 @@ import type {
   GardenLanternResponse,
   GardenTreeResponse,
 } from "@repo/contracts";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-} from "lucide-react";
+import { formatDayLabel } from "../lib/garden-date";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   gardenStory,
@@ -35,120 +28,21 @@ interface GardenViewProps {
   trees: readonly GardenTreeResponse[];
   lanterns: readonly GardenLanternResponse[];
   today: string;
-  ownerToday: string;
   light: number;
 }
 const chip =
   "rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const chipOn = "border-primary bg-primary text-primary-foreground";
 
-function shiftDay(day: string, amount: number): string {
-  const shifted = new Date(
-    Date.parse(`${day}T00:00:00.000Z`) + amount * 86_400_000,
-  );
-  return shifted.toISOString().slice(0, 10);
-}
-
-function formatDayLabel(day: string): string {
-  const [year, month, date] = day.split("-");
-  return `${date}/${month}/${year}`;
-}
-
-function gardenHref(day: string, ownerToday: string): string {
-  return day >= ownerToday ? "/garden" : `/garden?at=${day}`;
-}
-
-export function GardenView({
-  trees,
-  lanterns,
-  today,
-  ownerToday,
-  light,
-}: GardenViewProps) {
-  const router = useRouter();
+export function GardenView({ trees, lanterns, today, light }: GardenViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = trees.find((tree) => tree.id === selectedId) ?? null;
   const labels = lanternLabels(lanterns);
   const selectedLantern =
     lanterns.find((lantern) => lantern.id === selectedId) ?? null;
 
-  const isTimeTravel = today < ownerToday;
-  const previousWeek = shiftDay(today, -7);
-  const nextWeek = shiftDay(today, 7);
-
   return (
-    <div className="flex flex-col gap-6">
-      <nav
-        aria-label="Mốc thời gian của khu vườn"
-        className="flex flex-wrap items-center justify-between gap-3"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={gardenHref(previousWeek, ownerToday)}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <ChevronLeft aria-hidden="true" />7 ngày trước
-          </Link>
-
-          <label className="inline-flex items-center gap-2 rounded-md border bg-background px-2.5 py-1 text-sm">
-            <CalendarDays
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-            <span className="sr-only">Xem khu vườn tại ngày</span>
-            <input
-              type="date"
-              value={today}
-              max={ownerToday}
-              aria-label="Xem khu vườn tại ngày"
-              onChange={(event) => {
-                const next = event.target.value;
-                if (next) {
-                  router.push(gardenHref(next, ownerToday));
-                }
-              }}
-              className="bg-transparent font-mono text-xs tabular-nums focus:outline-none"
-            />
-          </label>
-
-          {isTimeTravel ? (
-            <Link
-              href={gardenHref(nextWeek, ownerToday)}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              7 ngày sau
-              <ChevronRight aria-hidden="true" />
-            </Link>
-          ) : (
-            <span
-              aria-disabled="true"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "pointer-events-none opacity-40",
-              )}
-            >
-              7 ngày sau
-              <ChevronRight aria-hidden="true" />
-            </span>
-          )}
-        </div>
-
-        {isTimeTravel ? (
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              Đang xem ngày {formatDayLabel(today)}
-            </span>
-            <Link
-              href="/garden"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              <RotateCcw aria-hidden="true" />
-              Về hôm nay
-            </Link>
-          </div>
-        ) : null}
-      </nav>
-
+    <>
       <div className="overflow-hidden rounded-3xl border shadow-sm">
         <GardenScene
           trees={trees}
@@ -260,6 +154,6 @@ export function GardenView({
           </ul>
         </section>
       ) : null}
-    </div>
+    </>
   );
 }

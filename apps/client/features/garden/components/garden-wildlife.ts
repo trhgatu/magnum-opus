@@ -175,7 +175,7 @@ export function wildlife(
   pond: Footprint | null,
   compact: boolean,
 ) {
-  const updates: ((phase: number, dark: boolean) => void)[] = [];
+  const updates: ((elapsed: number, dark: boolean) => void)[] = [];
   function flock(kind: Species, anchors: THREE.Vector3[]) {
     if (!anchors.length) return;
     const material = keep(
@@ -216,10 +216,12 @@ export function wildlife(
       joint = new THREE.Object3D();
     const offset = new THREE.Vector3(),
       tangent = new THREE.Vector3();
-    updates.push((phase, dark) => {
+    const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 4100 : 5300;
+    updates.push((elapsed, dark) => {
       bodies.visible = wings.visible = !dark;
       if (dark) return;
       anchors.forEach((origin, i) => {
+        const phase = (elapsed / period + i * 0.37) % 1;
         flight(kind, phase, i, offset);
         flight(kind, Math.min(1, phase + 0.002), i, tangent).sub(offset);
         actor.position.copy(origin).add(offset);
@@ -286,7 +288,7 @@ export function wildlife(
           ),
       ),
     );
-  return (phase: number, dark: boolean) => {
-    for (const update of updates) update(phase, dark);
+  return (elapsed: number, dark: boolean) => {
+    for (const update of updates) update(elapsed, dark);
   };
 }
