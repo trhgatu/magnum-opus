@@ -24,6 +24,14 @@ export function leafFlight(
   );
 }
 
+// A soft glow followed by a shorter echo. Use elapsed time, independent of gusts.
+export function fireflyPulse(seconds: number, seed: number, speed: number) {
+  const angle = seconds * (1.2 + speed) + seed;
+  const glow = Math.max(0, Math.cos(angle)) ** 4;
+  const echo = Math.max(0, Math.cos(angle - 1.62)) ** 10;
+  return 0.12 + 0.84 * glow + 0.44 * echo;
+}
+
 export function gardenAir(
   scene: THREE.Scene,
   keep: Keep,
@@ -64,19 +72,33 @@ export function gardenAir(
       speed: 0.6 + random() * 0.6,
     };
   });
+  // Group visitors near the path without changing the distribution of snow or pollen.
+  const visitors = sparks.map(({ seed, y }, i) => {
+    const anchor = sparks[i - (i % 3)]!;
+    const scale = Math.min(
+      1,
+      680 / Math.max(1, Math.hypot(anchor.x, anchor.z)),
+    );
+    return {
+      x: anchor.x * scale + Math.cos(seed) * 42,
+      y: 24 + y * 0.5,
+      z: anchor.z * scale + Math.sin(seed) * 42,
+    };
+  });
   const geometry = keep(new THREE.BufferGeometry());
   const positions = new THREE.BufferAttribute(
     new Float32Array(sparks.length * 3),
     3,
   );
   const pulses = new THREE.BufferAttribute(new Float32Array(sparks.length), 1);
+  const insects = new THREE.BufferAttribute(new Uint8Array(sparks.length), 1);
+  geometry.setAttribute("insect", insects);
   geometry.setAttribute("position", positions);
   geometry.setAttribute("pulse", pulses);
   const material = keep(
     new THREE.ShaderMaterial({
       uniforms: {
         screenHeight: { value: 1 },
-        night: { value: false },
         frost: { value: false },
       },
       transparent: true,
@@ -84,9 +106,13 @@ export function gardenAir(
       blending: THREE.AdditiveBlending,
       vertexShader: `
  attribute float pulse;
+ attribute float insect;
+ varying float visitor;
  varying float brightness;
- uniform float screenHeight;uniform bool night;
+ uniform float screenHeight;
  void main(){
+ visitor=insect;
+ bool night=insect>.5;
  vec4 eye=modelViewMatrix*vec4(position,1.);
  gl_Position=projectionMatrix*eye;
  float depth=max(1.,-eye.z);
@@ -94,15 +120,15 @@ export function gardenAir(
  gl_PointSize=clamp((night?32.:7.)*screenHeight*projectionMatrix[1][1]/depth,night?4.:2.,night?44.:11.);
  }`,
       fragmentShader: `
- uniform bool night;
+ varying float visitor;
  uniform bool frost;
  varying float brightness;
  void main(){
  float r=length(gl_PointCoord-.5)*2.;
  float halo=pow(max(0.,1.-r),3.);
  float core=1.-smoothstep(.04,.19,r);
- if(frost){gl_FragColor=vec4(.79,.91,1.,brightness*(1.-smoothstep(.12,.77,r)));return;}
- if(!night){gl_FragColor=vec4(1.,.92,.54,brightness*pow(max(0.,1.-r),1.8));return;}
+ if(visitor<.5 && frost){gl_FragColor=vec4(.79,.91,1.,brightness*(1.-smoothstep(.12,.77,r)));return;}
+ if(visitor<.5){gl_FragColor=vec4(1.,.92,.54,brightness*pow(max(0.,1.-r),1.8));return;}
  gl_FragColor=vec4(mix(vec3(.65,1.,.18),vec3(1.,1.,.76),core),brightness*(core+.46*halo));
  }`,
     }),
@@ -110,6 +136,7 @@ export function gardenAir(
   const flies = new THREE.Points(geometry, material);
   flies.frustumCulled = false;
   scene.add(leaves, flies);
+  let previousDark: boolean | undefined;
   let previous: Season | undefined;
   const tint = new THREE.Color();
   return (
@@ -118,7 +145,15 @@ export function gardenAir(
     height: number,
     cycle: number,
     season: Season = "autumn",
+    elapsed = (cycle + phase) * gustDuration,
   ) => {
+    if (previous !== season || previousDark !== dark) {
+      // Share a single draw call with the remaining snow on winter nights.
+      for (let i = 0; i < sparks.length; i++)
+        insects.setX(i, dark && (season !== "winter" || i % 4 === 0) ? 1 : 0);
+      insects.needsUpdate = true;
+      previousDark = dark;
+    }
     if (previous !== season) {
       const colors =
         season === "spring"
@@ -158,31 +193,31 @@ export function gardenAir(
       leaves.instanceMatrix.needsUpdate = true;
     }
     material.uniforms.frost!.value = winter;
-    material.uniforms.night!.value = dark && !winter;
     material.uniforms.screenHeight!.value = height;
+    const seconds = elapsed / 1000;
     sparks.forEach(({ x, y, z, seed, speed }, i) => {
+      if (insects.getX(i)) {
+        const home = visitors[i]!;
+        const a = seconds * speed + seed;
+        positions.setXYZ(
+          i,
+          home.x + 26 * Math.sin(a * 0.7) + 8 * Math.cos(a * 1.6),
+          home.y + 12 * Math.sin(a * 1.15) + 5 * Math.cos(seconds + seed),
+          home.z + 23 * Math.cos(a * 0.93) + 6 * Math.sin(2 * a),
+        );
+        pulses.setX(i, fireflyPulse(seconds, seed, speed));
+        return;
+      }
       const t = phase * Math.PI * 2;
       positions.setXYZ(
         i,
         x + 24 * Math.cos(t + seed) + (dark ? 0 : 46 * envelope * envelope),
         winter
           ? 430 * (1 - (((seed + cycle + phase) * speed) % 1))
-          : y * (dark ? 1 : 2.3) + 11 * Math.sin(2 * t + seed),
+          : y * 2.3 + 11 * Math.sin(2 * t + seed),
         z + 17 * Math.sin(t + seed),
       );
-      pulses.setX(
-        i,
-        winter
-          ? 0.76
-          : dark
-            ? 0.13 +
-              0.22 * Math.pow(Math.cos(seed), 6) +
-              envelope *
-                (0.1 +
-                  0.73 *
-                    Math.pow(Math.max(0, Math.sin(3 * t * speed + seed)), 3))
-            : 0.35 + 0.32 * Math.sin(seed + t),
-      );
+      pulses.setX(i, winter ? 0.76 : 0.35 + 0.32 * Math.sin(seed + t));
     });
     positions.needsUpdate = true;
     pulses.needsUpdate = true;

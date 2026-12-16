@@ -1055,7 +1055,7 @@ export default function GardenScene({
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
         updateMeadowDetail(controls.getDistance(), time, dark);
-        updateAir(phase, dark, canvas.height, cycle, seasonRef.current);
+        updateAir(phase, dark, canvas.height, cycle, seasonRef.current, time);
         renderer.render(scene, camera);
         if (updateOverlay || dirty || sunlight !== lastSun) {
           const shafts = shaftPosition(controls.getAzimuthalAngle());
