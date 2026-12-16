@@ -1,27 +1,36 @@
 import * as THREE from "three";
 import { singleLeaf } from "./garden-botany";
-import type { Season } from "./garden-season";
+import { blossomSpray, type Season } from "./garden-season";
 
 type Keep = <T extends { dispose: () => void }>(value: T) => T;
 export const gustDuration = 6200;
+
+type Ground = (x: number, z: number) => number;
+const flat: Ground = () => 0;
 
 export function leafFlight(
   origin: THREE.Vector3,
   progress: number,
   seed: number,
   target: THREE.Vector3,
+  petal = false,
+  windTravel = THREE.MathUtils.clamp(progress, 0, 1),
+  ground: Ground = flat,
 ) {
   const t = THREE.MathUtils.clamp(progress, 0, 1);
-  const arc = t * Math.PI * 3;
-  // Accelerate into the drift, flutter sideways, then settle above the ground.
-  const distance = Math.min(135, origin.y * 0.68);
-  return target.set(
-    origin.x + distance * (t + 0.12 * Math.sin(arc)),
-    THREE.MathUtils.lerp(origin.y, 2, t * (0.86 + 0.14 * t)),
-    origin.z +
-      distance *
-        (0.17 * Math.sin(arc + seed) - 0.17 * Math.sin(seed) + 0.13 * t),
-  );
+  const sway = 4 * t * (1 - t);
+  const flutter = seed + t * Math.PI * (petal ? 5 : 3);
+  // Drift along the same X/Z bearing as the canopy, with a lateral flutter.
+  const span = Math.min(135, origin.y * (petal ? 0.86 : 0.61));
+  const forward = span * windTravel;
+  const cross = span * sway * (petal ? 0.22 : 0.14) * Math.sin(flutter);
+  const x = origin.x + forward - 0.32 * cross;
+  const z = origin.z + 0.32 * forward + cross;
+  // Linear drag limits vertical speed after the initial acceleration.
+  const drag = petal ? 7 : 4;
+  const fall = (drag * t + Math.expm1(-drag * t)) / (drag + Math.expm1(-drag));
+  const floor = ground(x, z) + 2;
+  return target.set(x, THREE.MathUtils.lerp(origin.y, floor, fall), z);
 }
 
 // A soft glow followed by a shorter echo. Use elapsed time, independent of gusts.
@@ -39,10 +48,13 @@ export function gardenAir(
   curve: THREE.CatmullRomCurve3,
   random: () => number,
   compact: boolean,
+  ground: Ground = flat,
 ) {
   const count = Math.min(origins.length, compact ? 8 : 18);
+  const leaf = keep(singleLeaf());
+  const petal = keep(blossomSpray(1));
   const leaves = new THREE.InstancedMesh(
-    keep(singleLeaf()),
+    leaf,
     keep(
       new THREE.MeshStandardMaterial({
         side: THREE.DoubleSide,
@@ -52,11 +64,14 @@ export function gardenAir(
     ),
     count,
   );
+  leaves.name = "garden-falling-foliage";
   leaves.frustumCulled = false;
   const samples = Array.from({ length: count }, (_, i) => {
     return {
       index: Math.floor((i * origins.length) / count),
       delay: random() * 0.34,
+      release: -1,
+      travel: 0,
       seed: random() * Math.PI * 2,
       size: 9 + random() * 6,
     };
@@ -136,6 +151,8 @@ export function gardenAir(
   const flies = new THREE.Points(geometry, material);
   flies.frustumCulled = false;
   scene.add(leaves, flies);
+  let lastTime = 0,
+    lastWind = 0;
   let previousDark: boolean | undefined;
   let previous: Season | undefined;
   const tint = new THREE.Color();
@@ -156,6 +173,8 @@ export function gardenAir(
       previousDark = dark;
     }
     if (previous !== season) {
+      leaves.geometry = season === "spring" ? petal : leaf;
+      for (const sample of samples) sample.release = -1;
       const colors =
         season === "spring"
           ? [0xffcadb, 0xfff3ef]
@@ -170,28 +189,69 @@ export function gardenAir(
     }
     const winter = season === "winter";
     const envelope = Math.sin(Math.PI * phase);
-    leaves.visible = !winter && phase > 0 && phase < 1 && count > 0;
+    const spring = season === "spring";
+    const wind = (cycle + phase) * gustDuration;
+    const dt = elapsed - lastTime;
+    const speed = dt > 0 ? (wind - lastWind) / dt : 0;
+    lastWind = wind;
+    lastTime = elapsed;
+    leaves.visible = !winter && elapsed > 0 && count > 0;
     if (leaves.visible) {
-      samples.forEach(({ index, delay, seed: angle, size }, i) => {
-        const origin = origins[(index + cycle) % origins.length]!;
-        const seed = angle + cycle * 2.4;
-        const t = THREE.MathUtils.clamp((phase - delay) / 0.66, 0, 1);
-        leafFlight(origin, t, seed, dummy.position);
+      let airborne = false;
+      for (let i = 0; i < leaves.count; i++) {
+        const sample = samples[i]!;
+        const period = gustDuration * (0.93 + sample.delay);
+        const release = Math.floor(elapsed / period - sample.delay);
+        if (release < 0) {
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          leaves.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        const age = elapsed - (release + sample.delay) * period;
+        const origin = origins[(sample.index + release) % origins.length]!;
+        const duration = Math.min(
+          period * 0.85,
+          (spring ? 3100 : 2300) + origin.y * 10,
+        );
+        const t = Math.min(age / duration, 1);
+        const seed = sample.seed + release * 2.4;
+        // Integrate only while airborne. A wind change cannot move a landed leaf.
+        if (sample.release !== release || dt < 0) {
+          sample.release = release;
+          sample.travel = t * (dt > 0 ? speed : 1);
+        } else if (dt > 0) {
+          sample.travel +=
+            (speed *
+              Math.max(0, Math.min(age, duration) - Math.max(0, age - dt))) /
+            duration;
+        }
+        leafFlight(
+          origin,
+          t,
+          seed,
+          dummy.position,
+          spring,
+          sample.travel,
+          ground,
+        );
+        const free = 1 - THREE.MathUtils.smoothstep(t, 0.74, 1);
         dummy.rotation.set(
-          0.45 * Math.cos(t * 16 + seed),
-          seed + t * 6,
-          seed + t * 9,
+          free * 0.72 * Math.cos(t * 16 + seed),
+          seed + t * (spring ? 5 : 3),
+          free * (spring ? 0.65 : 1.1) * Math.sin(t * 13 + seed),
+          "YXZ",
         );
-        dummy.scale.setScalar(
-          size *
-            (season === "spring" ? 0.51 : 1) *
-            THREE.MathUtils.smoothstep(t, 0, 0.09) *
-            (1 - THREE.MathUtils.smoothstep(t, 0.86, 1)),
-        );
+        const scale =
+          THREE.MathUtils.smoothstep(t, 0, 0.075) *
+          (1 - THREE.MathUtils.smoothstep(age - duration, 180, 780));
+        if (scale > 0) airborne = true;
+        dummy.scale.setScalar(sample.size * (spring ? 0.55 : 1) * scale);
         dummy.updateMatrix();
         leaves.setMatrixAt(i, dummy.matrix);
-      });
-      leaves.instanceMatrix.needsUpdate = true;
+      }
+      leaves.visible = airborne;
+      if (airborne) leaves.instanceMatrix.needsUpdate = true;
     }
     material.uniforms.frost!.value = winter;
     material.uniforms.screenHeight!.value = height;

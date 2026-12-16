@@ -839,6 +839,7 @@ export default function GardenScene({
       curve,
       seeded(133),
       canvas.clientWidth < 640,
+      elevation,
     );
     const frost = frostLayer(materials.ground);
     const blossoms = keep(blossomSpray());
