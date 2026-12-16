@@ -14,6 +14,7 @@ import {
 } from "./garden-habit-details";
 import { meadowBlade } from "./garden-wildflowers";
 import { fern } from "./garden-floor";
+import { ecosystem } from "./garden-ecosystem";
 import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
 import {
@@ -1060,8 +1061,17 @@ export default function GardenScene({
           material.emissiveIntensity = lit * 1.75 * pulse;
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
-        updateMeadowDetail(controls.getDistance(), time, dark);
-        updateAir(phase, dark, canvas.height, cycle, seasonRef.current, time);
+        const activity = ecosystem(seasonRef.current, { cloud, rain, mist });
+        updateMeadowDetail(controls.getDistance(), time, dark, activity);
+        updateAir(
+          phase,
+          dark,
+          canvas.height,
+          cycle,
+          seasonRef.current,
+          time,
+          activity.glow,
+        );
         renderer.render(scene, camera);
         if (updateOverlay || dirty || sunlight !== lastSun) {
           const shafts = shaftPosition(controls.getAzimuthalAngle());
