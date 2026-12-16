@@ -1,3 +1,4 @@
+import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
 import * as THREE from "three";
@@ -168,11 +169,12 @@ export function wildlife(
   scene: THREE.Scene,
   keep: Keep,
   flowers: THREE.Vector3[],
-  rocks: THREE.Vector3[],
+  perches: THREE.Vector3[],
   pond: Footprint | null,
   compact: boolean,
 ) {
-  const updates: ((elapsed: number, dark: boolean) => void)[] = [];
+  const updates: ((elapsed: number, dark: boolean, winter: boolean) => void)[] =
+    [];
   function flock(kind: Species, anchors: THREE.Vector3[]) {
     if (!anchors.length) return;
     const material = keep(
@@ -217,14 +219,20 @@ export function wildlife(
     const routes =
       kind === "butterfly"
         ? anchors.map((home) => nectarRoute(home, flowers))
-        : undefined;
+        : kind === "bird"
+          ? anchors.map((home) => birdRoute(home, perches))
+          : undefined;
     const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 2900 : 5300;
-    updates.push((elapsed, dark) => {
-      bodies.visible = wings.visible = !dark;
-      if (dark) return;
+    updates.push((elapsed, dark, winter) => {
+      const visible = !dark && (!winter || kind === "bird");
+      bodies.visible = wings.visible = visible;
+      if (!visible) return;
+      bodies.count = winter ? 1 : anchors.length;
+      wings.count = 2 * bodies.count;
       anchors.forEach((origin, i) => {
+        if (i >= bodies.count) return;
         const phase =
-          kind === "butterfly"
+          kind !== "dragonfly"
             ? (Math.max(0, elapsed - i * 310) / period) % 1
             : (elapsed / period + i * 0.37) % 1;
         const route = routes?.[i];
@@ -233,7 +241,10 @@ export function wildlife(
           if (!pond) return;
           active = patrolPond(origin, pond.radius, elapsed, i, actor);
         } else if (route && route.length > 1) {
-          active = visitFlower(route, elapsed, i, actor);
+          active =
+            kind === "bird"
+              ? moveBird(route, elapsed, i, actor)
+              : visitFlower(route, elapsed, i, actor);
         } else {
           flight(kind, phase, i, offset);
           flight(kind, Math.min(1, phase + 0.002), i, tangent).sub(offset);
@@ -291,7 +302,7 @@ export function wildlife(
     });
   }
   flock("butterfly", wildlifeAnchors(flowers, compact ? 5 : 9, 175));
-  flock("bird", wildlifeAnchors(rocks, compact ? 1 : 2, 590));
+  flock("bird", wildlifeAnchors(perches, compact ? 1 : 2, 590));
   if (pond)
     flock(
       "dragonfly",
@@ -300,7 +311,7 @@ export function wildlife(
           new THREE.Vector3(pond.x + side * pond.radius * 0.34, 19, pond.z),
       ),
     );
-  return (elapsed: number, dark: boolean) => {
-    for (const update of updates) update(elapsed, dark);
+  return (elapsed: number, dark: boolean, winter = false) => {
+    for (const update of updates) update(elapsed, dark, winter);
   };
 }
