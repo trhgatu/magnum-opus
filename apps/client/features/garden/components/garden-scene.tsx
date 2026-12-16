@@ -49,6 +49,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import styles from "./garden-atmosphere.module.css";
+import {
+  applySeason,
+  blossomSpray,
+  frostLayer,
+  gardenSeason,
+  seasonLabels,
+  type SeasonChoice,
+} from "./garden-season";
 import { landscape, lanternGlow } from "./garden-landscape";
 import { gardenPath, HIT_RADIUS } from "@/features/garden/lib/garden-layout";
 import { lanternDate, lanternLit } from "@/features/garden/lib/garden-story";
@@ -152,6 +160,14 @@ export default function GardenScene({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onSelectRef = useRef(onSelect);
   const highlightRef = useRef<(id: string | null) => void>(() => {});
+  const [seasonChoice, setSeasonChoice] = useState<SeasonChoice>("calendar");
+  const season = gardenSeason(today, seasonChoice);
+  const seasonRef = useRef(season);
+  const refreshSeason = useRef(() => {});
+  useEffect(() => {
+    seasonRef.current = season;
+    refreshSeason.current();
+  }, [season]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -533,6 +549,7 @@ export default function GardenScene({
           tree.variant === "BUILD" &&
           tree.weeks.some((week) => week.status === "CARED"),
       })),
+      seasonRef,
     );
     const origins: THREE.Vector3[] = [];
     const treeGroups: THREE.Group[] = [];
@@ -755,6 +772,17 @@ export default function GardenScene({
       seeded(133),
       canvas.clientWidth < 640,
     );
+    const frost = frostLayer(materials.ground);
+    const blossoms = keep(blossomSpray());
+    const flowering: THREE.InstancedMesh[] = [];
+    scene.traverse((mesh) => {
+      if (
+        mesh instanceof THREE.InstancedMesh &&
+        mesh.geometry === leafGeometry &&
+        mesh.material === materials.leaf
+      )
+        flowering.push(mesh);
+    });
     let visible = false;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
@@ -950,7 +978,7 @@ export default function GardenScene({
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
         updateMeadowDetail(controls.getDistance(), time, dark);
-        updateAir(phase, dark, canvas.height, cycle);
+        updateAir(phase, dark, canvas.height, cycle, seasonRef.current);
         renderer.render(scene, camera);
         if (updateOverlay || dirty || sunlight !== lastSun) {
           const shafts = shaftPosition(controls.getAzimuthalAngle());
@@ -971,6 +999,15 @@ export default function GardenScene({
       for (const tone of Object.keys(palette) as Tone[]) {
         materials[tone].color.set(palette[tone]);
       }
+      applySeason(materials, seasonRef.current, dark);
+      for (const mesh of flowering) {
+        const shape = seasonRef.current === "spring" ? blossoms : leafGeometry;
+        if (mesh.geometry === shape) continue;
+        mesh.geometry = shape;
+        mesh.boundingSphere = null;
+        renderer.shadowMap.needsUpdate = true;
+      }
+      frost.value = seasonRef.current === "winter" ? (dark ? 0.55 : 0.92) : 0;
       ringMaterial.color.set(dark ? 0xffe6a3 : 0xffc75e);
       for (const { material, lit } of litPapers) {
         material.color
@@ -1076,6 +1113,7 @@ export default function GardenScene({
     canvas.addEventListener("pointerup", onPointerUp);
 
     const themeObserver = new MutationObserver(applyTheme);
+    refreshSeason.current = applyTheme;
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
@@ -1096,6 +1134,7 @@ export default function GardenScene({
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointerup", onPointerUp);
       themeObserver.disconnect();
+      refreshSeason.current = () => {};
       resizeObserver.disconnect();
       for (const tag of tags) tag.element.remove();
       scene.traverse((object) => {
@@ -1110,6 +1149,23 @@ export default function GardenScene({
 
   return (
     <div ref={stageRef} className="relative overflow-hidden">
+      <select
+        aria-label="Mùa trong vườn"
+        className="absolute left-3 top-3 z-10 min-h-10 rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
+        value={seasonChoice}
+        onChange={(event) =>
+          setSeasonChoice(event.target.value as SeasonChoice)
+        }
+      >
+        <option className="bg-slate-900 text-white" value="calendar">
+          Theo ngày · {seasonLabels[gardenSeason(today, "calendar")]}
+        </option>
+        {Object.entries(seasonLabels).map(([mode, label]) => (
+          <option className="bg-slate-900 text-white" key={mode} value={mode}>
+            Mùa {label}
+          </option>
+        ))}
+      </select>
       <canvas
         ref={canvasRef}
         aria-hidden="true"
