@@ -1110,6 +1110,14 @@ export default function GardenScene({
           box,
           id.startsWith("bed:"),
           performance.now(),
+          Array.from(bounds)
+            .filter(
+              ([key]) =>
+                !key.startsWith("bed:") &&
+                key !== id &&
+                membership.get(key) !== id,
+            )
+            .map(([, obstacle]) => obstacle),
         );
       }
       requestRender();

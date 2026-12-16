@@ -112,6 +112,7 @@ export function focusFlight(
   bounds: THREE.Box3,
   group: boolean,
   start: number,
+  obstacles: readonly THREE.Box3[] = [],
 ) {
   const from = camera.position.clone();
   const pivot = target.clone();
@@ -125,17 +126,63 @@ export function focusFlight(
     60,
     2600,
   );
-  const direction = from.clone().sub(pivot).setY(0);
-  if (!direction.lengthSq()) direction.z = 1;
-  const eye = direction
-    .normalize()
-    .setY(group ? 0.95 : 0.42)
-    .setLength(distance)
-    .add(sphere.center);
+  const initial = new THREE.Spherical().setFromVector3(from.sub(pivot));
+  const pitch = Math.atan(group ? 0.95 : 0.42);
+  const end = new THREE.Spherical(distance, Math.PI / 2 - pitch, initial.theta);
+
+  // Score only on selection. Prefer the current heading when visibility ties.
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
+  const eye = new THREE.Vector3();
+  const samples = [0, -0.25, 0.25].map((fraction) => {
+    const point = sphere.center.clone();
+    point.y += fraction * (bounds.max.y - bounds.min.y);
+    return point;
+  });
+  let best = Infinity;
+  for (const turn of [0, 30, -30, 60, -60, 90, -90]) {
+    for (const rise of [0, 24]) {
+      const phi = Math.PI / 2 - pitch - THREE.MathUtils.degToRad(rise);
+      const theta = initial.theta + THREE.MathUtils.degToRad(turn);
+      let score = Math.abs(turn) + rise * 1.5;
+      if (score >= best) continue;
+      eye.setFromSphericalCoords(distance, phi, theta).add(sphere.center);
+      for (const [i, point] of samples.entries()) {
+        ray.origin.copy(eye);
+        ray.direction.subVectors(point, eye).normalize();
+        const limit = point.distanceToSquared(eye);
+        if (
+          obstacles.some(
+            (box) =>
+              box.containsPoint(eye) ||
+              (ray.intersectBox(box, hit) &&
+                hit.distanceToSquared(eye) < limit),
+          )
+        ) {
+          score += i === 0 ? 1000 : 200;
+        }
+      }
+      if (score < best) {
+        best = score;
+        end.set(distance, phi, theta);
+      }
+    }
+  }
+
+  // Orbit the moving pivot so a turn never cuts through the subject.
+  const lift = Math.min(0.18, pivot.distanceTo(sphere.center) / 2000);
   return (now: number, reduced: boolean) => {
-    const t = reduced ? 1 : THREE.MathUtils.smoothstep(now - start, 0, 760);
-    camera.position.lerpVectors(from, eye, t);
+    const t = reduced ? 1 : THREE.MathUtils.smootherstep(now - start, 0, 760);
     target.lerpVectors(pivot, sphere.center, t);
+    const phi =
+      THREE.MathUtils.lerp(initial.phi, end.phi, t) - lift * 4 * t * (1 - t);
+    camera.position
+      .setFromSphericalCoords(
+        THREE.MathUtils.lerp(initial.radius, distance, t),
+        Math.max(0, phi),
+        THREE.MathUtils.lerp(initial.theta, end.theta, t),
+      )
+      .add(target);
     return t === 1;
   };
 }

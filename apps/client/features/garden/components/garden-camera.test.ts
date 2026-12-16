@@ -124,3 +124,46 @@ it("snaps to a tree with reduced motion", () => {
   ).toBe(true);
   expect(target.length()).toBe(0);
 });
+
+it("turns around a foreground tree without crossing the pivot", () => {
+  const camera = new THREE.PerspectiveCamera(38, 1, 5, 9000);
+  camera.position.set(0, 70, 300);
+  const target = new THREE.Vector3();
+  const box = new THREE.Box3().expandByPoint(target).expandByScalar(30);
+  const tree = new THREE.Box3(
+    new THREE.Vector3(-18, -20, 65),
+    new THREE.Vector3(18, 180, 90),
+  );
+  const step = focusFlight(camera, target, box, false, 0, [tree]);
+  for (let now = 0; now <= 760; now += 38) {
+    step(now, false);
+    expect(camera.position.distanceTo(target)).toBeGreaterThan(180);
+  }
+  expect(Math.abs(camera.position.x)).toBeGreaterThan(50);
+  const sight = new THREE.Ray(
+    camera.position,
+    target.clone().sub(camera.position).normalize(),
+  );
+  expect(sight.intersectsBox(tree)).toBe(false);
+});
+
+it("keeps the heading when obstacles are beyond the camera and supports retargeting", () => {
+  const camera = new THREE.PerspectiveCamera(38, 1, 5, 9000);
+  camera.position.set(0, 70, 300);
+  const target = new THREE.Vector3();
+  const box = new THREE.Box3()
+    .expandByPoint(new THREE.Vector3(100, 40, 10))
+    .expandByScalar(20);
+  const far = new THREE.Box3(
+    new THREE.Vector3(-200, 0, 250),
+    new THREE.Vector3(200, 200, 300),
+  );
+  focusFlight(camera, target, box, false, 0, [far])(380, false);
+  expect(camera.position.x).toBeCloseTo(target.x);
+  const before = camera.position.clone();
+  const next = focusFlight(camera, target, box, false, 380, [far]);
+  next(380, false);
+  expect(camera.position.distanceTo(before)).toBeLessThan(1e-8);
+  next(381, true);
+  expect(camera.position.x).toBeCloseTo(100);
+});
