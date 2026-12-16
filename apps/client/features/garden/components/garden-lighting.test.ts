@@ -37,12 +37,38 @@ describe("Garden lighting", () => {
     "limits shadow passes and restores the resting pose (compact %s)",
     (compact) => {
       const refresh = shadowRefresh(compact);
-      expect(refresh(0, 0)).toBe(false);
-      expect(refresh(0.1, 100)).toBe(true);
-      expect(refresh(0.11, 140)).toBe(false);
-      expect(refresh(0.12, 220)).toBe(!compact);
-      expect(refresh(0, 230)).toBe(true);
-      expect(refresh(0, 250)).toBe(false);
+      const tick = (phase: number, now: number, moving = true, dirty = false) =>
+        refresh(phase, now, moving, 1300, 0.88, 16, dirty);
+      expect(tick(0, 0)).toBe(false);
+      expect(tick(0, 1, true, true)).toBe(true);
+      expect(tick(0.5, 300)).toBe(true);
+      expect(tick(0.51, 340)).toBe(false);
+      expect(tick(0.52, 420)).toBe(!compact);
+      expect(tick(0.53, 430, false)).toBe(true);
+      expect(tick(0.53, 850, false)).toBe(false);
+      expect(tick(0.53, 851, false, true)).toBe(true);
+      expect(tick(0, 860, false)).toBe(true);
+      expect(tick(0, 960, false)).toBe(false);
+    },
+  );
+  it.each([true, false])(
+    "prioritizes nearby sunlit shadows without exceeding the gust budget (compact %s)",
+    (compact) => {
+      const passes = (distance: number, intensity: number, frameMs: number) => {
+        const refresh = shadowRefresh(compact);
+        let count = 0;
+        for (let now = 0; now < 6200; now += 1000 / (compact ? 30 : 60)) {
+          if (refresh(now / 6200, now, true, distance, intensity, frameMs))
+            count++;
+        }
+        return count;
+      };
+      const near = passes(300, 0.88, 16);
+      const far = passes(1300, 0.88, 16);
+      expect(near).toBeGreaterThan(far);
+      expect(near).toBeLessThanOrEqual(compact ? 47 : 94);
+      expect(passes(300, 0.88, 60)).toBe(far);
+      expect(passes(300, 0.09, 16)).toBeLessThan(far);
     },
   );
   it.each([512, 1024])("aligns ground and instance UVs at %i px", (size) => {
