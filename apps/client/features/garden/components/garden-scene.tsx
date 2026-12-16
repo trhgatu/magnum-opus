@@ -167,6 +167,8 @@ export default function GardenScene({
     );
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 5, 9000);
+    // Keep moving wildlife out of the pond's cached reflection.
+    camera.layers.enable(1);
     const controls = keep(new OrbitControls(camera, canvas));
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI * 0.47;

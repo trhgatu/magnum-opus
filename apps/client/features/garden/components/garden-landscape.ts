@@ -1,3 +1,4 @@
+import { wildlife } from "./garden-wildlife";
 import { pondSite, pondWater, bank, touchesPond } from "./garden-pond";
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
@@ -336,6 +337,8 @@ export function landscape(
   );
   const frond = field(fern(), plants, items.length);
   const fungi = field(mushroom(), plants, items.length * 3);
+  const perches: THREE.Vector3[] = [],
+    blooms: THREE.Vector3[] = [];
   const accents: Footprint[] = [];
   for (const item of items) {
     const { x, z, radius, height, tint, yaw, kind } = item;
@@ -352,6 +355,9 @@ export function landscape(
       continue;
     const stone = kind === "rock";
     if (stone) {
+      perches.push(
+        new THREE.Vector3(x, elevation(x, z) + height * 0.61 + 5, z),
+      );
       const side = radius + 21;
       const fx = x + Math.cos(yaw) * side,
         fz = z + Math.sin(yaw) * side;
@@ -498,6 +504,7 @@ export function landscape(
     if (!hidden && bloom) {
       const kind = Math.floor(((start * 0.79) % 1) * species.length);
       const size = 12 + h * 0.68;
+      blooms.push(new THREE.Vector3(x, elevation(x, z) + size + 2, z));
       flowers[kind]!(
         x,
         elevation(x, z) - 0.6,
@@ -591,8 +598,10 @@ export function landscape(
         }
     }
   }
+  const animate = wildlife(scene, keep, blooms, perches, pond, compact);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
   return (distance: number, phase: number, dark: boolean) => {
+    animate(phase, dark);
     if (water) water(phase, dark);
     for (const { mesh, near, far } of detailMeshes) {
       mesh.geometry =

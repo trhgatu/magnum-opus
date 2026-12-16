@@ -1,0 +1,292 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Footprint } from "./garden-meadow";
+
+type Species = "butterfly" | "bird" | "dragonfly";
+type Keep = <T extends { dispose: () => void }>(item: T) => T;
+const turn = Math.PI * 2;
+
+// Each excursion starts and ends at its perch. A smooth envelope keeps the
+// transition to the idle frame continuous, even with staggered take-offs.
+export function flight(
+  kind: Species,
+  phase: number,
+  index: number,
+  target: THREE.Vector3,
+) {
+  const t = THREE.MathUtils.smoothstep(
+    phase,
+    (index % 4) * 0.045,
+    0.86 + (index % 4) * 0.045,
+  );
+  const lift = Math.sin(Math.PI * t);
+  const a = t * turn;
+  const sign = index % 2 ? 1 : -1;
+  if (t === 0 || t === 1) return target.set(0, 0, 0);
+  if (kind === "bird")
+    return target.set(
+      sign * 163 * Math.sin(a) * lift,
+      lift * (128 + 20 * Math.sin(2 * a)),
+      -143 * lift * lift,
+    );
+  if (kind === "dragonfly")
+    return target.set(
+      sign * 64 * Math.sin(a),
+      lift * (17 + 6 * Math.cos(a * 4)),
+      38 * Math.sin(2 * a),
+    );
+  return target.set(
+    sign * lift * (41 * Math.sin(a) + 13 * Math.sin(a * 3)),
+    lift * (31 + 10 * Math.sin(a * 4)),
+    lift * 28 * Math.cos(a),
+  );
+}
+
+export function wildlifeAnchors(
+  points: THREE.Vector3[],
+  limit: number,
+  gap: number,
+) {
+  const anchors: THREE.Vector3[] = [];
+  for (const p of points) {
+    if (
+      Math.hypot(p.x, p.z) > 850 ||
+      anchors.some((a) => a.distanceToSquared(p) < gap * gap)
+    )
+      continue;
+    anchors.push(p);
+    if (anchors.length === limit) break;
+  }
+  return anchors;
+}
+
+function body(kind: Species) {
+  const parts: THREE.BufferGeometry[] = [];
+  function oval(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+  ) {
+    const shape = new THREE.SphereGeometry(1, 12, 8);
+    shape.scale(w, h, d);
+    shape.translate(x, y, z);
+    const c = new THREE.Color(color);
+    const rgb = [];
+    for (let i = 0; i < shape.getAttribute("position").count; i++)
+      rgb.push(c.r, c.g, c.b);
+    shape.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
+    parts.push(shape);
+  }
+  if (kind === "bird") {
+    oval(0, 0, 0, 5, 5, 9, 0x384968);
+    oval(0, -1.4, 3, 4.6, 4.2, 6, 0xf2ac57);
+    oval(0, 4, 6, 4.3, 4.3, 4.6, 0x274054);
+    oval(0, 3.5, 11, 1.1, 0.96, 2.7, 0xe1a149);
+    oval(0, 0.3, -10, 2, 0.94, 7, 0x22334b);
+    for (const side of [-1, 1])
+      oval(side * 3.6, 5, 7.6, 0.84, 0.84, 0.84, 0x110f0c);
+  } else if (kind === "dragonfly") {
+    oval(0, 0, -4, 0.68, 0.67, 10, 0x188abc);
+    oval(0, 0, 4, 1.4, 1.2, 3, 0x12c8b0);
+    oval(0, 0, 7, 1.95, 1.2, 1.3, 0x103e52);
+  } else {
+    oval(0, 0, 0, 0.89, 0.81, 5, 0x342014);
+    oval(0, 0, 4, 1.1, 1, 1.2, 0x231821);
+  }
+  const combined = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  return combined;
+}
+
+// Build a right wing around its shoulder. Mirroring at the joint gives
+// the opposite wing an identical stroke without scaling the animal's body.
+function wing(kind: Species) {
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const bird = kind === "bird",
+    dragon = kind === "dragonfly";
+  for (let lobe = 0; lobe < (bird ? 1 : 2); lobe++) {
+    const start = positions.length / 3;
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const width = Math.sin(Math.PI * t) ** 0.64;
+      const span = bird ? 21 : dragon ? 15 : lobe ? 8 : 11;
+      const center = bird
+        ? -6 * t * t
+        : dragon
+          ? 3 + (lobe ? -4 : 3) * t
+          : lobe
+            ? -1 - 4 * t
+            : 1 + 5 * t;
+      for (let j = 0; j <= 6; j++) {
+        const u = j / 3 - 1;
+        const chord = bird ? 5 : dragon ? 1.38 : lobe ? 4 : 4.8;
+        positions.push(
+          t * span,
+          0.1 +
+            width * (1 - u * u) * (bird ? 2 : 0.82) -
+            t * t * (bird ? 2 : 0),
+          center + u * chord * (0.12 + 0.88 * width),
+        );
+        const edge = i >= 12 || i < 2 || j === 0 || j === 6;
+        const color = new THREE.Color(
+          bird
+            ? edge
+              ? 0x233247
+              : 0x567293
+            : dragon
+              ? edge
+                ? 0x48a4b1
+                : 0xd1faff
+              : edge
+                ? 0x371f19
+                : i === 11 && j % 2
+                  ? 0xffecc2
+                  : lobe
+                    ? 0xf48317
+                    : 0xffbf21,
+        );
+        colors.push(color.r, color.g, color.b);
+        if (i && j) {
+          const n = start + i * 7 + j;
+          indices.push(n - 8, n - 1, n, n - 8, n, n - 7);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function wildlife(
+  scene: THREE.Scene,
+  keep: Keep,
+  flowers: THREE.Vector3[],
+  rocks: THREE.Vector3[],
+  pond: Footprint | null,
+  compact: boolean,
+) {
+  const updates: ((phase: number, dark: boolean) => void)[] = [];
+  function flock(kind: Species, anchors: THREE.Vector3[]) {
+    if (!anchors.length) return;
+    const material = keep(
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        roughness: 0.72,
+      }),
+    );
+    const glass =
+      kind === "dragonfly"
+        ? keep(
+            new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.68,
+              depthWrite: false,
+            }),
+          )
+        : material;
+    const bodies = new THREE.InstancedMesh(
+      keep(body(kind)),
+      material,
+      anchors.length,
+    );
+    const wings = new THREE.InstancedMesh(
+      keep(wing(kind)),
+      glass,
+      anchors.length * 2,
+    );
+    for (const mesh of [bodies, wings]) {
+      mesh.frustumCulled = false;
+      mesh.layers.set(1);
+      scene.add(mesh);
+    }
+    const actor = new THREE.Object3D(),
+      joint = new THREE.Object3D();
+    const offset = new THREE.Vector3(),
+      tangent = new THREE.Vector3();
+    updates.push((phase, dark) => {
+      bodies.visible = wings.visible = !dark;
+      if (dark) return;
+      anchors.forEach((origin, i) => {
+        flight(kind, phase, i, offset);
+        flight(kind, Math.min(1, phase + 0.002), i, tangent).sub(offset);
+        actor.position.copy(origin).add(offset);
+        const active = THREE.MathUtils.smoothstep(
+          offset.y,
+          0,
+          kind === "bird" ? 28 : 9,
+        );
+        const heading = Math.atan2(tangent.x, tangent.z);
+        const rest = i * 2.4 + 0.5;
+        const delta = Math.atan2(
+          Math.sin(heading - rest),
+          Math.cos(heading - rest),
+        );
+        actor.rotation.set(
+          -0.18 * active * Math.cos(phase * turn),
+          rest + active * delta,
+          0.16 * active * Math.sin(phase * turn * 2 + i),
+          "YXZ",
+        );
+        actor.updateMatrix();
+        bodies.setMatrixAt(i, actor.matrix);
+        const beat = Math.sin(
+          turn *
+            phase *
+            (kind === "bird" ? 14 : kind === "dragonfly" ? 23 : 17) +
+            i,
+        );
+        const stroke =
+          kind === "bird"
+            ? -0.19 + active * (0.38 + 0.69 * beat)
+            : kind === "dragonfly"
+              ? 0.1 + 0.26 * beat
+              : 1.13 + active * (0.74 * beat - 0.72);
+        for (let k = 0; k < 2; k++) {
+          const side = k ? 1 : -1;
+          joint.rotation.set(
+            0,
+            kind === "bird" ? side * (1 - active) * 1.39 : 0,
+            side * stroke,
+          );
+          joint.scale.set(side, 1, 1);
+          joint.position.set(0, kind === "bird" ? 2 : 0.2, 0);
+          joint.updateMatrix();
+          joint.matrix.premultiply(actor.matrix);
+          wings.setMatrixAt(i * 2 + k, joint.matrix);
+        }
+      });
+      bodies.instanceMatrix.needsUpdate =
+        wings.instanceMatrix.needsUpdate = true;
+    });
+  }
+  flock("butterfly", wildlifeAnchors(flowers, compact ? 5 : 9, 175));
+  flock("bird", wildlifeAnchors(rocks, compact ? 1 : 2, 590));
+  if (pond)
+    flock(
+      "dragonfly",
+      [-1, 1].map(
+        (side) =>
+          new THREE.Vector3(
+            pond.x + side * pond.radius * 0.24,
+            19,
+            pond.z + side * pond.radius * 0.12,
+          ),
+      ),
+    );
+  return (phase: number, dark: boolean) => {
+    for (const update of updates) update(phase, dark);
+  };
+}
