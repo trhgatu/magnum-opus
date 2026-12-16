@@ -146,6 +146,7 @@ export function gardenAir(
     cycle: number,
     season: Season = "autumn",
     elapsed = (cycle + phase) * gustDuration,
+    glow = 1,
   ) => {
     if (previous !== season || previousDark !== dark) {
       // Share a single draw call with the remaining snow on winter nights.
@@ -205,7 +206,7 @@ export function gardenAir(
           home.y + 12 * Math.sin(a * 1.15) + 5 * Math.cos(seconds + seed),
           home.z + 23 * Math.cos(a * 0.93) + 6 * Math.sin(2 * a),
         );
-        pulses.setX(i, fireflyPulse(seconds, seed, speed));
+        pulses.setX(i, glow * fireflyPulse(seconds, seed, speed));
         return;
       }
       const t = phase * Math.PI * 2;
