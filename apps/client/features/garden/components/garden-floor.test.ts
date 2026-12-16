@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { fallenDebris, fern, mushroom, pavingStone } from "./garden-floor";
+import {
+  fallenDebris,
+  fern,
+  mushroom,
+  pavingStone,
+  mossTile,
+} from "./garden-floor";
 
 describe("garden floor", () => {
+  it("blends green moss and warm soil while preserving the terrain random stream", () => {
+    let calls = 0;
+    const pixels = mossTile(() => (++calls % 128) / 128);
+    expect(calls).toBe(128 * 128);
+    expect(pixels.length).toBe(128 * 128 * 4);
+    const soil = 4 * 12,
+      moss = 4 * 105;
+    expect(pixels[soil]).toBeGreaterThan(pixels[soil + 1]!);
+    expect(pixels[moss + 1]).toBeGreaterThan(pixels[moss]!);
+    expect(pixels.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+  });
   it("keeps leaf litter away from the path and within the canopy", () => {
     const tree = { x: 20, z: 8, radius: 28 };
     const full = fallenDebris(tree, [], 26);

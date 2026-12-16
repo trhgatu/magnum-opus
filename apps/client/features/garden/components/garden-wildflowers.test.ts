@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { floweringShoot, meadowBlade, species } from "./garden-wildflowers";
+import {
+  floweringShoot,
+  meadowBlade,
+  species,
+  turfSpray,
+} from "./garden-wildflowers";
 
 describe("garden ground cover", () => {
+  it("fits three rooted short blades into half the previous triangle budget", () => {
+    const spray = turfSpray();
+    const positions = spray.getAttribute("position");
+    expect(positions.count).toBe(9);
+    for (let i = 0; i < positions.count; i += 3) {
+      expect(positions.getY(i)).toBe(0);
+      expect(positions.getY(i + 1)).toBe(0);
+      expect(positions.getY(i + 2)).toBeGreaterThan(0);
+    }
+    expect(spray.getAttribute("color").count).toBe(positions.count);
+    spray.dispose();
+  });
   it("keeps detailed and simplified flowers rooted with their heads at the same height", () => {
     for (const kind of species) {
       const close = floweringShoot(kind, true);
