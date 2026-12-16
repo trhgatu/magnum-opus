@@ -1,3 +1,4 @@
+import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
 import { it, expect, describe } from "vitest";
@@ -6,6 +7,55 @@ import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
 import { swim } from "./garden-pond";
 
 describe("garden wildlife", () => {
+  it("takes off, lands on a distinct perch and folds both wings", () => {
+    const home = new THREE.Vector3(0, 98, 0),
+      rock = new THREE.Vector3(180, 18, 50);
+    const route = birdRoute(home, [
+      home,
+      new THREE.Vector3(8, 90, 0),
+      rock,
+      new THREE.Vector3(500, 0, 0),
+    ]);
+    expect(route).toEqual([home, rock]);
+    expect(birdRoute(home, [home])).toEqual([home]);
+    const actor = new THREE.Object3D();
+    expect(moveBird(route, 0, 0, actor)).toBe(0);
+    expect(actor.position.equals(home)).toBe(true);
+    expect(moveBird(route, 3652, 0, actor)).toBe(1);
+    expect(actor.position.y).toBeGreaterThan(home.y);
+    for (const time of [6200, 8300, 9100]) {
+      expect(moveBird(route, time, 0, actor)).toBe(0);
+      expect(actor.position.equals(rock)).toBe(true);
+    }
+    moveBird(route, 16600, 0, actor);
+    expect(actor.position.equals(home)).toBe(true);
+  });
+  it("keeps one winter bird, hides insects and restores the flock in spring", () => {
+    const scene = new THREE.Scene();
+    const update = wildlife(
+      scene,
+      (x) => x,
+      [new THREE.Vector3()],
+      [new THREE.Vector3(), new THREE.Vector3(660, 0, 0)],
+      { x: 0, z: 0, radius: 130 },
+      false,
+    );
+    const visible = () =>
+      scene.children
+        .filter((m) => m.visible)
+        .map((m) => (m as THREE.InstancedMesh).count);
+    update(0, false, true);
+    expect(visible()).toEqual([1, 2]);
+    update(100, true, true);
+    expect(visible()).toEqual([]);
+    update(0, false, false);
+    expect(visible()).toEqual([1, 2, 2, 4, 2, 4]);
+    for (const m of scene.children as THREE.InstancedMesh[]) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      m.dispose();
+    }
+  });
   it.each(["bird", "butterfly"] as const)(
     "returns each %s to its starting position between gusts",
     (kind) => {

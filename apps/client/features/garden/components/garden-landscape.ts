@@ -78,6 +78,7 @@ export function landscape(
   posts: Footprint[],
   trees: GardenPlot[],
   seasonRef: { readonly current: Season },
+  branches: readonly THREE.Vector3[],
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -669,11 +670,21 @@ export function landscape(
     }
   }
   const water = pond && pondWater(scene, pond, compact, keep, padSites);
-  const animate = wildlife(scene, keep, blooms, perches, pond, compact);
+  // Keep the single winter bird near the overview camera's target.
+  const nearCenter = (a: THREE.Vector3, b: THREE.Vector3) =>
+    a.x * a.x + a.z * a.z - (b.x * b.x + b.z * b.z);
+  const animate = wildlife(
+    scene,
+    keep,
+    blooms,
+    [...branches.slice().sort(nearCenter), ...perches.sort(nearCenter)],
+    pond,
+    compact,
+  );
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
   return (distance: number, elapsed: number, dark: boolean) => {
     const season = seasonRef.current;
-    animate(elapsed, dark || season === "winter");
+    animate(elapsed, dark, season === "winter");
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {
       mesh.geometry =
