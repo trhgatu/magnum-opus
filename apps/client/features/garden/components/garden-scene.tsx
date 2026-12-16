@@ -57,7 +57,16 @@ import {
   seasonLabels,
   type SeasonChoice,
 } from "./garden-season";
-import { landscape, lanternGlow } from "./garden-landscape";
+import { elevation, landscape, lanternGlow } from "./garden-landscape";
+import {
+  configureCamera,
+  constrainView,
+  gardenTap,
+  homePosition,
+  homeTarget,
+  wheelZoom,
+} from "./garden-camera";
+import { Scan } from "lucide-react";
 import { gardenPath, HIT_RADIUS } from "@/features/garden/lib/garden-layout";
 import { lanternDate, lanternLit } from "@/features/garden/lib/garden-story";
 
@@ -158,6 +167,7 @@ export default function GardenScene({
   }, [paused, weather]);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const resetCamera = useRef(() => {});
   const onSelectRef = useRef(onSelect);
   const highlightRef = useRef<(id: string | null) => void>(() => {});
   const [seasonChoice, setSeasonChoice] = useState<SeasonChoice>("calendar");
@@ -201,12 +211,13 @@ export default function GardenScene({
     const camera = new THREE.PerspectiveCamera(38, 1, 5, 9000);
     // Keep moving wildlife out of the pond's cached reflection.
     camera.layers.enable(1);
-    const controls = keep(new OrbitControls(camera, canvas));
-    controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI * 0.47;
-    controls.minDistance = 180;
-    controls.maxDistance = 2600;
-    controls.enablePan = false;
+    const goal = camera.clone();
+    const controls = keep(new OrbitControls(goal, canvas));
+    const zoom = wheelZoom();
+    canvas.addEventListener("wheel", zoom.start, { passive: true });
+    canvas.addEventListener("pointerdown", zoom.stop);
+    configureCamera(controls);
+    controls.listenToKeyEvents(canvas);
 
     const materials = Object.fromEntries(
       (Object.keys(PALETTE.light) as Tone[]).map((tone) => [
@@ -940,6 +951,15 @@ export default function GardenScene({
         previousTime = elapsed;
         if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
         controls.update();
+        constrainView(goal, controls.target, elevation);
+        goal.updateMatrixWorld();
+        if (zoom.step(camera, goal, now, motion.matches)) {
+          camera.position.y = Math.max(
+            camera.position.y,
+            elevation(camera.position.x, camera.position.z) + 16,
+          );
+          requestRender();
+        }
         const time = motion.matches ? 0 : elapsed;
         const dark = isDark();
         const {
@@ -1035,11 +1055,30 @@ export default function GardenScene({
     highlightRef.current(selectedId);
 
     const home = () => {
-      camera.position.set(-170, 530, 1260);
-      controls.target.set(0, 98, 0);
+      // Flush any pending orbit/pan inertia before restoring the overview.
+      controls.enableDamping = false;
       controls.update();
+      zoom.stop();
+      goal.position.copy(homePosition);
+      controls.target.copy(homeTarget);
+      controls.update();
+      controls.enableDamping = !motion.matches;
       requestRender();
     };
+    resetCamera.current = home;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Home") home();
+      else if (event.key === "+" || event.key === "=") {
+        zoom.start();
+        controls.dollyIn(0.8);
+      } else if (event.key === "-") {
+        zoom.start();
+        controls.dollyOut(0.8);
+      } else return;
+      event.preventDefault();
+    };
+    canvas.addEventListener("keydown", onKeyDown);
     const resize = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -1048,6 +1087,9 @@ export default function GardenScene({
       camera.aspect = width / height;
       camera.fov = THREE.MathUtils.clamp(69 / camera.aspect, 38, 80);
       camera.updateProjectionMatrix();
+      goal.aspect = camera.aspect;
+      goal.fov = camera.fov;
+      goal.updateProjectionMatrix();
       requestRender();
     };
     const projected = new THREE.Vector3();
@@ -1071,6 +1113,7 @@ export default function GardenScene({
     };
 
     const sync = () => {
+      controls.enableDamping = !motion.matches;
       cancelAnimationFrame(frame);
       frame = 0;
       clock.suspend();
@@ -1088,18 +1131,9 @@ export default function GardenScene({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let down: [number, number] | null = null;
-    const onPointerDown = (event: PointerEvent) => {
-      down = [event.clientX, event.clientY];
-    };
+    const tap = gardenTap();
     const onPointerUp = (event: PointerEvent) => {
-      // Kéo để xoay thì không tính là chạm.
-      if (
-        !down ||
-        Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5
-      ) {
-        return;
-      }
+      if (!tap.up(event)) return;
       const rect = canvas.getBoundingClientRect();
       pointer.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -1109,7 +1143,9 @@ export default function GardenScene({
       const hit = raycaster.intersectObjects(hits)[0];
       if (hit) onSelectRef.current(hit.object.userData.id as string);
     };
-    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointerdown", tap.down);
+    canvas.addEventListener("pointermove", tap.move);
+    canvas.addEventListener("pointercancel", tap.cancel);
     canvas.addEventListener("pointerup", onPointerUp);
 
     const themeObserver = new MutationObserver(applyTheme);
@@ -1131,7 +1167,14 @@ export default function GardenScene({
       motion.removeEventListener("change", sync);
       syncMotion.current = () => {};
       cancelAnimationFrame(frame);
-      canvas.removeEventListener("pointerdown", onPointerDown);
+      resetCamera.current = () => {};
+      controls.removeEventListener("change", requestRender);
+      canvas.removeEventListener("wheel", zoom.start);
+      canvas.removeEventListener("pointerdown", zoom.stop);
+      canvas.removeEventListener("keydown", onKeyDown);
+      canvas.removeEventListener("pointerdown", tap.down);
+      canvas.removeEventListener("pointermove", tap.move);
+      canvas.removeEventListener("pointercancel", tap.cancel);
       canvas.removeEventListener("pointerup", onPointerUp);
       themeObserver.disconnect();
       refreshSeason.current = () => {};
@@ -1168,10 +1211,20 @@ export default function GardenScene({
       </select>
       <canvas
         ref={canvasRef}
-        aria-hidden="true"
-        className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing"
+        tabIndex={0}
+        aria-label="Khu vườn 3D. Dùng phím mũi tên để di chuyển, cộng và trừ để thu phóng, Home để về toàn cảnh."
+        className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
       />
       <div aria-hidden="true" className={styles.air} />
+      <button
+        type="button"
+        aria-label="Về toàn cảnh"
+        title="Về toàn cảnh (Home)"
+        className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
+        onClick={() => resetCamera.current()}
+      >
+        <Scan aria-hidden="true" className="size-5" />
+      </button>
       <select
         aria-label="Thời tiết trong vườn"
         className="absolute left-3 bottom-3 z-10 min-h-10 max-w-[42%] rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"

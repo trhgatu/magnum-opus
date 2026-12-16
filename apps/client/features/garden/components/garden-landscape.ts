@@ -38,7 +38,7 @@ type Keep = <T extends { dispose: () => void }>(item: T) => T;
 type Surface = THREE.MeshStandardMaterial;
 
 // The inner clearing stays level so roots, lanterns and picking rings meet the soil.
-function elevation(x: number, z: number) {
+export function elevation(x: number, z: number) {
   const r = Math.hypot(x, z);
   const slope = THREE.MathUtils.smoothstep(r, 800, 1550);
   return (
