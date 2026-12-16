@@ -165,26 +165,6 @@ export function barkMap(random: () => number) {
   return map;
 }
 
-// Layered hanging boughs instead of smooth cone silhouettes.
-export function firTier() {
-  const shape = new THREE.ConeGeometry(1, 1, 16, 2, true);
-  const pos = shape.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const a = ((i % 17) * Math.PI) / 8;
-    const t = 0.5 - pos.getY(i);
-    const branch = 0.7 + 0.23 * Math.cos(a * 8) + 0.13 * Math.sin(a * 5);
-    const radius = t * (0.58 + branch * t * 0.75);
-    pos.setXYZ(
-      i,
-      Math.sin(a) * radius,
-      pos.getY(i) - branch * t * t * 0.25,
-      Math.cos(a) * radius,
-    );
-  }
-  shape.computeVertexNormals();
-  return shape;
-}
-
 // Share rings along the thickest continuation of each limb. Smaller forks start
 // their own tube inside the parent, without changing the simulation's nodes.
 export const timberRadius = 3;

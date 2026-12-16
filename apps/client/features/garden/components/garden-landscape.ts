@@ -14,7 +14,8 @@ import {
 } from "./garden-understory";
 import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
 import { meadowBlade, floweringShoot, species } from "./garden-wildflowers";
-import { firTier, singleLeaf } from "./garden-botany";
+import { ridge, forestCrown, firTexture } from "./garden-horizon";
+import { singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 
@@ -26,12 +27,14 @@ function elevation(x: number, z: number) {
   const r = Math.hypot(x, z);
   const slope = THREE.MathUtils.smoothstep(r, 800, 1550);
   return (
+    THREE.MathUtils.smoothstep(r, 1250, 1900) *
+      (38 + 36 * Math.sin((x - z) / 166) + 30 * Math.cos(z / 87)) +
     slope *
-    (105 +
-      52 * Math.sin(x / 170) +
-      35 * Math.cos(z / 115) +
-      18 * Math.sin((z + x) / 64) +
-      7 * Math.sin(x / 38) * Math.cos(z / 46))
+      (105 +
+        52 * Math.sin(x / 170) +
+        35 * Math.cos(z / 115) +
+        18 * Math.sin((z + x) / 64) +
+        7 * Math.sin(x / 38) * Math.cos(z / 46))
   );
 }
 
@@ -41,6 +44,7 @@ export function landscape(
   random: () => number,
   foliageRandom: () => number,
   detail: () => number,
+  forestRandom: () => number,
   compact: boolean,
   curve: THREE.CatmullRomCurve3,
   lighting: ReturnType<typeof groundLighting>,
@@ -148,55 +152,68 @@ export function landscape(
       mesh.count++;
     };
   }
-  // Two overlapping ridgelines surround the clearing at every orbit angle.
-  for (const layer of [0, 1]) {
-    const peak = field(
-      new THREE.DodecahedronGeometry(1, 1),
-      layer ? tones.mount : tones.mount2,
-      44,
-    );
-    for (let i = 0; i < 44; i++) {
-      const a = (i * 2 * Math.PI) / 44,
-        r = 2080 + layer * 800 + random() * 290;
-      peak(
-        Math.cos(a) * r,
-        -150,
-        Math.sin(a) * r,
-        360 + random() * 310,
-        360 + layer * 290 + random() * 380,
-        480,
-        random() * 0.5,
-        0.65 + random() * 0.5,
-      );
-    }
-  }
-  // Distant conifers form the horizon, outside the interactive garden.
   tones.mount.flatShading = false;
+  tones.mount.vertexColors = true;
+  // Preserve the distant peaks through the clearing fog.
+  tones.mount.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <fog_vertex>",
+      "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth = mix(4700., vFogDepth*.74, smoothstep(30.,255.,position.y));\n#endif",
+    );
+  };
+  for (const far of [false, true])
+    scene.add(new THREE.Mesh(keep(ridge(far, compact, random)), tones.mount));
   tones.mount2.flatShading = false;
   tones.grass.side = THREE.DoubleSide;
   tones.ground.flatShading = false;
-  const pine = field(firTier(), tones.mount2, 1440);
+  const canopy = keep(
+    new THREE.MeshBasicMaterial({
+      map: keep(firTexture(forestRandom)),
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+    }),
+  );
+  canopy.color = tones.mount2.color;
+  canopy.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <fog_vertex>",
+      "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= .89;\n#endif",
+    );
+  };
+  const forest = new THREE.InstancedMesh(keep(forestCrown()), canopy, 480 * 3);
+  forest.count = 0;
   for (let i = 0; i < 480; i++) {
     const a = random() * Math.PI * 2,
-      r = 1420 + random() * 600;
+      r = 1440 + random() * 620;
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r;
-    const h = 75 + random() * 197,
-      shade = 0.25 + random() * 0.45;
-    for (let k = 0; k < 3; k++) {
-      const w = h * (0.245 - k * 0.025);
-      pine(
-        x,
-        elevation(x, z) + h * (0.15 + k * 0.23),
-        z,
-        w,
-        h * 0.54,
-        w,
-        0,
-        shade + k * 0.16,
-      );
+    const h = (78 + random() * 173) * (0.91 + 0.17 * Math.sin(7 * a));
+    const shade = 0.52 + random() * 0.55;
+    const width = h * (0.39 + random() * 0.32);
+    lighting.occlude(x, z, width * 0.92, 0.86);
+    dummy.position.set(x, elevation(x, z) - 12, z);
+    dummy.rotation.set(0, random() * Math.PI, (random() - 0.5) * 0.13);
+    dummy.scale.set(width, h, width);
+    dummy.updateMatrix();
+    const tint = new THREE.Color(shade * 0.85, shade, shade * 0.92);
+    forest.setMatrixAt(forest.count, dummy.matrix);
+    forest.setColorAt(forest.count++, tint);
+    // Break the regular spacing with smaller trees around some of the mature pines.
+    const count = i % 3;
+    for (let j = 0; j < count; j++) {
+      const angle = forestRandom() * Math.PI * 2;
+      const px = x + width * Math.cos(angle),
+        pz = z + width * Math.sin(angle);
+      dummy.position.set(px, elevation(px, pz) - 9, pz);
+      dummy.rotation.y = angle;
+      const scale = 0.45 + 0.38 * forestRandom();
+      dummy.scale.set(width * scale, h * scale, width * scale);
+      dummy.updateMatrix();
+      forest.setMatrixAt(forest.count, dummy.matrix);
+      forest.setColorAt(forest.count++, tint.clone().multiplyScalar(0.79));
     }
   }
+  scene.add(forest);
   tones.stone.vertexColors = true;
   const stone = field(pavingStone(), tones.stone, 75);
   const pebble = field(
