@@ -1,3 +1,4 @@
+import { nectarRoute, visitFlower } from "./garden-butterfly";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Footprint } from "./garden-meadow";
@@ -216,40 +217,55 @@ export function wildlife(
       joint = new THREE.Object3D();
     const offset = new THREE.Vector3(),
       tangent = new THREE.Vector3();
+    const routes =
+      kind === "butterfly"
+        ? anchors.map((home) => nectarRoute(home, flowers))
+        : undefined;
     const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 4100 : 5300;
     updates.push((elapsed, dark) => {
       bodies.visible = wings.visible = !dark;
       if (dark) return;
       anchors.forEach((origin, i) => {
-        const phase = (elapsed / period + i * 0.37) % 1;
-        flight(kind, phase, i, offset);
-        flight(kind, Math.min(1, phase + 0.002), i, tangent).sub(offset);
-        actor.position.copy(origin).add(offset);
-        const active = THREE.MathUtils.smoothstep(
-          offset.y,
-          0,
-          kind === "bird" ? 28 : 9,
-        );
-        const heading = Math.atan2(tangent.x, tangent.z);
-        const rest = i * 2.4 + 0.5;
-        const delta = Math.atan2(
-          Math.sin(heading - rest),
-          Math.cos(heading - rest),
-        );
-        actor.rotation.set(
-          -0.18 * active * Math.cos(phase * turn),
-          rest + active * delta,
-          0.16 * active * Math.sin(phase * turn * 2 + i),
-          "YXZ",
-        );
+        const phase =
+          kind === "butterfly"
+            ? (Math.max(0, elapsed - i * 310) / period) % 1
+            : (elapsed / period + i * 0.37) % 1;
+        const route = routes?.[i];
+        let active: number;
+        if (route && route.length > 1) {
+          active = visitFlower(route, elapsed, i, actor);
+        } else {
+          flight(kind, phase, i, offset);
+          flight(kind, Math.min(1, phase + 0.002), i, tangent).sub(offset);
+          actor.position.copy(origin).add(offset);
+          active = THREE.MathUtils.smoothstep(
+            offset.y,
+            0,
+            kind === "bird" ? 28 : 9,
+          );
+          const heading = Math.atan2(tangent.x, tangent.z);
+          const rest = i * 2.4 + 0.5;
+          const delta = Math.atan2(
+            Math.sin(heading - rest),
+            Math.cos(heading - rest),
+          );
+          actor.rotation.set(
+            -0.18 * active * Math.cos(phase * turn),
+            rest + active * delta,
+            0.16 * active * Math.sin(phase * turn * 2 + i),
+            "YXZ",
+          );
+        }
         actor.updateMatrix();
         bodies.setMatrixAt(i, actor.matrix);
-        const beat = Math.sin(
-          turn *
-            phase *
-            (kind === "bird" ? 14 : kind === "dragonfly" ? 23 : 17) +
-            i,
-        );
+        const beat =
+          kind === "butterfly"
+            ? Math.sin(
+                turn * elapsed * (0.0046 + 0.00013 * i) +
+                  i +
+                  0.55 * Math.sin(elapsed * 0.006 + i),
+              )
+            : Math.sin(turn * phase * (kind === "bird" ? 14 : 23) + i);
         const stroke =
           kind === "bird"
             ? -0.19 + active * (0.38 + 0.69 * beat)
