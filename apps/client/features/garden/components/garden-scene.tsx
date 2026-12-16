@@ -37,6 +37,8 @@ import {
   mineralMap,
 } from "./garden-botany";
 import {
+  canopyStrength,
+  canopyTransmission,
   groundLighting,
   sunDirection,
   sunHaze,
@@ -849,6 +851,7 @@ export default function GardenScene({
     let visible = false;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
+    const transmission = { value: 0 };
     const depths = new Map<THREE.Material, THREE.MeshDepthMaterial>();
     for (const material of [
       materials.timber,
@@ -934,15 +937,17 @@ export default function GardenScene({
              roughnessFactor *= 1. - .3 * smoothstep(.16,.78,sampledDiffuseColor.g);`,
           );
         }
-        // A little light passes through the back of thin leaves when facing the sun.
-        if (botanical || canopy || material === materials.shrub)
+        if (canopy) {
+          shader.uniforms.gardenTransmission = transmission;
+          shader.fragmentShader = canopyTransmission(shader.fragmentShader);
+        } else if (botanical || material === materials.shrub)
           shader.fragmentShader = shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `
  #if NUM_DIR_LIGHTS > 0
  float back=max(0.,-dot(normal,directionalLights[0].direction));
  float rim=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),3.);
- outgoingLight+=diffuseColor.rgb*directionalLights[0].color*back*${canopy ? "vec3(1.,.85,.52)*(.09+.27*rim)" : "(.05+.13*rim)"};
+ outgoingLight+=diffuseColor.rgb*directionalLights[0].color*back*(.05+.13*rim);
  #endif
  #include <opaque_fragment>
  `,
@@ -1037,6 +1042,7 @@ export default function GardenScene({
         updateSky(dark, haze, cloud, time);
         updateRain(time, rain, dark);
         const sunlight = 1 - 0.8 * cloud - 0.16 * mist;
+        transmission.value = canopyStrength(dark, sunlight);
         sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
         sun.shadow.intensity = (dark ? 0.68 : 0.88) * sunlight;
         sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
