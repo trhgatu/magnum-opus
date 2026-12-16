@@ -56,6 +56,15 @@ describe("garden air", () => {
       expect(drift).toBeGreaterThan(positions.getX(0));
       update(1, false, 520, 1);
       expect(positions.getX(0)).toBeCloseTo(rest);
+      update(0.5, false, 520, 1, "winter");
+      expect(leaves.visible).toBe(false);
+      update(0.5, false, 520, 1, "summer");
+      expect(leaves.count).toBe(Math.ceil(count / 4));
+      update(0.5, false, 520, 1, "spring");
+      expect(leaves.count).toBe(count);
+      const pink = leaves.instanceColor!.array.slice();
+      update(0.5, false, 520, 1, "autumn");
+      expect(leaves.instanceColor!.array).not.toEqual(pink);
     },
   );
 });

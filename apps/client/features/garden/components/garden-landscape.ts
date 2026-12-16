@@ -1,4 +1,5 @@
 import { wildlife } from "./garden-wildlife";
+import type { Season } from "./garden-season";
 import { pondSite, pondWater, bank, touchesPond } from "./garden-pond";
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
@@ -646,9 +647,9 @@ export function landscape(
   }
   const animate = wildlife(scene, keep, blooms, perches, pond, compact);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (distance: number, elapsed: number, dark: boolean) => {
-    animate(elapsed, dark);
-    if (water) water((elapsed % 5600) / 5600, dark);
+  return (distance: number, elapsed: number, dark: boolean, season: Season) => {
+    animate(elapsed, dark || season === "winter");
+    if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {
       mesh.geometry =
         distance < (mesh.geometry === near ? 900 : 800) ? near : far;

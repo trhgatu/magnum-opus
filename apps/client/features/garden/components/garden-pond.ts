@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import type { Footprint } from "./garden-meadow";
+import type { Season } from "./garden-season";
 
 export function pondSite(blockers: Footprint[]) {
   for (const radius of [202, 165, 130]) {
@@ -179,8 +180,10 @@ export function pondWater(
     projection.copy(camera.projectionMatrix);
     dirty = false;
   };
-  return (phase: number, dark: boolean) => {
-    dirty ||= uniforms.night!.value !== dark;
+  let previousSeason: Season | undefined;
+  return (phase: number, dark: boolean, season: Season) => {
+    dirty ||= uniforms.night!.value !== dark || previousSeason !== season;
+    previousSeason = season;
     uniforms.night!.value = dark;
     uniforms.phase!.value = phase;
     fish.forEach((pose, i) => swim(phase, i, pose));
