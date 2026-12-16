@@ -38,6 +38,37 @@ function offset(p: THREE.Vector3, a: number, r: number, y: number, w = 0) {
   );
 }
 
+// Short turf is seen in silhouette. Three tapered blades share an instance.
+export function turfSpray() {
+  const positions: number[] = [],
+    colors: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.4;
+    const x = Math.sin(a),
+      z = Math.cos(a);
+    positions.push(
+      x - 0.52 * z,
+      0,
+      z + 0.52 * x,
+      x + 0.52 * z,
+      0,
+      z - 0.52 * x,
+      x * 2.3,
+      0.65 + i * 0.16,
+      z * 2.3,
+    );
+    colors.push(0.25, 0.37, 0.16, 0.36, 0.47, 0.2, 0.89 + i * 0.1, 1.13, 0.63);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 // Fold the blade along its midrib, twist toward the tip, shade the crowded base.
 export function meadowBlade(detail: boolean, broad = false) {
   const { surface, finish } = plant();
@@ -125,8 +156,8 @@ export function floweringShoot(
   const center = stem(1);
   const { petals, color, radius, opening } = kind;
   for (let i = 0; i < petals; i++) {
-    const a = (turn * i) / petals;
-    const length = radius * (1 + 0.09 * Math.cos(i * 4.7));
+    const a = (turn * i) / petals + 0.043 * Math.sin(i * 3.8);
+    const length = radius * (1 + 0.13 * Math.cos(i * 4.7));
     surface(detail ? 5 : 3, detail ? 2 : 1, (t, u) => {
       const edge = u * 2 - 1;
       const w = 0.055 + 0.945 * Math.pow(Math.sin(Math.PI * t), 0.53);
@@ -134,7 +165,9 @@ export function floweringShoot(
         (1 - opening) * t +
         0.18 * Math.sin(t * 3.6) +
         0.095 * edge * edge * w +
-        0.12 * Math.sin(a) * t;
+        0.12 * Math.sin(a) * t +
+        0.095 * Math.sin(i * 2.4) * t * t +
+        0.09 * edge * t;
       const p = offset(
         center,
         a,
@@ -144,7 +177,11 @@ export function floweringShoot(
       );
       return [
         p,
-        new THREE.Color(color).multiplyScalar(0.64 + 0.45 * t + 0.14 * w),
+        new THREE.Color(color)
+          .lerp(new THREE.Color(0xffab49), 0.35 * (1 - t) ** 3)
+          .multiplyScalar(
+            0.61 + 0.46 * t + 0.14 * w + 0.08 * Math.cos(i * 3.2),
+          ),
       ];
     });
   }

@@ -22,7 +22,12 @@ import {
   weatheredRock,
 } from "./garden-understory";
 import { sampleMeadow, maxTufts, type Footprint } from "./garden-meadow";
-import { meadowBlade, floweringShoot, species } from "./garden-wildflowers";
+import {
+  meadowBlade,
+  turfSpray,
+  floweringShoot,
+  species,
+} from "./garden-wildflowers";
 import { ridge, forestCrown, firTexture } from "./garden-horizon";
 import { singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
@@ -327,8 +332,23 @@ export function landscape(
       );
     }
   }
-  tones.ground.map = keep(soilMap(obstacles, trees, compact, detail));
   const items = understory(random, obstacles);
+  const hiddenItem = (item: Footprint) =>
+    wet(item) ||
+    trees.some(
+      (t) =>
+        (t.x - item.x) ** 2 + (t.z - item.z) ** 2 <
+        (t.radius + item.radius + clearance) ** 2,
+    );
+  tones.ground.map = keep(
+    soilMap(
+      obstacles,
+      trees,
+      compact,
+      detail,
+      items.filter((item) => item.kind === "rock" && !hiddenItem(item)),
+    ),
+  );
   tones.boulder.vertexColors = true;
   tones.boulder.flatShading = false;
   tones.shrub.vertexColors = true;
@@ -352,15 +372,7 @@ export function landscape(
     const { x, z, radius, height, tint, yaw, kind } = item;
     // Reserve even hidden footprints to avoid shifting distant grass on tree changes.
     obstacles.push(item);
-    if (wet(item)) continue;
-    if (
-      trees.some(
-        (t) =>
-          (t.x - x) ** 2 + (t.z - z) ** 2 <
-          (t.radius + radius + clearance) ** 2,
-      )
-    )
-      continue;
+    if (hiddenItem(item)) continue;
     const stone = kind === "rock";
     if (stone) {
       perches.push(
@@ -428,7 +440,8 @@ export function landscape(
       obstacles,
       litterCount,
     )) {
-      const y = elevation(x, z) + 0.28;
+      if (wet({ x, z, radius: 9 })) continue;
+      const y = elevation(x, z) - 0.12;
       if (isTwig) twig(x, y, z, 0.78, 17, 0.78, Math.PI / 2, 1, a * 2);
       else {
         const size = 6 + 3 * Math.cos(a);
@@ -437,41 +450,50 @@ export function landscape(
           y,
           z,
           size,
-          1.4,
-          size,
-          0,
-          new THREE.Color(Math.sin(a) > 0.3 ? 0xc55416 : 0xf39726),
+          1.45 + 0.45 * Math.sin(a),
+          size * (1 + 0.18 * Math.cos(2 * a)),
+          0.04 * Math.cos(a),
+          new THREE.Color(0x9f4119).lerp(
+            new THREE.Color(0xffba43),
+            0.5 + 0.5 * Math.sin(3.7 * a),
+          ),
           a * 3,
         );
       }
     }
   }
   const blades = compact ? 8 : 18;
-  const carpet = field(meadowBlade(false), tones.blades, tufts.length * blades);
+  const turf = sampleMeadow(forestRandom, [...obstacles, ...tufts], "turf");
+  const carpet = field(
+    turfSpray(),
+    tones.blades,
+    (tufts.length + turf.length) * blades,
+  );
   const hue = new THREE.Color();
   const straw = new THREE.Color(1.43, 0.83, 0.44);
   const fresh = new THREE.Color(0.77, 1.12, 0.72);
-  // Mask after sampling so adding a tree cannot rearrange the rest of the meadow.
-  for (const { x, z, radius } of tufts) {
-    const h = 9 + random() * 17;
-    const tint = 0.68 + random() * 0.6;
-    const start = random() * Math.PI * 2;
-    const bloom = random() < 0.33;
-    const hidden =
-      wet({ x, z, radius }) ||
-      exclusions.some(
-        (tree) =>
-          (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
-      );
+  const masked = ({ x, z, radius }: Footprint) =>
+    wet({ x, z, radius }) ||
+    exclusions.some(
+      (tree) =>
+        (tree.x - x) ** 2 + (tree.z - z) ** 2 < (tree.radius + radius) ** 2,
+    );
+  function scatter(
+    { x, z }: Footprint,
+    start: number,
+    tint: number,
+    hidden: boolean,
+    rng: () => number,
+  ) {
     for (let k = 0; k < blades; k++) {
       const angle = start + k * 2.4;
-      const r = 2 + 11 * Math.sqrt((k + 0.5) / blades);
+      const r = 2 + 9.5 * Math.sqrt((k + 0.5) / blades);
       const px = x + Math.cos(angle) * r,
         pz = z + Math.sin(angle) * r;
-      const length = 3.8 + detail() * 5;
+      const length = 3.8 + rng() * 5;
       hue
         .copy(fresh)
-        .lerp(straw, detail() ** 3)
+        .lerp(straw, rng() ** 3)
         .multiplyScalar(tint);
       if (!hidden)
         carpet(
@@ -484,9 +506,29 @@ export function landscape(
           0,
           hue,
           angle,
-          0.14,
+          0.06,
         );
     }
+  }
+  for (const site of turf) {
+    scatter(
+      site,
+      site.x,
+      0.8 + 0.24 * Math.cos(site.z / 70),
+      !!masked(site),
+      forestRandom,
+    );
+  }
+  // Mask after sampling so adding a tree cannot rearrange the rest of the meadow.
+  for (const site of tufts) {
+    const { x, z } = site;
+    const h = 9 + random() * 17;
+    const tint = 0.68 + random() * 0.6;
+    const start = random() * Math.PI * 2;
+    const drift = Math.sin(x / 66 + z / 95) * Math.cos(z / 54 - x / 103);
+    const bloom = random() < 0.32 + 0.28 * drift;
+    const hidden = !!masked(site);
+    scatter(site, start, tint, hidden, detail);
     for (let b = 0; b < 8; b++) {
       const yaw = start + ((b + random() * 0.55) * 2 * Math.PI) / 8;
       const spread = 1 + random() * 2;
@@ -510,8 +552,11 @@ export function landscape(
       );
     }
     if (!hidden && bloom) {
-      const kind = Math.floor(((start * 0.79) % 1) * species.length);
-      const size = 12 + h * 0.68;
+      const kind = Math.floor(
+        (0.5 + 0.32 * Math.sin(x / 97 - z / 81) + 0.15 * Math.sin(start)) *
+          species.length,
+      );
+      const size = 12 + h * 0.68 + 2 * Math.cos(start);
       blooms.push(new THREE.Vector3(x, elevation(x, z) + size + 2, z));
       flowers[kind]!(
         x,
