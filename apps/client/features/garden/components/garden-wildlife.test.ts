@@ -1,3 +1,5 @@
+import { ecosystem, clearSummer } from "./garden-ecosystem";
+import { weatherAt } from "./garden-weather";
 import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
@@ -7,6 +9,57 @@ import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
 import { swim } from "./garden-pond";
 
 describe("garden wildlife", () => {
+  it("blends insect activity and night glow with automatic rain", () => {
+    const drizzle = ecosystem("summer", weatherAt("auto", 82500));
+    const rain = ecosystem("summer", weatherAt("rain", 0));
+    expect(drizzle.butterflyScale).toBeLessThan(drizzle.dragonflyScale);
+    expect(drizzle.butterflyScale).toBeGreaterThan(0);
+    expect(drizzle.glow).toBeLessThan(clearSummer.glow);
+    expect(rain.glow).toBeLessThan(drizzle.glow);
+    expect(rain.glow).toBeGreaterThan(0);
+    expect(ecosystem("autumn", weatherAt("mist", 0)).bird).toBeLessThan(
+      clearSummer.bird,
+    );
+  });
+  it("lands a flying bird in rain, waits and resumes without teleporting", () => {
+    const scene = new THREE.Scene();
+    const update = wildlife(
+      scene,
+      (x) => x,
+      [new THREE.Vector3()],
+      [new THREE.Vector3(), new THREE.Vector3(160, 10, 0)],
+      { x: 0, z: 0, radius: 130 },
+      false,
+    );
+    const rain = ecosystem("summer", weatherAt("rain", 0));
+    const bird = scene.getObjectByName(
+      "garden-bird-bodies",
+    ) as THREE.InstancedMesh;
+    const pose = () => bird.instanceMatrix.array.slice();
+    update(3600, false);
+    const airborne = pose();
+    update(3600, false, rain);
+    expect(pose()).toEqual(airborne);
+    expect(scene.children.filter((m) => m.visible)).toHaveLength(2);
+    for (let t = 3700; t <= 8000; t += 100) update(t, false, rain);
+    const resting = pose();
+    expect(resting[12]).toBeCloseTo(160);
+    expect(resting[13]).toBeCloseTo(10);
+    update(18000, false, rain);
+    expect(pose()).toEqual(resting);
+    update(18000, false);
+    expect(pose()).toEqual(resting);
+    expect(scene.children.filter((m) => m.visible)).toHaveLength(6);
+    update(23000, false);
+    expect(pose()[13]).toBeGreaterThan(10);
+    update(0, false);
+    expect(pose()[12]).toBe(0);
+    for (const m of scene.children as THREE.InstancedMesh[]) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      m.dispose();
+    }
+  });
   it("takes off, lands on a distinct perch and folds both wings", () => {
     const home = new THREE.Vector3(0, 98, 0),
       rock = new THREE.Vector3(180, 18, 50);
@@ -44,11 +97,12 @@ describe("garden wildlife", () => {
       scene.children
         .filter((m) => m.visible)
         .map((m) => (m as THREE.InstancedMesh).count);
-    update(0, false, true);
+    const winter = ecosystem("winter", weatherAt("clear", 0));
+    update(0, false, winter);
     expect(visible()).toEqual([1, 2]);
-    update(100, true, true);
+    update(100, true, winter);
     expect(visible()).toEqual([]);
-    update(0, false, false);
+    update(0, false, ecosystem("spring", weatherAt("clear", 0)));
     expect(visible()).toEqual([1, 2, 2, 4, 2, 4]);
     for (const m of scene.children as THREE.InstancedMesh[]) {
       m.geometry.dispose();

@@ -1,3 +1,4 @@
+import { clearSummer, type Ecosystem } from "./garden-ecosystem";
 import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import { nectarRoute, visitFlower } from "./garden-butterfly";
@@ -173,8 +174,11 @@ export function wildlife(
   pond: Footprint | null,
   compact: boolean,
 ) {
-  const updates: ((elapsed: number, dark: boolean, winter: boolean) => void)[] =
-    [];
+  const updates: ((
+    delta: number,
+    dark: boolean,
+    activity: Ecosystem,
+  ) => void)[] = [];
   function flock(kind: Species, anchors: THREE.Vector3[]) {
     if (!anchors.length) return;
     const material = keep(
@@ -223,14 +227,34 @@ export function wildlife(
           ? anchors.map((home) => birdRoute(home, perches))
           : undefined;
     const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 2900 : 5300;
-    updates.push((elapsed, dark, winter) => {
-      const visible = !dark && (!winter || kind === "bird");
+    const clocks = anchors.map(() => ({ time: 0, perched: true }));
+    updates.push((delta, dark, activity) => {
+      const scale =
+        kind === "bird"
+          ? 1
+          : kind === "butterfly"
+            ? activity.butterflyScale
+            : activity.dragonflyScale;
+      const visible = !dark && scale > 0;
+      if (delta < 0)
+        for (const clock of clocks) {
+          clock.time = 0;
+          clock.perched = true;
+        }
       bodies.visible = wings.visible = visible;
       if (!visible) return;
-      bodies.count = winter ? 1 : anchors.length;
+      bodies.count = activity.winter ? 1 : anchors.length;
       wings.count = 2 * bodies.count;
       anchors.forEach((origin, i) => {
         if (i >= bodies.count) return;
+        const clock = clocks[i]!;
+        // Finish the current flight before sheltering. Integrate rates so a
+        // weather change cannot jump the actor to another point on its path.
+        const shelter = kind === "bird" && activity.shelter;
+        if (delta > 0 && !(shelter && clock.perched))
+          clock.time +=
+            (shelter ? Math.min(delta, 250) : delta) * activity[kind];
+        const elapsed = clock.time;
         const phase =
           kind !== "dragonfly"
             ? (Math.max(0, elapsed - i * 310) / period) % 1
@@ -267,6 +291,8 @@ export function wildlife(
             "YXZ",
           );
         }
+        clock.perched = active === 0;
+        actor.scale.setScalar(scale);
         actor.updateMatrix();
         bodies.setMatrixAt(i, actor.matrix);
         const beat =
@@ -311,7 +337,10 @@ export function wildlife(
           new THREE.Vector3(pond.x + side * pond.radius * 0.34, 19, pond.z),
       ),
     );
-  return (elapsed: number, dark: boolean, winter = false) => {
-    for (const update of updates) update(elapsed, dark, winter);
+  let previous = 0;
+  return (elapsed: number, dark: boolean, activity = clearSummer) => {
+    const delta = elapsed - previous;
+    previous = elapsed;
+    for (const update of updates) update(delta, dark, activity);
   };
 }

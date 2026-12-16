@@ -1,3 +1,4 @@
+import type { Ecosystem } from "./garden-ecosystem";
 import { wildlife } from "./garden-wildlife";
 import {
   pondSite,
@@ -683,9 +684,14 @@ export function landscape(
     compact,
   );
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (distance: number, elapsed: number, dark: boolean) => {
+  return (
+    distance: number,
+    elapsed: number,
+    dark: boolean,
+    activity: Ecosystem,
+  ) => {
     const season = seasonRef.current;
-    animate(elapsed, dark, season === "winter");
+    animate(elapsed, dark, activity);
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {
       const geometry =
