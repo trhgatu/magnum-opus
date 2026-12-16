@@ -3,6 +3,35 @@ import * as THREE from "three";
 type Keep = <T extends { dispose: () => void }>(resource: T) => T;
 export const terrainWidth = 6400;
 
+export function canopyStrength(dark: boolean, sunlight: number) {
+  return dark ? 0 : THREE.MathUtils.smoothstep(sunlight, 0.08, 0.95);
+}
+
+// The garden has one directional sun. Three has already applied its shadow
+// map to directLight here. Reuse the existing map sample for leaf thickness.
+export function canopyTransmission(source: string) {
+  return (
+    "uniform float gardenTransmission;\n" +
+    source.replace(
+      "#include <lights_fragment_begin>",
+      `#include <lights_fragment_begin>
+    #if NUM_DIR_LIGHTS == 1 && defined( RE_Direct )
+      float leafBack=max(0.,-dot(geometryNormal,directLight.direction));
+      float sunFacing=max(0.,dot(geometryViewDir,-directLight.direction));
+      float thinLeaf=.74;
+      #ifdef USE_MAP
+        float vein=smoothstep(.005,.055,abs(vMapUv.x-.5));
+        thinLeaf=mix(.36,1.,sampledDiffuseColor.b)*mix(.62,1.,vein);
+      #endif
+      float scatter=.14+.68*sunFacing*sunFacing;
+      vec3 transmitted=diffuseColor.rgb*vec3(1.,.91,.58);
+      reflectedLight.directDiffuse+=transmitted*directLight.color
+        *(gardenTransmission*leafBack*thinLeaf*scatter);
+    #endif`,
+    )
+  );
+}
+
 // Match PlaneGeometry's UVs after rotating it onto XZ. CanvasTexture flips Y.
 export function terrainPixel(x: number, z: number, size: number) {
   return [
