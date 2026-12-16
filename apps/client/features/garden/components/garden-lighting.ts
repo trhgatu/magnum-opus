@@ -40,20 +40,38 @@ export function terrainPixel(x: number, z: number, size: number) {
   ] as const;
 }
 
-// Shadow passes share the render loop. Always restore the resting pose on pause.
+// Share the scene clock. A pause can freeze the wind at any phase, so compare
+// against the last rendered shadow pose rather than assuming phase zero.
 export function shadowRefresh(compact: boolean) {
   let last = -Infinity;
-  let moving = false;
-  return (phase: number, now: number) => {
-    if (phase === 0) {
-      const reset = moving;
-      moving = false;
-      last = -Infinity;
-      return reset;
-    }
-    if (now - last < (compact ? 220 : 112)) return false;
+  let pose = 0;
+  return (
+    phase: number,
+    now: number,
+    moving: boolean,
+    distance: number,
+    intensity: number,
+    frameMs: number,
+    invalidated = false,
+  ) => {
+    if (!invalidated && pose === phase) return false;
+    const close = 1 - THREE.MathUtils.smoothstep(distance, 320, 980);
+    const gust = Math.sin(Math.PI * phase);
+    const contrast = THREE.MathUtils.smoothstep(intensity, 0.1, 0.85);
+    const detail = close * gust * contrast;
+    const base = compact ? 220 : 112;
+    // Keep extra passes for close, sunlit foliage and only with frame headroom.
+    const busy = frameMs > (compact ? 46 : 27);
+    const interval =
+      base *
+      (1 +
+        0.6 * (1 - contrast) +
+        0.28 * (1 - gust) -
+        (busy ? 0 : 0.43 * detail));
+    if (!invalidated && moving && phase !== 0 && now - last < interval)
+      return false;
     last = now;
-    moving = true;
+    pose = phase;
     return true;
   };
 }

@@ -273,7 +273,7 @@ export default function GardenScene({
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = 1.8;
     sun.shadow.bias = -0.00025;
-    sun.shadow.radius = compact ? 2.6 : 5;
+    const clearShadowRadius = compact ? 2.6 : 5;
     scene.add(sun, sky);
     keep(sun.shadow);
     const curve = new THREE.CatmullRomCurve3(
@@ -712,6 +712,9 @@ export default function GardenScene({
       })),
       seasonRef,
       branches,
+      () => {
+        renderer.shadowMap.needsUpdate = true;
+      },
     );
 
     // Đèn lồng (BA §7.5): cột gỗ, thân giấy, mái nhỏ, đứng sát lối đá. Ngày
@@ -1045,6 +1048,7 @@ export default function GardenScene({
         transmission.value = canopyStrength(dark, sunlight);
         sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
         sun.shadow.intensity = (dark ? 0.68 : 0.88) * sunlight;
+        sun.shadow.radius = clearShadowRadius * (1 + 0.65 * (1 - sunlight));
         sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
         if (hazeStrength)
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
@@ -1055,7 +1059,7 @@ export default function GardenScene({
         const cycle = Math.floor(wind);
         const phase = wind - cycle;
         breeze.value = phase;
-        if (refreshShadow(phase, now)) renderer.shadowMap.needsUpdate = true;
+
         for (const { material, lit, offset, aura } of litPapers) {
           const pulse = lanternPulse(breeze.value, offset);
           material.emissiveIntensity = lit * 1.75 * pulse;
@@ -1071,6 +1075,15 @@ export default function GardenScene({
           seasonRef.current,
           time,
           activity.glow,
+        );
+        renderer.shadowMap.needsUpdate = refreshShadow(
+          phase,
+          now,
+          moving,
+          controls.getDistance(),
+          sun.shadow.intensity,
+          delta,
+          renderer.shadowMap.needsUpdate,
         );
         renderer.render(scene, camera);
         if (updateOverlay || dirty || sunlight !== lastSun) {

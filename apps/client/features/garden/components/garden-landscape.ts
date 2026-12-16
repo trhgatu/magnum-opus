@@ -80,6 +80,7 @@ export function landscape(
   trees: GardenPlot[],
   seasonRef: { readonly current: Season },
   branches: readonly THREE.Vector3[],
+  invalidateShadow: () => void,
 ) {
   const plane = keep(
     new THREE.PlaneGeometry(terrainWidth, terrainWidth, 180, 180),
@@ -693,8 +694,12 @@ export function landscape(
     animate(elapsed, dark, activity);
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {
-      mesh.geometry =
+      const geometry =
         distance < (mesh.geometry === near ? 900 : 800) ? near : far;
+      if (mesh.geometry === geometry) continue;
+      mesh.geometry = geometry;
+      mesh.boundingSphere = null;
+      if (mesh.castShadow) invalidateShadow();
     }
   };
 }
