@@ -1,5 +1,11 @@
 import { clearSummer, type Ecosystem } from "./garden-ecosystem";
-import { birdRoute, moveBird } from "./garden-bird";
+import {
+  birdClock,
+  birdStroke,
+  forage,
+  birdRoute,
+  moveBird,
+} from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import {
   butterflyPattern,
@@ -76,6 +82,7 @@ function body(kind: Species) {
     color: number,
     yaw = 0,
     pitch = 0,
+    taper = 0,
   ) {
     const finePart = w < 0.3;
     const shape = new THREE.SphereGeometry(
@@ -83,6 +90,14 @@ function body(kind: Species) {
       finePart ? 6 : 12,
       finePart ? 4 : 8,
     );
+    if (taper) {
+      const p = shape.getAttribute("position");
+      for (let i = 0; i < p.count; i++) {
+        const radius = 1 - taper * p.getZ(i);
+        p.setXY(i, p.getX(i) * radius, p.getY(i) * radius);
+      }
+      shape.computeVertexNormals();
+    }
     shape.scale(w, h, d);
     if (pitch) shape.rotateX(pitch);
     if (yaw) shape.rotateY(yaw);
@@ -93,15 +108,43 @@ function body(kind: Species) {
       rgb.push(c.r, c.g, c.b);
     shape.setAttribute("color", new THREE.Float32BufferAttribute(rgb, 3));
     parts.push(shape);
+    return shape;
   }
   if (kind === "bird") {
-    oval(0, 0, 0, 5, 5, 9, 0x384968);
-    oval(0, -1.4, 3, 4.6, 4.2, 6, 0xf2ac57);
+    const torso = oval(0, 0, 0, 5, 5.35, 9, 0x384968);
+    const p = torso.getAttribute("position"),
+      plumage = torso.getAttribute("color");
+    const amber = new THREE.Color(0xf2ac57),
+      tint = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const breast = THREE.MathUtils.smoothstep(
+        p.getZ(i) - 1.3 * p.getY(i),
+        1,
+        7,
+      );
+      tint.setHex(0x384968).lerp(amber, breast);
+      plumage.setXYZ(i, tint.r, tint.g, tint.b);
+    }
     oval(0, 4, 6, 4.3, 4.3, 4.6, 0x274054);
-    oval(0, 3.5, 11, 1.1, 0.96, 2.7, 0xe1a149);
-    oval(0, 0.3, -10, 2, 0.94, 7, 0x22334b);
-    for (const side of [-1, 1])
+    oval(0, 3.5, 11, 1.12, 0.95, 3.3, 0xe1a149, 0, 0.09, 0.91);
+    for (const side of [-1, 1]) {
+      oval(side * 1.25, 0.3, -10, 1.6, 0.65, 7.6, 0x22334b, -side * 0.12, 0.1);
+      oval(side * 3.24, 3.22, 6.8, 1.14, 1.12, 2.1, 0xe5ddbc);
       oval(side * 3.6, 5, 7.6, 0.84, 0.84, 0.84, 0x110f0c);
+      oval(side * 4.24, 5.3, 7.94, 0.19, 0.19, 0.19, 0xfff4df);
+      oval(side * 1.7, -5.6, -0.18, 0.24, 0.24, 1.64, 0x704321, 0, 1.4);
+      for (const toe of [-1, 1])
+        oval(
+          side * 1.7 + toe * 0.32,
+          -7,
+          0.6,
+          0.15,
+          0.16,
+          1.45,
+          0x985323,
+          toe * 0.32,
+        );
+    }
   } else if (kind === "dragonfly") {
     oval(0, 0, -4, 0.68, 0.67, 10, 0x188abc);
     oval(0, 0, 4, 1.4, 1.2, 3, 0x12c8b0);
@@ -163,7 +206,7 @@ function wing(kind: Species) {
             : 1 + 5.8 * t * t;
       for (let j = 0; j <= 6; j++) {
         const u = j / 3 - 1;
-        const chord = bird ? 5 : dragon ? 1.38 : lobe ? 4 : 4.8;
+        const chord = bird ? 5.6 : dragon ? 1.38 : lobe ? 4 : 4.8;
         const butterfly = !bird && !dragon;
         if (butterfly) uv.push(t, j / 6);
         positions.push(
@@ -171,11 +214,14 @@ function wing(kind: Species) {
             span *
             (butterfly
               ? 1 + (0.011 * Math.cos(j * Math.PI) - 0.07 * u * u) * t * t
-              : 1),
+              : bird
+                ? 1 - 0.09 * u * u * t
+                : 1),
           0.1 +
             width * (1 - u * u) * (bird ? 2 : 0.82) -
             t * t * (bird ? 2 : 0),
           center +
+            (bird && j === 0 && i % 2 === 1 ? -1.35 * width : 0) +
             u *
               chord *
               (butterfly
@@ -187,7 +233,11 @@ function wing(kind: Species) {
           bird
             ? edge
               ? 0x233247
-              : 0x567293
+              : i === 8
+                ? 0xe0d6b4
+                : j < 3 && i % 2
+                  ? 0x374e70
+                  : 0x597ba2
             : dragon
               ? edge
                 ? 0x48a4b1
@@ -348,28 +398,40 @@ export function wildlife(
           );
         }
         clock.perched = active === 0;
+        if (kind === "bird" && clock.perched) {
+          const cycle = birdClock(elapsed, i);
+          // A single-perch excursion lands later than a route between perches.
+          const landed = 0.86 + (i % 4) * 0.045;
+          const feedingPhase =
+            route && route.length > 1
+              ? cycle - Math.floor(cycle)
+              : 0.86 + (0.14 * (phase - landed)) / (1 - landed);
+          forage(actor, feedingPhase);
+        }
         actor.scale.setScalar(scale);
         actor.updateMatrix();
         bodies.setMatrixAt(i, actor.matrix);
-        const beat =
-          kind === "butterfly"
-            ? 0
-            : Math.sin(turn * phase * (kind === "bird" ? 14 : 23) + i);
+        const folded = kind === "bird" ? 1 - active : 0;
         const stroke =
           kind === "bird"
-            ? -0.19 + active * (0.38 + 0.69 * beat)
+            ? birdStroke(elapsed, i, active)
             : kind === "dragonfly"
-              ? 0.1 + (0.23 + 0.12 * active) * beat
+              ? 0.1 + (0.23 + 0.12 * active) * Math.sin(turn * phase * 23 + i)
               : butterflyStroke(elapsed, i, active);
         for (let k = 0; k < 2; k++) {
           const side = k ? 1 : -1;
           joint.rotation.set(
-            0,
-            kind === "bird" ? side * (1 - active) * 1.39 : 0,
+            -0.68 * folded,
+            side * folded * 1.22,
             side * stroke,
+            "YZX",
           );
-          joint.scale.set(side, 1, 1);
-          joint.position.set(0, kind === "bird" ? 2 : 0.2, 0);
+          joint.scale.set(side * (1 - 0.31 * folded), 1, 1 - 0.35 * folded);
+          joint.position.set(
+            side * 3.2 * folded,
+            kind === "bird" ? 2 : 0.2,
+            3 * folded,
+          );
           joint.updateMatrix();
           joint.matrix.premultiply(actor.matrix);
           wings.setMatrixAt(i * 2 + k, joint.matrix);
