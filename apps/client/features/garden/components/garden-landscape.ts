@@ -575,7 +575,7 @@ export function landscape(
     }
   }
   if (pond) {
-    const stones = field(weatheredRock(), tones.boulder, 96, true);
+    const stones = field(weatheredRock(true), tones.boulder, 96, true);
     const reeds = field(meadowBlade(!compact), tones.blades, 360);
     const pads = field(
       lilyPad(),

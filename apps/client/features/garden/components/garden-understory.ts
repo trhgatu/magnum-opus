@@ -42,7 +42,7 @@ export function understory(random: () => number, steps: Footprint[]) {
 }
 
 // A worn, asymmetric stone. Moss is part of the surface, including on slopes.
-export function weatheredRock() {
+export function weatheredRock(shore = false) {
   const geometry = new THREE.SphereGeometry(1, 28, 18);
   const pos = geometry.getAttribute("position");
   const colors = [];
@@ -62,10 +62,13 @@ export function weatheredRock() {
       Math.tanh(y * 1.5) * 0.94 + 0.09 * x + 0.035 * grain,
       z * scale,
     );
-    const moss = THREE.MathUtils.smoothstep(
-      y + 0.32 * grain - 0.28 * x,
-      0.43,
-      0.9,
+    const waterline = shore
+      ? 1 -
+        THREE.MathUtils.smoothstep(Math.abs(y - 0.24 + 0.1 * grain), 0.06, 0.36)
+      : 0;
+    const moss = Math.max(
+      waterline,
+      THREE.MathUtils.smoothstep(y + 0.32 * grain - 0.28 * x, 0.43, 0.9),
     );
     colors.push(
       ...grey

@@ -363,6 +363,8 @@ export function mineralMap(random: () => number) {
   const size = 256;
   const pixels = new Uint8Array(size * size * 4);
   const values = new Float32Array(size * size);
+  // Distort periodic strata with the broad noise before adding fine grit.
+  // These opaque materials can share the alpha channel as a quartz mask.
   for (let step = 32; step >= 1; step /= 2) {
     const n = size / step;
     const grid = Float32Array.from({ length: n * n }, () => random());
@@ -375,11 +377,21 @@ export function mineralMap(random: () => number) {
       const row = (j: number) =>
         THREE.MathUtils.lerp(at(u, j), at(u + 1, j), x - u);
       values[i] = values[i]! + THREE.MathUtils.lerp(row(v), row(v + 1), y - v);
+      if (step === 8) {
+        const band =
+          (2 * (i % size)) / size +
+          (3 * Math.floor(i / size)) / size +
+          values[i]! * 0.44;
+        const edge = Math.abs(band - Math.round(band));
+        pixels[4 * i + 3] = Math.round(
+          255 * (1 - THREE.MathUtils.smoothstep(edge, 0.005, 0.052)),
+        );
+      }
     }
   }
   values.forEach((value, i) => {
     const grey = Math.min(255, Math.round(65 + value * 45));
-    pixels.set([grey, grey, grey, 255], 4 * i);
+    pixels[4 * i] = pixels[4 * i + 1] = pixels[4 * i + 2] = grey;
   });
   const texture = new THREE.DataTexture(pixels, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
