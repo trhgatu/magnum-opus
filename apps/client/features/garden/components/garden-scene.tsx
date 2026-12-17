@@ -23,6 +23,8 @@ import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
 import {
   gardenRain,
+  surfaceMoisture,
+  windStrength,
   weatherAt,
   weatherLabels,
   type WeatherMode,
@@ -872,6 +874,19 @@ export default function GardenScene({
     let visible = false;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const breeze = { value: 0 };
+    const windUniforms = {
+      gardenBreeze: breeze,
+      gardenWetness: surfaceRain,
+      gardenWindStrength: { value: 1 },
+    };
+    let moisture: number | undefined;
+    const foliage = [
+      materials.leaf,
+      materials.leaf2,
+      materials.fade,
+      materials.sprout,
+    ];
+    const dryFoliage = foliage.map((leaf) => leaf.roughness);
     const transmission = { value: 0 };
     const depths = new Map<THREE.Material, THREE.MeshDepthMaterial>();
     for (const material of [
@@ -944,6 +959,7 @@ export default function GardenScene({
  float treePhase=gustAt(treePoint.xz,.42+treePoint.y*.0018);
  float drift=windForce(treePhase)*(2.6+.48*sin(2.*treePhase));
  vec3 delta=vec3(1.,0.,.32)*flex*drift;
+ ${canopy ? "delta.y-=gardenWetness*length(position)*.85;" : ""}
  float bow=smoothstep(9.,50.,treePoint.y)*(1.-smoothstep(50.,106.,treePoint.y));
  float bearing=dot(treePoint.xz,vec2(.009,-.007));
  delta.xz+=4.5*bow*vec2(cos(bearing),sin(bearing));
@@ -958,7 +974,7 @@ export default function GardenScene({
       material.customProgramCacheKey = () =>
         material === materials.timber ? "timber" : sway;
       material.onBeforeCompile = (shader) => {
-        shader.uniforms.gardenBreeze = breeze;
+        Object.assign(shader.uniforms, windUniforms);
         if (material === materials.timber) {
           shader.uniforms.barkRain = surfaceRain;
           // Use the resting position so grain and moss stay anchored during sway.
@@ -1037,7 +1053,7 @@ export default function GardenScene({
         shader.vertexShader = deform(shader.vertexShader);
       };
       if (wood || canopy || material === materials.shrub) {
-        depths.set(material, movingShadow(keep, breeze, deform, sway));
+        depths.set(material, movingShadow(keep, windUniforms, deform, sway));
       }
     }
     scene.traverse((object) => {
@@ -1130,9 +1146,24 @@ export default function GardenScene({
         sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
         if (hazeStrength)
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
-        materials.ground.roughness = 0.96 - 0.39 * rain;
-        wetSoil.value = rain;
-        surfaceRain.value = rain;
+        const wet = surfaceMoisture(moisture, rain, delta, motion.matches);
+        const strength = windStrength(speed);
+        if (
+          !moving &&
+          (wet !== moisture ||
+            strength !== windUniforms.gardenWindStrength.value)
+        )
+          renderer.shadowMap.needsUpdate = true;
+        moisture = wet;
+        windUniforms.gardenWindStrength.value = strength;
+        materials.ground.roughness = 0.96 - 0.39 * wet;
+        materials.blades.roughness = materials.flowers.roughness =
+          0.84 - 0.34 * wet;
+        foliage.forEach((leaf, i) => {
+          leaf.roughness = dryFoliage[i]! * (1 - 0.42 * wet);
+        });
+        wetSoil.value = wet;
+        surfaceRain.value = wet;
         windTime += delta * speed;
         const wind = motion.matches ? 0 : windTime / gustDuration;
         const cycle = Math.floor(wind);

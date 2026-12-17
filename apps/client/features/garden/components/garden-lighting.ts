@@ -82,7 +82,7 @@ export const sunDirection = new THREE.Vector3(-850, 850, -1270);
 
 export function movingShadow(
   keep: Keep,
-  breeze: { value: number },
+  windUniforms: Record<string, { value: number }>,
   deform: (source: string) => string,
   key: string,
 ) {
@@ -94,7 +94,7 @@ export function movingShadow(
   );
   depth.customProgramCacheKey = () => key;
   depth.onBeforeCompile = (shader) => {
-    shader.uniforms.gardenBreeze = breeze;
+    Object.assign(shader.uniforms, windUniforms);
     shader.vertexShader = deform(shader.vertexShader);
   };
   return depth;

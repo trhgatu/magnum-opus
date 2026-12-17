@@ -8,12 +8,14 @@ export function windPhase(phase: number, reduced: boolean) {
 // Integer harmonics keep position and velocity continuous across each cycle.
 export const windShader = `
 uniform float gardenBreeze;
+uniform float gardenWetness;
+uniform float gardenWindStrength;
 float gustAt(vec2 point, float lag) {
   return 6.28318530718*gardenBreeze-dot(point,vec2(.012,.00384))-lag;
 }
 float windForce(float phase) {
   float gust=.5-.5*cos(phase);
-  return step(0.,gardenBreeze)*(.14+.86*gust*gust);
+  return step(0.,gardenBreeze)*gardenWindStrength*(.14+.86*gust*gust);
 }
 `;
 
@@ -28,6 +30,7 @@ export function shootWind(grass: boolean, sway: string) {
   mat3 axes=mat3(shootFrame);
   vec3 lengths2=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
   vec3 push=vec3(1.,0.,.32)*sqrt(lengths2.x)*bend;
+  push.y-=gardenWetness*sqrt(lengths2.y)*max(position.y,0.)*max(position.y,0.)*${grass ? ".105" : ".054"};
   transformed+=(push*axes)/max(lengths2,vec3(.00001));
   `;
 }
