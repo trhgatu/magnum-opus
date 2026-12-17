@@ -24,6 +24,8 @@ export function ecosystem(
     shelter: rain >= 0.7,
     bird: warmth * (1 - 0.15 * mist),
     butterfly: warmth * (1 - 0.28 * cloud - 0.24 * mist),
+    bee: warmth * (1 - 0.26 * cloud - 0.36 * rain - 0.12 * mist),
+    beeScale: winter ? 0 : 1 - MathUtils.smoothstep(rain, 0.08, 0.55),
     dragonfly: warmth * (1 - 0.12 * cloud - 0.28 * mist),
     butterflyScale: winter ? 0 : 1 - MathUtils.smoothstep(rain, 0.12, 0.65),
     dragonflyScale: winter ? 0 : 1 - MathUtils.smoothstep(rain, 0.35, 0.9),

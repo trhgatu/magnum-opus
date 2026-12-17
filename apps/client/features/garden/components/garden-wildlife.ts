@@ -1,4 +1,5 @@
 import { clearSummer, type Ecosystem } from "./garden-ecosystem";
+import { beeRoutes, pollinators } from "./garden-bee";
 import {
   birdClock,
   birdStroke,
@@ -441,7 +442,14 @@ export function wildlife(
         wings.instanceMatrix.needsUpdate = true;
     });
   }
-  flock("butterfly", wildlifeAnchors(flowers, compact ? 5 : 9, 175));
+  const butterflies = wildlifeAnchors(flowers, compact ? 5 : 9, 175);
+  flock("butterfly", butterflies);
+  const bees = pollinators(
+    scene,
+    keep,
+    beeRoutes(flowers, butterflies, compact),
+  );
+  if (bees) updates.push(bees);
   flock("bird", wildlifeAnchors(perches, compact ? 1 : 2, 590));
   if (pond)
     flock(

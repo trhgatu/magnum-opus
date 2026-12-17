@@ -144,14 +144,17 @@ export const species = [
   { petals: 5, color: 0xb898ff, radius: 0.159, opening: 0.63 },
 ] as const;
 
+export function flowerStem(t: number) {
+  return new THREE.Vector3(0.085 * t * t, t, 0.04 * Math.sin(4 * t));
+}
+
 export function floweringShoot(
   kind: (typeof species)[number],
   detail: boolean,
 ) {
   const { surface, shell, finish } = plant();
   const green = new THREE.Color(0x6d9636);
-  const stem = (t: number) =>
-    new THREE.Vector3(0.085 * t * t, t, 0.04 * Math.sin(4 * t));
+  const stem = flowerStem;
   const branch = (t: number) =>
     offset(stem(0.48), -1.3, 0.235 * Math.sin(1.52 * t), 0.29 * t);
   function stalk(path: (t: number) => THREE.Vector3, r: number) {

@@ -29,6 +29,7 @@ import {
   meadowBlade,
   turfSpray,
   floweringShoot,
+  flowerStem,
   species,
 } from "./garden-wildflowers";
 import { ridge, forestCrown, firTexture } from "./garden-horizon";
@@ -581,7 +582,6 @@ export function landscape(
           species.length,
       );
       const size = 12 + h * 0.68 + 2 * Math.cos(start);
-      blooms.push(new THREE.Vector3(x, elevation(x, z) + size + 2, z));
       flowers[kind]!(
         x,
         elevation(x, z) - 0.6,
@@ -593,6 +593,10 @@ export function landscape(
         0.9 + tint * 0.14,
         start,
       );
+      // The field just composed the flower's tilt, yaw and scale on dummy.
+      const bloom = flowerStem(1).applyMatrix4(dummy.matrix);
+      bloom.y += 2.6;
+      blooms.push(bloom);
     }
   }
   if (pond) {
