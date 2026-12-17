@@ -1,4 +1,5 @@
 import type { Ecosystem } from "./garden-ecosystem";
+import { groundMist } from "./garden-ground-mist";
 import { wildlife } from "./garden-wildlife";
 import {
   pondSite,
@@ -683,14 +684,17 @@ export function landscape(
     pond,
     compact,
   );
+  const updateMist = groundMist(scene, keep, compact, pond, trees, elevation);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
   return (
     distance: number,
     elapsed: number,
     dark: boolean,
     activity: Ecosystem,
+    density: number,
   ) => {
     const season = seasonRef.current;
+    updateMist(elapsed, dark, density);
     animate(elapsed, dark, activity);
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const { mesh, near, far } of detailMeshes) {

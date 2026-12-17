@@ -15,6 +15,7 @@ import {
 import { meadowBlade } from "./garden-wildflowers";
 import { fern } from "./garden-floor";
 import { ecosystem } from "./garden-ecosystem";
+import { mistDensity } from "./garden-ground-mist";
 import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
 import {
@@ -1067,7 +1068,13 @@ export default function GardenScene({
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
         const activity = ecosystem(seasonRef.current, { cloud, rain, mist });
-        updateMeadowDetail(controls.getDistance(), time, dark, activity);
+        updateMeadowDetail(
+          controls.getDistance(),
+          time,
+          dark,
+          activity,
+          mistDensity(mist, rain, light, dark),
+        );
         updateAir(
           phase,
           dark,
