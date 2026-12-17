@@ -11,10 +11,32 @@ export function canopyStrength(dark: boolean, sunlight: number) {
 // map to directLight here. Reuse the existing map sample for leaf thickness.
 export function canopyTransmission(source: string) {
   return (
-    "uniform float gardenTransmission;\n" +
-    source.replace(
-      "#include <lights_fragment_begin>",
-      `#include <lights_fragment_begin>
+    "uniform float gardenTransmission, gardenWetness; varying float beadSeed;\n" +
+    source
+      .replace(
+        "#include <opaque_fragment>",
+        `
+    #ifdef USE_MAP
+      // Keep beads attached to the blade as it bends. Fade subpixel highlights.
+      float beadWidth=fwidth(vMapUv.x);
+      if(gardenWetness>.04+.32*beadSeed && beadWidth<.065){
+        vec2 beadA=(vMapUv-vec2(.39+.15*beadSeed,.32+.13*beadSeed))*vec2(22.,26.);
+        vec2 beadB=(vMapUv-vec2(.56,.62))*vec2(34.,40.);
+        if(beadSeed<.55) beadB=vec2(2.);
+        vec2 bead=dot(beadA,beadA)<dot(beadB,beadB)?beadA:beadB;
+        float edge=dot(bead,bead);
+        float coverage=(1.-smoothstep(.72,1.,edge))*max(0.,gardenWetness-.32*beadSeed)*(1.-smoothstep(.018,.065,beadWidth));
+        vec2 glint=bead-vec2(-.28,.32);
+        float shine=1.-smoothstep(.01,.19,dot(glint,glint));
+        outgoingLight=mix(outgoingLight,outgoingLight*(.68+.54*edge)
+          +vec3(.72,.89,1.)*(.04+.52*shine),coverage);
+      }
+    #endif
+    #include <opaque_fragment>`,
+      )
+      .replace(
+        "#include <lights_fragment_begin>",
+        `#include <lights_fragment_begin>
     #if NUM_DIR_LIGHTS == 1 && defined( RE_Direct )
       float leafBack=max(0.,-dot(geometryNormal,directLight.direction));
       float sunFacing=max(0.,dot(geometryViewDir,-directLight.direction));
@@ -29,7 +51,7 @@ export function canopyTransmission(source: string) {
       reflectedLight.directDiffuse+=transmitted*directLight.color
         *(gardenTransmission*leafBack*thinLeaf*scatter);
     #endif`,
-    )
+      )
   );
 }
 

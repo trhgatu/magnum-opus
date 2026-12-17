@@ -257,7 +257,6 @@ export default function GardenScene({
     const sun = new THREE.DirectionalLight(0xffdfb6, 1.8);
     sun.position.copy(sunDirection);
     const compact = canvas.clientWidth < 640;
-    const updateRain = gardenRain(scene, keep, compact, seeded(914));
     const haze = new THREE.Color();
     const overcast = new THREE.Color();
     scene.background = haze;
@@ -850,6 +849,14 @@ export default function GardenScene({
       );
     }
 
+    const updateRain = gardenRain(
+      scene,
+      keep,
+      compact,
+      seeded(914),
+      origins,
+      elevation,
+    );
     const updateAir = gardenAir(
       scene,
       keep,
@@ -1035,6 +1042,16 @@ export default function GardenScene({
             );
         }
         if (canopy) {
+          shader.vertexShader =
+            "varying float beadSeed;\n" +
+            shader.vertexShader.replace(
+              "#include <uv_vertex>",
+              `#include <uv_vertex>
+             beadSeed=.5;
+             #ifdef USE_INSTANCING
+               beadSeed=fract(dot(instanceMatrix[3].xyz,vec3(.137,.231,.079)));
+             #endif`,
+            );
           shader.uniforms.gardenTransmission = transmission;
           shader.fragmentShader = canopyTransmission(shader.fragmentShader);
         } else if (botanical || material === materials.shrub)
@@ -1137,7 +1154,6 @@ export default function GardenScene({
           .lerp(overcast, Math.min(1, cloud + mist * 0.7));
         fog.color.copy(haze);
         updateSky(dark, haze, cloud, time);
-        updateRain(time, rain, dark);
         const sunlight = 1 - 0.8 * cloud - 0.16 * mist;
         transmission.value = canopyStrength(dark, sunlight);
         sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
@@ -1147,6 +1163,7 @@ export default function GardenScene({
         if (hazeStrength)
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
         const wet = surfaceMoisture(moisture, rain, delta, motion.matches);
+        updateRain(time, rain, dark, wet, motion.matches);
         const strength = windStrength(speed);
         if (
           !moving &&

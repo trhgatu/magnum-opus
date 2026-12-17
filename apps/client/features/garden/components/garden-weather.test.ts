@@ -54,6 +54,51 @@ it("holds each preset, eases through the cycle and wraps back to clear", () => {
 });
 
 it.each([
+  [true, 32, 1250],
+  [false, 96, 3000],
+] as const)(
+  "keeps only canopy drips while drying (compact %s)",
+  (compact, limit, count) => {
+    const scene = new THREE.Scene();
+    const tips = Array.from(
+      { length: 110 },
+      (_, i) => new THREE.Vector3(i, 85, 20),
+    );
+    const update = gardenRain(
+      scene,
+      (x) => x,
+      compact,
+      () => 0.5,
+      tips,
+      () => 5,
+    );
+    const rain = scene.children[0] as THREE.LineSegments<
+      THREE.BufferGeometry,
+      THREE.ShaderMaterial
+    >;
+    expect(scene.children).toHaveLength(1);
+    const landing = rain.geometry.getAttribute("landing");
+    expect(landing.getY(0)).toBe(0);
+    expect(landing.getX(2 * count)).toBe(5);
+    expect(landing.getY(2 * count)).toBe(80);
+    update(1000, 1, false);
+    expect(rain.geometry.drawRange.count).toBe(2 * (count + limit));
+    update(2000, 0, false, 0.65);
+    expect(rain.visible).toBe(true);
+    expect(rain.geometry.drawRange).toEqual({
+      start: count * 2,
+      count: limit * 2,
+    });
+    update(3000, 0, false, 0.65, true);
+    expect(rain.visible).toBe(false);
+    update(4000, 0, false, 0.1);
+    expect(rain.visible).toBe(false);
+    rain.geometry.dispose();
+    rain.material.dispose();
+  },
+);
+
+it.each([
   [true, 1250],
   [false, 3000],
 ] as const)(
