@@ -57,7 +57,8 @@ export function shadowRefresh(compact: boolean) {
   ) => {
     if (!invalidated && pose === phase) return false;
     const close = 1 - THREE.MathUtils.smoothstep(distance, 320, 980);
-    const gust = Math.sin(Math.PI * phase);
+    // Reduced motion parks the plants at -1, distinct from the moving loop's first frame.
+    const gust = Math.sin(Math.PI * Math.max(0, phase));
     const contrast = THREE.MathUtils.smoothstep(intensity, 0.1, 0.85);
     const detail = close * gust * contrast;
     const base = compact ? 220 : 112;
