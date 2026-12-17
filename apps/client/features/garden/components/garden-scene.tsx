@@ -1212,7 +1212,11 @@ export default function GardenScene({
           material.emissiveIntensity = lit * 1.75 * pulse;
           aura.scale.setScalar((48 + lit * 45) * pulse);
         }
-        const activity = ecosystem(seasonRef.current, { cloud, rain, mist });
+        const activity = ecosystem(
+          seasonRef.current,
+          { cloud, rain, mist },
+          dark,
+        );
         updateMeadowDetail(
           controls.getDistance(),
           time,
@@ -1228,6 +1232,7 @@ export default function GardenScene({
           seasonRef.current,
           time,
           activity.glow,
+          activity.firefly,
         );
         renderer.shadowMap.needsUpdate = refreshShadow(
           breeze.value,

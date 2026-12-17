@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import type { Footprint } from "./garden-meadow";
 import type { Season } from "./garden-season";
+import { wildlifeClock } from "./garden-ecosystem";
 
 export function pondSite(blockers: Footprint[]) {
   for (const radius of [202, 165, 130]) {
@@ -141,6 +142,7 @@ const waterShader = {
     textureMatrix: { value: null },
     night: { value: false },
     phase: { value: 0 },
+    fishPhase: { value: 0 },
     fish: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
     pondRadius: { value: 1 },
   },
@@ -163,6 +165,7 @@ const waterShader = {
  uniform sampler2D shadeMap;
  uniform bool night;
  uniform float phase;
+ uniform float fishPhase;
  varying vec2 pondPoint;
  uniform vec4 fish[3];
  varying vec4 mirror;
@@ -196,7 +199,7 @@ const waterShader = {
  wake+=amp*sin(14.*ridge+4.*t)*mat2(pose.zw,-pose.w,pose.z)*vec2(.42,sign(q.y));
  }
  if(dot(q,q)<3.){
- float beat=sin(9.*t+float(i)+q.x*2.6);
+ float beat=sin(56.54866776*fishPhase+float(i)+q.x*2.6);
  q.y+=beat*.24*smoothstep(.0,1.25,-q.x);
  float side=abs(q.y);
  float body=length(vec2(q.x*1.23,q.y*(3.9-1.15*q.x)));
@@ -293,11 +296,14 @@ export function pondWater(
     dirty = false;
   };
   let previousSeason: Season | undefined;
-  return (phase: number, dark: boolean, season: Season) => {
+  const fishTime = wildlifeClock();
+  return (elapsed: number, dark: boolean, season: Season, rate: number) => {
     dirty ||= uniforms.night!.value !== dark || previousSeason !== season;
     previousSeason = season;
     uniforms.night!.value = dark;
-    uniforms.phase!.value = phase;
-    fish.forEach((pose, i) => swim(phase, i, pose));
+    uniforms.phase!.value = (elapsed % 5600) / 5600;
+    const fishPhase = (fishTime(elapsed, rate) % 5600) / 5600;
+    uniforms.fishPhase!.value = fishPhase;
+    fish.forEach((pose, i) => swim(fishPhase, i, pose));
   };
 }
