@@ -28,7 +28,7 @@ export function fallenDebris(
 
 // Interpolate the same periodic noise at several scales so the tile edges
 // match. Keep the random stream independent of the number of visible plants.
-export function mossTile(random: () => number) {
+function groundTile(random: () => number, relief: boolean) {
   const size = 128;
   const noise = Float32Array.from({ length: size * size }, random);
   const at = (x: number, y: number) => noise[(y & 127) * size + (x & 127)]!;
@@ -58,12 +58,62 @@ export function mossTile(random: () => number) {
       );
       const grain = 44 * (fleck - 0.5);
       const index = (y * size + x) * 4;
+      if (relief) {
+        // R drives bump, G drives roughness. B and A carry moss and grit
+        // through the same filtered sample, including distant mip levels.
+        const grit = THREE.MathUtils.smoothstep(fleck, 0.78, 0.99);
+        pixels[index] = 85 + 64 * moss + grain + 38 * grit;
+        pixels[index + 1] = 208 + 41 * moss - 18 * grit;
+        pixels[index + 2] = 255 * moss;
+        pixels[index + 3] = 255 * grit;
+        continue;
+      }
       pixels[index] = 224 - 20 * moss + grain;
       pixels[index + 1] = 195 + 38 * moss + grain;
       pixels[index + 2] = 159 + 32 * moss + grain;
       pixels[index + 3] = 255;
     }
   return pixels;
+}
+
+export function mossTile(random: () => number) {
+  return groundTile(random, false);
+}
+
+export function soilGrain(random: () => number) {
+  return new Uint8Array(groundTile(random, true).buffer);
+}
+
+export function soilSurface(
+  ground: THREE.MeshStandardMaterial,
+  frost: { value: number },
+) {
+  const wet = { value: 0 };
+  const previous = ground.onBeforeCompile;
+  ground.onBeforeCompile = function (shader, renderer) {
+    previous.call(this, shader, renderer);
+    shader.uniforms.soilWet = wet;
+    shader.uniforms.soilSnow = frost;
+    shader.fragmentShader =
+      "uniform float soilWet, soilSnow;\n" +
+      shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+      #if defined(USE_ROUGHNESSMAP) && defined(USE_MAP)
+        float detail=(1.-smoothstep(280.,1150.,length(vViewPosition)))*(1.-soilSnow);
+        float earth=smoothstep(.04,.29,sampledDiffuseColor.r-sampledDiffuseColor.g);
+        float moss=smoothstep(.31,.77,texelRoughness.b)*(1.-.68*earth);
+        float hollow=1.-smoothstep(.32,.66,texelRoughness.r);
+        float damp=soilWet*detail*(.45+.55*hollow);
+        vec3 loam=mix(vec3(1.10,.89,.73),vec3(1.38,.93,.68),earth);
+        vec3 flecks=mix(loam,vec3(.82,1.18,.83),moss);
+        flecks*=.88+.46*texelRoughness.a+.18*texelRoughness.r;
+        diffuseColor.rgb*=mix(vec3(1.),flecks,detail)*(1.-.34*damp);
+        roughnessFactor=max(.31,roughnessFactor-.18*damp+.07*moss*detail);
+      #endif`,
+      );
+  };
+  return wet;
 }
 
 // An independent color layer preserves the fine, repeating bump and roughness detail.
@@ -106,11 +156,12 @@ export function soilMap(
     wash(x, z, 74, "#b26b40f2");
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4 + x;
+      const radius = 37 + 14 * Math.sin(a * 3.7 + z);
       wash(
-        x + Math.sin(a) * 42,
-        z + Math.cos(a) * 42,
+        x + Math.sin(a) * radius,
+        z + Math.cos(a) * radius,
         18 + 8 * Math.cos(z + i),
-        "#ce895886",
+        i % 3 === 0 ? "#80ac65b0" : "#ce895886",
       );
     }
   }

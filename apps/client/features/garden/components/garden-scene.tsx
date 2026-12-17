@@ -16,6 +16,7 @@ import { meadowBlade } from "./garden-wildflowers";
 import { fern } from "./garden-floor";
 import { ecosystem } from "./garden-ecosystem";
 import { mistDensity } from "./garden-ground-mist";
+import { soilSurface } from "./garden-floor";
 import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
 import {
@@ -843,6 +844,7 @@ export default function GardenScene({
       elevation,
     );
     const frost = frostLayer(materials.ground);
+    const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());
     const flowering: THREE.InstancedMesh[] = [];
     scene.traverse((mesh) => {
@@ -1055,6 +1057,7 @@ export default function GardenScene({
         if (hazeStrength)
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
         materials.ground.roughness = 0.96 - 0.39 * rain;
+        wetSoil.value = rain;
         materials.stone.roughness = 0.69 - 0.42 * rain;
         windTime += delta * speed;
         const wind = motion.matches ? 0 : windTime / gustDuration;
