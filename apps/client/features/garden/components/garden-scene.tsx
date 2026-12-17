@@ -296,6 +296,14 @@ export default function GardenScene({
     const weedGeometry = keep(meadowBlade(fine));
     const broadGeometry = keep(meadowBlade(fine, true));
     const fernGeometry = keep(fern());
+    // Ferns share the flower material but have no petal detail.
+    fernGeometry.setAttribute(
+      "uv",
+      new THREE.BufferAttribute(
+        new Float32Array(fernGeometry.getAttribute("position").count * 2),
+        2,
+      ),
+    );
     const ivyGeometry = keep(singleLeaf());
     const grassField = (
       group: THREE.Group,
@@ -967,6 +975,39 @@ export default function GardenScene({
              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.108,.028)*(.55+grain),.83*moss);
              diffuseColor.rgb*=1.-.38*contact-.25*barkRain;
              roughnessFactor *= 1.-(.3*grain+.32*barkRain)*(1.-.76*moss);`,
+            );
+        }
+        if (botanical) {
+          shader.vertexShader =
+            "varying vec2 bladeUv;\n" +
+            shader.vertexShader.replace(
+              "#include <uv_vertex>",
+              "#include <uv_vertex>\nbladeUv=uv;",
+            );
+          shader.fragmentShader =
+            "varying vec2 bladeUv;\n" +
+            shader.fragmentShader.replace(
+              "#include <color_fragment>",
+              `#include <color_fragment>
+             float across=bladeUv.x*2.-1.;
+             float along=bladeUv.y;
+             float detail=(1.-smoothstep(.07,.42,fwidth(across)))*smoothstep(0.,.14,along);
+             float ridge=1.-smoothstep(.02,.18,abs(across));
+             float margin=smoothstep(.72,1.,abs(across));
+             ${
+               grass
+                 ? `
+             float fold=smoothstep(-.16,.16,across)-.5;
+             float fiber=cos(21.*across+along*2.);
+             diffuseColor.rgb*=1.+detail*(.29*fold+.22*ridge+.12*margin+.045*fiber);
+             `
+                 : `
+             float streak=cos(14.*across+.6*along);
+             float throat=1.-smoothstep(.18,.85,along);
+             diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.72,.44),detail*throat);
+             diffuseColor.rgb*=1.+detail*(.14*margin-.13*ridge+.06*streak-.09);
+             `
+             }`,
             );
         }
         if (canopy) {

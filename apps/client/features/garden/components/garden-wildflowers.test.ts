@@ -24,6 +24,12 @@ describe("garden ground cover", () => {
       const close = floweringShoot(kind, true);
       const far = floweringShoot(kind, false);
       for (const g of [close, far]) {
+        const uv = g.getAttribute("uv");
+        expect(uv.count).toBe(g.getAttribute("position").count);
+        const tips = Array.from({ length: uv.count }, (_, i) =>
+          uv.getY(i),
+        ).filter((t) => t === 1);
+        expect(tips).toHaveLength(kind.petals * (g === close ? 3 : 2));
         g.computeBoundingBox();
         expect(g.boundingBox!.min.y).toBe(0);
         expect(g.boundingBox!.max.y).toBeGreaterThan(1);
@@ -51,6 +57,10 @@ describe("garden ground cover", () => {
       const p = blade.getAttribute("position"),
         color = blade.getAttribute("color");
       const mid = Math.floor(p.count / 2);
+      const uv = blade.getAttribute("uv");
+      expect(uv.getX(mid)).toBe(0.5);
+      expect(uv.getY(0)).toBe(0);
+      expect(uv.getY(p.count - 1)).toBe(1);
       expect(p.getY(0)).toBe(0);
       expect(color.getY(0)).toBeLessThan(color.getY(p.count - 1));
       expect(p.getZ(mid)).toBeGreaterThan(
