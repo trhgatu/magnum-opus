@@ -1,6 +1,38 @@
 import * as THREE from "three";
 import { expect, it } from "vitest";
-import { gardenRain, weatherAt, weatherInterval } from "./garden-weather";
+import {
+  gardenRain,
+  weatherAt,
+  weatherInterval,
+  surfaceMoisture,
+  windStrength,
+} from "./garden-weather";
+
+it("retains water after rain and dries consistently across frame rates", () => {
+  const wet = surfaceMoisture(0, 1, 3000, false);
+  expect(wet).toBeGreaterThan(0.95);
+  const drying = surfaceMoisture(wet, 0, 3000, false);
+  expect(drying).toBeGreaterThan(0.7);
+  let stepped = wet;
+  for (let i = 0; i < 90; i++)
+    stepped = surfaceMoisture(stepped, 0, 1000 / 30, false);
+  expect(stepped).toBeCloseTo(drying, 8);
+  expect(surfaceMoisture(drying, 0, 0, false)).toBe(drying);
+  expect(surfaceMoisture(drying, 0, 90000, false)).toBe(0);
+});
+
+it("starts at the selected weather and settles immediately with reduced motion", () => {
+  expect(surfaceMoisture(undefined, 1, 0, false)).toBe(1);
+  expect(surfaceMoisture(1, 0, 0, true)).toBe(0);
+  expect(surfaceMoisture(0, 1, 0, true)).toBe(1);
+});
+
+it("keeps clear wind unchanged and limits bending in stronger gusts", () => {
+  expect(windStrength(weatherAt("clear", 0).wind)).toBe(1);
+  expect(windStrength(weatherAt("mist", 0).wind)).toBeLessThan(1);
+  expect(windStrength(weatherAt("rain", 0).wind)).toBeGreaterThan(1);
+  expect(windStrength(10)).toBeLessThanOrEqual(1.4);
+});
 
 it("holds each preset, eases through the cycle and wraps back to clear", () => {
   const modes = ["clear", "cloudy", "rain", "mist", "clear"] as const;

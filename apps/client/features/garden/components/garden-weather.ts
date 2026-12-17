@@ -18,6 +18,23 @@ const presets = {
 const cycle = [presets.clear, presets.cloudy, presets.rain, presets.mist];
 export const weatherInterval = 45000;
 
+// Use elapsed garden time so pausing the scene also pauses evaporation.
+export function surfaceMoisture(
+  previous: number | undefined,
+  rain: number,
+  deltaMs: number,
+  reduced: boolean,
+) {
+  if (previous === undefined || reduced) return rain;
+  const duration = rain > previous ? 850 : 12000;
+  const next = rain + (previous - rain) * Math.exp(-deltaMs / duration);
+  return Math.abs(next - rain) < 0.001 ? rain : next;
+}
+
+export function windStrength(speed: number) {
+  return THREE.MathUtils.clamp(1 + 0.6 * (speed - 1), 0.75, 1.4);
+}
+
 // Hold each look for 30 seconds, then ease into the next over 15 seconds.
 export function weatherAt(mode: WeatherMode, time: number) {
   if (mode !== "auto") return presets[mode];
