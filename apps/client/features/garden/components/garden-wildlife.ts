@@ -350,7 +350,11 @@ export function wildlife(
         }
       bodies.visible = wings.visible = visible;
       if (!visible) return;
-      bodies.count = activity.winter ? 1 : anchors.length;
+      bodies.count = activity.winter
+        ? 1
+        : activity.autumn && kind !== "bird"
+          ? Math.ceil(anchors.length * 0.65)
+          : anchors.length;
       wings.count = 2 * bodies.count;
       anchors.forEach((origin, i) => {
         if (i >= bodies.count) return;

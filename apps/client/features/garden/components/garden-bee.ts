@@ -145,7 +145,12 @@ export function pollinators(
     bodies.visible = wings.visible = !dark && activity.beeScale > 0;
     if (!bodies.visible) return;
     time += Math.max(0, delta) * activity.bee;
+    bodies.count = activity.autumn
+      ? Math.ceil(routes.length / 2)
+      : routes.length;
+    wings.count = 2 * bodies.count;
     routes.forEach((route, i) => {
+      if (i >= bodies.count) return;
       const lift = visitBloom(route, time, i, actor);
       actor.scale.setScalar(activity.beeScale);
       actor.updateMatrix();

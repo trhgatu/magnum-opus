@@ -134,12 +134,12 @@ export function nightMoths(
     const delta = elapsed - previous;
     previous = elapsed;
     if (delta < 0) time = 0;
-    body.visible = wings.visible = dark && activity.butterflyScale > 0;
+    body.visible = wings.visible = dark && activity.mothScale > 0;
     if (!body.visible) return;
-    time += Math.max(0, delta) * activity.butterfly * 0.001;
+    time += Math.max(0, delta) * activity.moth * 0.001;
     sites.forEach((site, i) => {
       const stroke = mothFlight(site, time, i, actor);
-      actor.scale.setScalar(activity.butterflyScale);
+      actor.scale.setScalar(activity.mothScale);
       actor.updateMatrix();
       body.setMatrixAt(i, actor.matrix);
       for (let k = 0; k < 2; k++) {

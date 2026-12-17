@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { singleLeaf } from "./garden-botany";
+import { wildlifeClock } from "./garden-ecosystem";
 import { blossomSpray, type Season } from "./garden-season";
 
 type Keep = <T extends { dispose: () => void }>(value: T) => T;
@@ -166,6 +167,7 @@ export function gardenAir(
   let lastTime = 0,
     lastWind = 0;
   let previousDark: boolean | undefined;
+  const fireflyTime = wildlifeClock();
   let previous: Season | undefined;
   const tint = new THREE.Color();
   return (
@@ -176,6 +178,7 @@ export function gardenAir(
     season: Season = "autumn",
     elapsed = (cycle + phase) * gustDuration,
     glow = 1,
+    fireflyRate = 1,
   ) => {
     if (previous !== season || previousDark !== dark) {
       // Share a single draw call with the remaining snow on winter nights.
@@ -267,7 +270,7 @@ export function gardenAir(
     }
     material.uniforms.frost!.value = winter;
     material.uniforms.screenHeight!.value = height;
-    const seconds = elapsed / 1000;
+    const seconds = fireflyTime(elapsed, fireflyRate) / 1000;
     sparks.forEach(({ x, y, z, seed, speed }, i) => {
       if (insects.getX(i)) {
         const home = visitors[i]!;
