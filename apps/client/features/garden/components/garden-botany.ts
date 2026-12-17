@@ -161,12 +161,13 @@ export function rootFlare() {
     );
     const reach = 1.45 + 0.62 * Math.sin(3 * a + 0.7) + 0.42 * Math.cos(5 * a);
     // Narrow ridges travel farther than the collar, exposing individual roots.
-    const radius = 0.97 + Math.pow(t, 2.6) * (0.54 + ridge * reach * 1.55);
+    const radius =
+      0.78 + 0.19 * t + Math.pow(t, 2.6) * (0.54 + ridge * reach * 1.55);
     const bend = a + 0.16 * t * t * Math.sin(3 * a + t);
     pos.setXYZ(
       i,
       Math.cos(bend) * radius,
-      pos.getY(i) + 1.08 + ridge * t * (1 - t),
+      pos.getY(i) + 1.08 + ridge * t * (1 - t) - 0.32 * t ** 4 * (1 - ridge),
       Math.sin(bend) * radius,
     );
   }
@@ -193,11 +194,18 @@ export function barkMap(random: () => number) {
       );
       const fiber = Math.sin(61 * warp + 3 * Math.sin(9 * u + v));
       const plates = Math.sin(5 * warp + 3 * v + 0.7 * fiber);
+      // Short fissures split off from the long channels between bark plates.
+      const split = Math.pow(
+        0.5 +
+          0.5 * Math.cos(19 * warp + 1.6 * Math.sin(6 * u + v) + 2.7 * plates),
+        12,
+      );
       const value =
         199 +
         21 * Math.sin(7 * warp) +
         12 * fiber -
-        (62 + 34 * plates) * crack +
+        (72 + 34 * plates) * crack -
+        53 * split +
         8 * plates +
         31 * (random() - 0.5);
       const offset = (y * 256 + x) * 4;

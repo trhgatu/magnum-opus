@@ -32,7 +32,8 @@ describe("Garden visual geometry", () => {
     const exposed = [];
     for (let i = 0; i < positions.count; i++) {
       const r = Math.hypot(positions.getX(i), positions.getZ(i));
-      if (uv.getY(i) === 1) expect(r).toBeLessThan(1);
+      // Keep the collar inside even the narrowest grooves of the trunk.
+      if (uv.getY(i) === 1) expect(r).toBeLessThan(0.9);
       if (uv.getY(i) === 0) expect(positions.getY(i)).toBeLessThan(0);
       if (positions.getY(i) > 0) exposed.push(r);
     }
