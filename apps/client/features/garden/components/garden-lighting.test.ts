@@ -1,5 +1,6 @@
 import { ShaderLib, ShaderChunk } from "three";
 import { describe, expect, it } from "vitest";
+import { windPhase } from "./garden-wind";
 import {
   canopyStrength,
   canopyTransmission,
@@ -10,6 +11,15 @@ import {
 } from "./garden-lighting";
 
 describe("Garden lighting", () => {
+  it("updates shadows once when reduced motion starts at the loop boundary", () => {
+    const refresh = shadowRefresh(false);
+    const tick = (phase: number, reduced: boolean, now: number) =>
+      refresh(windPhase(phase, reduced), now, !reduced, 320, 1, 16);
+    expect(tick(0, true, 0)).toBe(true);
+    expect(tick(0.5, true, 500)).toBe(false);
+    expect(tick(0, false, 501)).toBe(true);
+    expect(tick(0, true, 502)).toBe(true);
+  });
   it("attenuates backlighting under cloud cover and disables it at night", () => {
     expect(canopyStrength(false, 1)).toBe(1);
     expect(canopyStrength(false, 0.44)).toBeGreaterThan(0);
