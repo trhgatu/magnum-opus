@@ -3,8 +3,55 @@ import { describe, expect, it } from "vitest";
 import { mineralMap } from "./garden-botany";
 import { rockSurface } from "./garden-rock";
 import { weatheredRock } from "./garden-understory";
+import { updateDetail } from "./garden-landscape";
 
 describe("rock materials", () => {
+  it.each([true, false])(
+    "keeps the seam smooth at both distances (shore %s)",
+    (shore) => {
+      const near = weatheredRock(shore),
+        far = weatheredRock(shore, true);
+      expect(far.index!.count).toBeLessThan(near.index!.count / 3);
+      for (const geometry of [near, far]) {
+        const { widthSegments: w, heightSegments: h } = geometry.parameters;
+        const normals = geometry.getAttribute("normal");
+        for (let row = 1; row < h; row++) {
+          const i = row * (w + 1);
+          const normal = new THREE.Vector3().fromBufferAttribute(normals, i);
+          expect(normal.length()).toBeCloseTo(1);
+          expect(normal).toEqual(
+            new THREE.Vector3().fromBufferAttribute(normals, i + w),
+          );
+        }
+        geometry.dispose();
+      }
+    },
+  );
+
+  it("preserves instances and refreshes shadow bounds only on a detail switch", () => {
+    const near = weatheredRock(),
+      far = weatheredRock(false, true);
+    const mesh = new THREE.InstancedMesh(far, new THREE.MeshBasicMaterial(), 1);
+    mesh.castShadow = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    const matrices = mesh.instanceMatrix;
+    const entry = { mesh, near, far };
+    expect(updateDetail(entry, 850)).toBe(false);
+    expect(mesh.boundingSphere).not.toBeNull();
+    expect(updateDetail(entry, 790)).toBe(true);
+    expect(mesh.boundingSphere).toBeNull();
+    expect(mesh.boundingBox).toBeNull();
+    expect(updateDetail(entry, 850)).toBe(false);
+    expect(mesh.geometry).toBe(near);
+    expect(updateDetail(entry, 910)).toBe(true);
+    expect(mesh.geometry).toBe(far);
+    expect(mesh.instanceMatrix).toBe(matrices);
+    mesh.dispose();
+    mesh.material.dispose();
+    near.dispose();
+    far.dispose();
+  });
   it("packs thin veins into the shared mineral texture without changing grey relief", () => {
     const map = mineralMap(() => 0.5);
     const data = map.image.data;

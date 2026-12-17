@@ -66,7 +66,12 @@ import {
   seasonLabels,
   type SeasonChoice,
 } from "./garden-season";
-import { elevation, landscape, lanternGlow } from "./garden-landscape";
+import {
+  type DetailMesh,
+  elevation,
+  landscape,
+  lanternGlow,
+} from "./garden-landscape";
 import {
   configureCamera,
   constrainView,
@@ -702,6 +707,7 @@ export default function GardenScene({
         new THREE.Vector3(position.x, -14, position.z + 30),
       );
     });
+    const detailMeshes: DetailMesh[] = [];
     const updateMeadowDetail = landscape(
       scene,
       keep,
@@ -729,6 +735,7 @@ export default function GardenScene({
       })),
       seasonRef,
       branches,
+      detailMeshes,
       () => {
         renderer.shadowMap.needsUpdate = true;
       },
@@ -870,7 +877,19 @@ export default function GardenScene({
     const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());
     const flowering: THREE.InstancedMesh[] = [];
+    const distantBranches = keep(
+      new THREE.CylinderGeometry(0.94, 1.07, 1.1, 5, 1, true).translate(
+        0,
+        0.5,
+        0,
+      ),
+    );
     scene.traverse((mesh) => {
+      if (
+        mesh instanceof THREE.InstancedMesh &&
+        mesh.geometry === branchGeometry
+      )
+        detailMeshes.push({ mesh, near: branchGeometry, far: distantBranches });
       if (
         mesh instanceof THREE.InstancedMesh &&
         mesh.geometry === leafGeometry &&
