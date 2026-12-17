@@ -4,15 +4,23 @@ import * as THREE from "three";
 type Sample = (t: number, u: number) => [THREE.Vector3, THREE.Color];
 function plant() {
   const points: number[] = [],
+    uv: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
-  function surface(rows: number, columns: number, sample: Sample) {
+  function surface(
+    rows: number,
+    columns: number,
+    sample: Sample,
+    patterned = false,
+  ) {
     const width = columns + 1;
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j <= columns; j++) {
         const [p, color] = sample(i / rows, j / columns);
         const n = points.length / 3;
         points.push(p.x, p.y, p.z);
+        // Zero height leaves stems, buds and pollen outside the blade/petal shader.
+        uv.push(j / columns, patterned ? i / rows : 0);
         colors.push(color.r, color.g, color.b);
         if (i && j)
           indices.push(n - width - 1, n - 1, n, n - width - 1, n, n - width);
@@ -21,6 +29,7 @@ function plant() {
   function finish() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     g.setIndex(indices);
     g.computeVertexNormals();
@@ -41,6 +50,7 @@ function offset(p: THREE.Vector3, a: number, r: number, y: number, w = 0) {
 // Short turf is seen in silhouette. Three tapered blades share an instance.
 export function turfSpray() {
   const positions: number[] = [],
+    uv: number[] = [],
     colors: number[] = [];
   for (let i = 0; i < 3; i++) {
     const a = i * 2.4;
@@ -58,8 +68,10 @@ export function turfSpray() {
       z * 2.3,
     );
     colors.push(0.25, 0.37, 0.16, 0.36, 0.47, 0.2, 0.89 + i * 0.1, 1.13, 0.63);
+    uv.push(0, 0, 1, 0, 0.5, 1);
   }
   const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometry.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(positions, 3),
@@ -72,26 +84,31 @@ export function turfSpray() {
 // Fold the blade along its midrib, twist toward the tip, shade the crowded base.
 export function meadowBlade(detail: boolean, broad = false) {
   const { surface, finish } = plant();
-  surface(detail ? 6 : 3, detail ? 2 : 1, (t, u) => {
-    const edge = u * 2 - 1;
-    const fold = detail ? 1 - Math.abs(edge) : 0;
-    const width = broad
-      ? 1.9 * Math.sin(Math.PI * t) ** 0.72 + 0.03
-      : 0.67 * (1 - t ** 1.63) + 0.012;
-    const twist = (broad ? 0.53 : 1.18) * t;
-    const x = width * edge;
-    const reach = broad ? 3.4 : 2.55;
-    const point = new THREE.Vector3(
-      x * Math.cos(twist) + 0.48 * t * t,
-      t - 0.14 * t ** 4,
-      reach * t * t + x * Math.sin(twist) + fold * 0.18 * width,
-    );
-    const tint = (0.34 + 0.88 * t + 0.18 * fold) * (broad ? 0.78 : 1);
-    return [
-      point,
-      new THREE.Color(tint * (0.71 + 0.34 * t), tint, tint * 0.72),
-    ];
-  });
+  surface(
+    detail ? 6 : 3,
+    detail ? 2 : 1,
+    (t, u) => {
+      const edge = u * 2 - 1;
+      const fold = detail ? 1 - Math.abs(edge) : 0;
+      const width = broad
+        ? 1.9 * Math.sin(Math.PI * t) ** 0.72 + 0.03
+        : 0.67 * (1 - t ** 1.63) + 0.012;
+      const twist = (broad ? 0.53 : 1.18) * t;
+      const x = width * edge;
+      const reach = broad ? 3.4 : 2.55;
+      const point = new THREE.Vector3(
+        x * Math.cos(twist) + 0.48 * t * t,
+        t - 0.14 * t ** 4,
+        reach * t * t + x * Math.sin(twist) + fold * 0.18 * width,
+      );
+      const tint = (0.34 + 0.88 * t + 0.18 * fold) * (broad ? 0.78 : 1);
+      return [
+        point,
+        new THREE.Color(tint * (0.71 + 0.34 * t), tint, tint * 0.72),
+      ];
+    },
+    true,
+  );
   return finish();
 }
 
@@ -158,32 +175,39 @@ export function floweringShoot(
   for (let i = 0; i < petals; i++) {
     const a = (turn * i) / petals + 0.043 * Math.sin(i * 3.8);
     const length = radius * (1 + 0.13 * Math.cos(i * 4.7));
-    surface(detail ? 5 : 3, detail ? 2 : 1, (t, u) => {
-      const edge = u * 2 - 1;
-      const w = 0.055 + 0.945 * Math.pow(Math.sin(Math.PI * t), 0.53);
-      const height =
-        (1 - opening) * t +
-        0.18 * Math.sin(t * 3.6) +
-        0.095 * edge * edge * w +
-        0.12 * Math.sin(a) * t +
-        0.095 * Math.sin(i * 2.4) * t * t +
-        0.09 * edge * t;
-      const p = offset(
-        center,
-        a,
-        length * (0.1 + t * 0.9 - 0.09 * t * edge * edge),
-        length * height,
-        (length * w * edge * 2.36) / petals,
-      );
-      return [
-        p,
-        new THREE.Color(color)
-          .lerp(new THREE.Color(0xffab49), 0.35 * (1 - t) ** 3)
-          .multiplyScalar(
-            0.61 + 0.46 * t + 0.14 * w + 0.08 * Math.cos(i * 3.2),
-          ),
-      ];
-    });
+    surface(
+      detail ? 5 : 3,
+      detail ? 2 : 1,
+      (row, u) => {
+        // Concentrate the existing rings near the rounded petal tip.
+        const t = 1 - (1 - row) ** 1.6;
+        const edge = u * 2 - 1;
+        const w = 0.1 + 0.26 * t + 0.77 * Math.pow(Math.sin(Math.PI * t), 0.48);
+        const height =
+          (1 - opening) * t +
+          0.18 * Math.sin(t * 3.6) +
+          0.095 * edge * edge * w +
+          0.12 * Math.sin(a) * t +
+          0.095 * Math.sin(i * 2.4) * t * t +
+          0.09 * edge * t;
+        const p = offset(
+          center,
+          a,
+          length * (0.1 + t * 0.9 - 0.09 * t * edge * edge * w),
+          length * height,
+          (length * w * edge * 2.36) / petals,
+        );
+        return [
+          p,
+          new THREE.Color(color)
+            .lerp(new THREE.Color(0xffab49), 0.35 * (1 - t) ** 3)
+            .multiplyScalar(
+              0.61 + 0.46 * t + 0.14 * w + 0.08 * Math.cos(i * 3.2),
+            ),
+        ];
+      },
+      true,
+    );
   }
   dome(
     offset(center, 0, 0, -radius * 0.053),
