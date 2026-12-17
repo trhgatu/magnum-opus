@@ -49,6 +49,7 @@ function leafCluster(count: number) {
   ];
   for (let i = 0; i < count; i++) {
     const angle = i * 2.39996 + 0.23 * Math.sin(2.7 * i);
+    const warmth = Math.sin(2.17 * i + 0.4);
     const length = 1.05 + 0.31 * Math.sin(i * 4.7 + 0.5);
     const rise = count === 1 ? 0 : 0.91 * Math.cos(i * 1.95) - 0.11;
     const stem = count === 1 ? 0 : 0.24 + 0.18 * Math.sin(i * 2.1);
@@ -68,7 +69,11 @@ function leafCluster(count: number) {
         radial * Math.cos(angle) - x * Math.sin(angle),
       );
       const tint = (0.62 + 0.5 * z) * (1 + 0.16 * Math.sin(i * 4.1));
-      colors.push(tint, tint * (vein ? 0.82 : 1), tint * 0.84);
+      colors.push(
+        tint * (1 + 0.17 * warmth),
+        tint * (vein ? 0.82 : 1) * (1 - 0.045 * warmth),
+        tint * (0.84 - 0.12 * warmth),
+      );
     }
     vertex(0, 0.38, true);
     for (let n = 0; n < edge.length - 1; n++) {
@@ -118,13 +123,39 @@ export function mapleVeins() {
       [27, 97],
     ] as const) {
       const end = 64 + side * x;
+      // Branch from the quadratic midrib. The blue channel also controls
+      // transmission, so the vein cores are warmer than the thin blade.
+      if (y > 10) {
+        for (const fork of [-1, 1]) {
+          for (const step of [0.34, 0.51, 0.68, 0.82]) {
+            const t = step + fork * 0.028;
+            const u = 1 - t;
+            const px = 64 + side * x * (1.3 * u * t + t * t);
+            const py = 128 - 2 * u * u - y * (1.36 * u * t + t * t);
+            const reach = (1 - t) * (18 + side * fork * 2);
+            const dx = (side * (x + fork * y) * reach) / 80;
+            const dy = ((fork * x - y) * reach) / 80;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.quadraticCurveTo(
+              px + dx * 0.6,
+              py + dy * 0.4,
+              px + dx,
+              py + dy,
+            );
+            ctx.strokeStyle = "#90613255";
+            ctx.lineWidth = 1.4 - 0.8 * t;
+            ctx.stroke();
+          }
+        }
+      }
       ctx.beginPath();
       ctx.moveTo(64, 126);
       ctx.quadraticCurveTo(64 + side * x * 0.65, 128 - y * 0.68, end, 128 - y);
       ctx.strokeStyle = "#92523566";
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.strokeStyle = "#fffde0";
+      ctx.strokeStyle = "#fff49b";
       ctx.lineWidth = 0.85;
       ctx.stroke();
     }
@@ -133,7 +164,7 @@ export function mapleVeins() {
   ctx.moveTo(62, 128);
   ctx.lineTo(64, 2);
   ctx.lineTo(66, 128);
-  ctx.fillStyle = "#fffbd6";
+  ctx.fillStyle = "#fff49b";
   ctx.fill();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
