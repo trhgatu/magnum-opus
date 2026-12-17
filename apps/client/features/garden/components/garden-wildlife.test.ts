@@ -1,6 +1,6 @@
 import { ecosystem, clearSummer } from "./garden-ecosystem";
 import { weatherAt } from "./garden-weather";
-import { birdRoute, moveBird } from "./garden-bird";
+import { birdStroke, forage, birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
 import { butterflyStroke, nectarRoute, visitFlower } from "./garden-butterfly";
 import { it, expect, describe } from "vitest";
@@ -9,6 +9,35 @@ import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
 import { swim } from "./garden-pond";
 
 describe("garden wildlife", () => {
+  it("keeps the feet anchored through two pecks and returns upright", () => {
+    const actor = new THREE.Object3D();
+    const foot = new THREE.Vector3(0, -7, 0);
+    for (const phase of [0, 0.8, 0.9, 0.935, 0.968, 1]) {
+      actor.position.set(12, 83, 27);
+      actor.rotation.set(0, 1.2, 0, "YXZ");
+      forage(actor, phase);
+      expect(
+        actor
+          .localToWorld(foot.clone())
+          .distanceTo(new THREE.Vector3(12, 76, 27)),
+      ).toBeLessThan(1e-6);
+      const bill = actor.localToWorld(new THREE.Vector3(0, 3.5, 14));
+      if (phase === 0.9 || phase === 0.968) expect(bill.y).toBeLessThan(78);
+      else expect(bill.y).toBeCloseTo(86.5);
+    }
+  });
+
+  it("glides between wing beats and holds folded wings on a perch", () => {
+    const strokes = Array.from({ length: 200 }, (_, i) =>
+      birdStroke(i * 10, 0, 1),
+    );
+    expect(Math.min(...strokes)).toBeLessThan(-0.5);
+    expect(Math.max(...strokes)).toBeGreaterThan(0.85);
+    expect(
+      strokes.filter((angle) => Math.abs(angle - 0.13) < 1e-6).length,
+    ).toBeGreaterThan(10);
+    expect(birdStroke(0, 0, 0)).toBe(birdStroke(1500, 1, 0));
+  });
   it("alternates flapping with short glides and folds the wings on landing", () => {
     const beats = Array.from({ length: 200 }, (_, i) =>
       butterflyStroke(i * 10, 0, 1),

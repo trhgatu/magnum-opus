@@ -1,5 +1,36 @@
 import * as THREE from "three";
 
+export function birdStroke(elapsed: number, index: number, open: number) {
+  const seconds = elapsed * 0.001;
+  const beat = seconds * (3.6 + 0.21 * index) * Math.PI * 2 + index;
+  const glide = THREE.MathUtils.smoothstep(
+    Math.sin(seconds * 2.7 + index),
+    0.28,
+    0.9,
+  );
+  const flap = 0.16 + 0.74 * Math.sin(beat) + 0.1 * Math.sin(2 * beat);
+  return THREE.MathUtils.lerp(
+    -0.18,
+    THREE.MathUtils.lerp(flap, 0.13, glide),
+    open,
+  );
+}
+
+// Pivot about the feet between landing and the next takeoff.
+export function forage(actor: THREE.Object3D, phase: number) {
+  const dip = (center: number) =>
+    1 - THREE.MathUtils.smootherstep(Math.abs(phase - center), 0, 0.032);
+  const pitch = 0.66 * dip(0.9) + 0.58 * dip(0.968);
+  if (pitch === 0) return;
+  actor.translateY(-7);
+  actor.rotateX(pitch);
+  actor.translateY(7);
+}
+
+export function birdClock(elapsed: number, index: number) {
+  return Math.max(0, elapsed - index * 2100) / (8300 + index * 950);
+}
+
 // The two home perches are at least 590 units apart. Keep routes local.
 export function birdRoute(
   home: THREE.Vector3,
@@ -22,7 +53,7 @@ export function moveBird(
   index: number,
   actor: THREE.Object3D,
 ) {
-  const clock = Math.max(0, elapsed - index * 2100) / (8300 + index * 950);
+  const clock = birdClock(elapsed, index);
   const leg = Math.floor(clock);
   const from = route[leg % route.length]!;
   const to = route[(leg + 1) % route.length]!;
