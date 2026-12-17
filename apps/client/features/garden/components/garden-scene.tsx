@@ -17,6 +17,7 @@ import { fern } from "./garden-floor";
 import { ecosystem } from "./garden-ecosystem";
 import { mistDensity } from "./garden-ground-mist";
 import { soilSurface } from "./garden-floor";
+import { rockSurface } from "./garden-rock";
 import { gardenAir, gustDuration } from "./garden-air";
 import { gardenClock, resolutionScale } from "./garden-motion";
 import {
@@ -395,6 +396,10 @@ export default function GardenScene({
     materials.boulder.map = minerals;
     materials.boulder.bumpMap = minerals;
     materials.boulder.bumpScale = 0.58;
+    materials.boulder.roughness = 0.8;
+    const rockRain = { value: 0 };
+    rockSurface(materials.stone, rockRain);
+    rockSurface(materials.boulder, rockRain);
     materials.bark.map = keep(barkMap(seeded(71)));
     materials.bark.flatShading = false;
     materials.bark.bumpMap = materials.bark.map;
@@ -1058,7 +1063,7 @@ export default function GardenScene({
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
         materials.ground.roughness = 0.96 - 0.39 * rain;
         wetSoil.value = rain;
-        materials.stone.roughness = 0.69 - 0.42 * rain;
+        rockRain.value = rain;
         windTime += delta * speed;
         const wind = motion.matches ? 0 : windTime / gustDuration;
         const cycle = Math.floor(wind);
