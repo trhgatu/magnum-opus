@@ -98,6 +98,21 @@ describe("Garden visual geometry", () => {
     }
     geometry.dispose();
   });
+  it.each([true, false])(
+    "varies hue within a spray (compact %s)",
+    (compact) => {
+      const spray = mapleSpray(compact);
+      const colors = spray.getAttribute("color");
+      const uv = spray.getAttribute("uv");
+      const tips = [];
+      for (let i = 0; i < uv.count; i++) {
+        if (uv.getY(i) === 1) tips.push(colors.getX(i) / colors.getY(i));
+      }
+      expect(Math.min(...tips)).toBeLessThan(1);
+      expect(Math.max(...tips)).toBeGreaterThan(1);
+      spray.dispose();
+    },
+  );
   it("uses fewer vertices for dense gardens and narrow screens", () => {
     const small = mapleSpray(true),
       full = mapleSpray(false);

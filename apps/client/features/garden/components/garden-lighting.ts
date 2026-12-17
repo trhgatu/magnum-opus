@@ -20,8 +20,9 @@ export function canopyTransmission(source: string) {
       float sunFacing=max(0.,dot(geometryViewDir,-directLight.direction));
       float thinLeaf=.74;
       #ifdef USE_MAP
-        float vein=smoothstep(.005,.055,abs(vMapUv.x-.5));
-        thinLeaf=mix(.36,1.,sampledDiffuseColor.b)*mix(.62,1.,vein);
+        float blade=smoothstep(.22,.86,sampledDiffuseColor.b);
+        float rim=smoothstep(.36,.5,abs(vMapUv.x-.5));
+        thinLeaf=mix(.28,1.,blade)*(1.+.16*rim);
       #endif
       float scatter=.14+.68*sunFacing*sunFacing;
       vec3 transmitted=diffuseColor.rgb*vec3(1.,.91,.58);
