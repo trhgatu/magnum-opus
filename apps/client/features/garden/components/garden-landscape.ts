@@ -33,6 +33,7 @@ import {
   species,
 } from "./garden-wildflowers";
 import { ridge, forestCrown, firTexture } from "./garden-horizon";
+import { mothSites, nightMoths } from "./garden-nightlife";
 import { singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
@@ -98,7 +99,7 @@ export function landscape(
     | "boulder",
     Surface
   >,
-  posts: Footprint[],
+  posts: (Footprint & { lit: boolean })[],
   trees: GardenPlot[],
   seasonRef: { readonly current: Season },
   branches: readonly THREE.Vector3[],
@@ -712,6 +713,14 @@ export function landscape(
     pond,
     compact,
   );
+  const lamps = posts
+    .filter((p) => p.lit)
+    .map((p) => new THREE.Vector3(p.x, 56, p.z));
+  const moths = nightMoths(
+    scene,
+    keep,
+    mothSites(lamps, blooms.slice().sort(nearCenter), compact),
+  );
   const updateMist = groundMist(scene, keep, compact, pond, trees, elevation);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
   return (
@@ -724,6 +733,7 @@ export function landscape(
     const season = seasonRef.current;
     updateMist(elapsed, dark, density);
     animate(elapsed, dark, activity);
+    moths?.(elapsed, dark, activity);
     if (water) water((elapsed % 5600) / 5600, dark, season);
     for (const entry of detailMeshes)
       if (updateDetail(entry, distance)) invalidateShadow();

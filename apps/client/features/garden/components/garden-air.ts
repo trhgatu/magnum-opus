@@ -41,6 +41,18 @@ export function fireflyPulse(seconds: number, seed: number, speed: number) {
   return 0.12 + 0.84 * glow + 0.44 * echo;
 }
 
+export function fireflyReply(
+  seconds: number,
+  seed: number,
+  speed: number,
+  leader: { seed: number; speed: number },
+  slot: number,
+) {
+  const own = fireflyPulse(seconds, seed, speed);
+  const reply = fireflyPulse(seconds - slot * 0.32, leader.seed, leader.speed);
+  return 0.36 * own + 0.64 * reply;
+}
+
 export function gardenAir(
   scene: THREE.Scene,
   keep: Keep,
@@ -132,7 +144,7 @@ export function gardenAir(
  gl_Position=projectionMatrix*eye;
  float depth=max(1.,-eye.z);
  brightness=pulse*(1.-smoothstep(1600.,3300.,depth))*smoothstep(45.,170.,depth);
- gl_PointSize=clamp((night?32.:7.)*screenHeight*projectionMatrix[1][1]/depth,night?4.:2.,night?44.:11.);
+ gl_PointSize=clamp((night?29.+16.*pulse:7.)*screenHeight*projectionMatrix[1][1]/depth,night?8.:2.,night?44.:11.);
  }`,
       fragmentShader: `
  varying float visitor;
@@ -141,10 +153,10 @@ export function gardenAir(
  void main(){
  float r=length(gl_PointCoord-.5)*2.;
  float halo=pow(max(0.,1.-r),3.);
- float core=1.-smoothstep(.04,.19,r);
+ float core=1.-smoothstep(.07,.25,r);
  if(visitor<.5 && frost){gl_FragColor=vec4(.79,.91,1.,brightness*(1.-smoothstep(.12,.77,r)));return;}
  if(visitor<.5){gl_FragColor=vec4(1.,.92,.54,brightness*pow(max(0.,1.-r),1.8));return;}
- gl_FragColor=vec4(mix(vec3(.65,1.,.18),vec3(1.,1.,.76),core),brightness*(core+.46*halo));
+ gl_FragColor=vec4(mix(vec3(.65,1.,.18),vec3(1.,1.,.76),core),brightness*(core+.72*halo));
  }`,
     }),
   );
@@ -266,7 +278,14 @@ export function gardenAir(
           home.y + 12 * Math.sin(a * 1.15) + 5 * Math.cos(seconds + seed),
           home.z + 23 * Math.cos(a * 0.93) + 6 * Math.sin(2 * a),
         );
-        pulses.setX(i, glow * fireflyPulse(seconds, seed, speed));
+        const slot = i % 3;
+        pulses.setX(
+          i,
+          glow *
+            (winter || !slot
+              ? fireflyPulse(seconds, seed, speed)
+              : fireflyReply(seconds, seed, speed, sparks[i - slot]!, slot)),
+        );
         return;
       }
       const t = phase * Math.PI * 2;

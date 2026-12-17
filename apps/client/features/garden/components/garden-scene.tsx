@@ -719,7 +719,8 @@ export default function GardenScene({
       curve,
       lighting,
       materials,
-      posts.map(({ position }) => ({
+      posts.map(({ position, lantern }) => ({
+        lit: lanternLit(lantern, today) > 0,
         x: position.x,
         z: position.z,
         radius: 52,
