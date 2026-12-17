@@ -1,3 +1,4 @@
+import { Triangle } from "three";
 import { describe, expect, it } from "vitest";
 import {
   floweringShoot,
@@ -7,6 +8,29 @@ import {
 } from "./garden-wildflowers";
 
 describe("garden ground cover", () => {
+  it.each([false, true])(
+    "avoids collapsed triangles within the flower budget (detail %s)",
+    (detail) => {
+      const triangle = new Triangle();
+      for (const kind of species) {
+        const flower = floweringShoot(kind, detail);
+        const positions = flower.getAttribute("position");
+        const indices = flower.getIndex()!;
+        // Original stalks, leaves, three domes and nine close-up florets.
+        const budget = detail ? 608 + 20 * kind.petals : 168 + 6 * kind.petals;
+        expect(indices.count / 3).toBeLessThanOrEqual(budget);
+        let smallest = Infinity;
+        for (let i = 0; i < indices.count; i += 3) {
+          triangle.a.fromBufferAttribute(positions, indices.getX(i));
+          triangle.b.fromBufferAttribute(positions, indices.getX(i + 1));
+          triangle.c.fromBufferAttribute(positions, indices.getX(i + 2));
+          smallest = Math.min(smallest, triangle.getArea());
+        }
+        expect(smallest).toBeGreaterThan(1e-10);
+        flower.dispose();
+      }
+    },
+  );
   it("fits three rooted short blades into half the previous triangle budget", () => {
     const spray = turfSpray();
     const positions = spray.getAttribute("position");
@@ -62,6 +86,7 @@ describe("garden ground cover", () => {
       expect(uv.getY(0)).toBe(0);
       expect(uv.getY(p.count - 1)).toBe(1);
       expect(p.getY(0)).toBe(0);
+      expect(p.getY(p.count - 2)).toBeLessThan(p.getY(p.count - 5));
       expect(color.getY(0)).toBeLessThan(color.getY(p.count - 1));
       expect(p.getZ(mid)).toBeGreaterThan(
         (p.getZ(mid - 1) + p.getZ(mid + 1)) / 2,

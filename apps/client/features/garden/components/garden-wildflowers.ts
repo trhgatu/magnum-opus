@@ -26,6 +26,32 @@ function plant() {
           indices.push(n - width - 1, n - 1, n, n - width - 1, n, n - width);
       }
   }
+  // Weld the seam and use one vertex per pole. Every triangle contributes
+  // to the silhouette or surface instead of collapsing at the poles.
+  function shell(rings: number, sides: number, sample: Sample) {
+    const start = points.length / 3;
+    for (let i = 0; i <= rings + 1; i++) {
+      const pole = i === 0 || i === rings + 1;
+      for (let j = 0; j < (pole ? 1 : sides); j++) {
+        const [p, color] = sample(i / (rings + 1), j / sides);
+        points.push(p.x, p.y, p.z);
+        colors.push(color.r, color.g, color.b);
+        uv.push(0, 0);
+      }
+    }
+    const top = start + 1 + rings * sides;
+    for (let j = 0; j < sides; j++) {
+      const next = (j + 1) % sides;
+      indices.push(start, start + 1 + next, start + 1 + j);
+      for (let i = 0; i < rings - 1; i++) {
+        const row = start + 1 + i * sides;
+        const a = row + j,
+          b = row + next;
+        indices.push(a, b, a + sides, b, b + sides, a + sides);
+      }
+      indices.push(top - sides + j, top - sides + next, top);
+    }
+  }
   function finish() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
@@ -35,7 +61,7 @@ function plant() {
     g.computeVertexNormals();
     return g;
   }
-  return { surface, finish };
+  return { surface, shell, finish };
 }
 
 const turn = 2 * Math.PI;
@@ -93,13 +119,13 @@ export function meadowBlade(detail: boolean, broad = false) {
       const width = broad
         ? 1.9 * Math.sin(Math.PI * t) ** 0.72 + 0.03
         : 0.67 * (1 - t ** 1.63) + 0.012;
-      const twist = (broad ? 0.53 : 1.18) * t;
+      const twist = (broad ? 0.53 : 1.18) * t * (0.65 + 0.35 * t);
       const x = width * edge;
       const reach = broad ? 3.4 : 2.55;
       const point = new THREE.Vector3(
-        x * Math.cos(twist) + 0.48 * t * t,
-        t - 0.14 * t ** 4,
-        reach * t * t + x * Math.sin(twist) + fold * 0.18 * width,
+        x * Math.cos(twist) + 0.48 * t * t - 0.22 * Math.sin(Math.PI * t),
+        t + 0.16 * Math.sin(Math.PI * t) - (broad ? 0.24 : 0.2) * t ** 4,
+        reach * t * t + x * Math.sin(twist) + fold * 0.18 * width * t,
       );
       const tint = (0.34 + 0.88 * t + 0.18 * fold) * (broad ? 0.78 : 1);
       return [
@@ -122,7 +148,7 @@ export function floweringShoot(
   kind: (typeof species)[number],
   detail: boolean,
 ) {
-  const { surface, finish } = plant();
+  const { surface, shell, finish } = plant();
   const green = new THREE.Color(0x6d9636);
   const stem = (t: number) =>
     new THREE.Vector3(0.085 * t * t, t, 0.04 * Math.sin(4 * t));
@@ -140,12 +166,16 @@ export function floweringShoot(
     h: number,
     base: number,
     tip: number,
+    part: "bud" | "calyx" | "disk",
   ) {
-    surface(detail ? 5 : 3, detail ? 10 : 6, (t, u) => [
+    const calyx = part === "calyx";
+    const rings = detail ? (calyx ? 3 : 5) : calyx ? 1 : 3;
+    const sides = detail ? (calyx ? 10 : 12) : calyx ? 6 : 8;
+    shell(rings, sides, (t, u) => [
       offset(
         at,
         u * turn,
-        Math.sin(Math.PI * t) * r,
+        Math.sin(Math.PI * t) * r * (part === "bud" ? 1.18 - 0.42 * t : 1),
         -h * Math.cos(Math.PI * t),
       ),
       new THREE.Color(base).lerp(new THREE.Color(tip), t),
@@ -169,7 +199,7 @@ export function floweringShoot(
       ];
     });
   }
-  dome(branch(1), 0.044, 0.065, 0x3b6624, kind.color);
+  dome(branch(1), 0.044, 0.065, 0x3b6624, kind.color, "bud");
   const center = stem(1);
   const { petals, color, radius, opening } = kind;
   for (let i = 0; i < petals; i++) {
@@ -215,6 +245,7 @@ export function floweringShoot(
     radius * 0.1,
     0x46632b,
     0x8d992b,
+    "calyx",
   );
   dome(
     offset(center, 0, 0, radius * 0.115),
@@ -222,6 +253,7 @@ export function floweringShoot(
     radius * 0.143,
     0xc16912,
     0xffdc48,
+    "disk",
   );
   if (detail) {
     // Small florets break up the disk in a close view.
