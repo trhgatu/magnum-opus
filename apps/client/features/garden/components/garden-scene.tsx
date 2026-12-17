@@ -397,9 +397,9 @@ export default function GardenScene({
     materials.boulder.bumpMap = minerals;
     materials.boulder.bumpScale = 0.58;
     materials.boulder.roughness = 0.8;
-    const rockRain = { value: 0 };
-    rockSurface(materials.stone, rockRain);
-    rockSurface(materials.boulder, rockRain);
+    const surfaceRain = { value: 0 };
+    rockSurface(materials.stone, surfaceRain);
+    rockSurface(materials.boulder, surfaceRain);
     materials.bark.map = keep(barkMap(seeded(71)));
     materials.bark.flatShading = false;
     materials.bark.bumpMap = materials.bark.map;
@@ -939,15 +939,35 @@ export default function GardenScene({
  }
  `,
         );
-      material.customProgramCacheKey = () => sway;
+      material.customProgramCacheKey = () =>
+        material === materials.timber ? "timber" : sway;
       material.onBeforeCompile = (shader) => {
         shader.uniforms.gardenBreeze = breeze;
         if (material === materials.timber) {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "#include <roughnessmap_fragment>",
-            `#include <roughnessmap_fragment>
-             roughnessFactor *= 1. - .3 * smoothstep(.16,.78,sampledDiffuseColor.g);`,
-          );
+          shader.uniforms.barkRain = surfaceRain;
+          // Use the resting position so grain and moss stay anchored during sway.
+          shader.vertexShader =
+            "varying vec3 barkPoint;\n" +
+            shader.vertexShader.replace(
+              "#include <project_vertex>",
+              "barkPoint=treePoint;\n#include <project_vertex>",
+            );
+          shader.fragmentShader =
+            "uniform float barkRain; varying vec3 barkPoint;\n" +
+            shader.fragmentShader.replace(
+              "#include <roughnessmap_fragment>",
+              `#include <roughnessmap_fragment>
+             float grain=smoothstep(.12,.78,sampledDiffuseColor.g);
+             float tone=sin(dot(barkPoint.xz,vec2(.021,.033)));
+             diffuseColor.rgb*=vec3(1.+.19*tone,1.+.08*tone,1.-.07*tone);
+             float patchiness=sin(barkPoint.x*.68+barkPoint.z*.37)
+               +.55*sin(dot(barkPoint,vec3(-1.3,.81,1.7)));
+             float moss=1.-smoothstep(1.,8.,barkPoint.y-2.*patchiness+3.*grain);
+             float contact=1.-smoothstep(0.,2.2,barkPoint.y);
+             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.108,.028)*(.55+grain),.83*moss);
+             diffuseColor.rgb*=1.-.38*contact-.25*barkRain;
+             roughnessFactor *= 1.-(.3*grain+.32*barkRain)*(1.-.76*moss);`,
+            );
         }
         if (canopy) {
           shader.uniforms.gardenTransmission = transmission;
@@ -1063,7 +1083,7 @@ export default function GardenScene({
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
         materials.ground.roughness = 0.96 - 0.39 * rain;
         wetSoil.value = rain;
-        rockRain.value = rain;
+        surfaceRain.value = rain;
         windTime += delta * speed;
         const wind = motion.matches ? 0 : windTime / gustDuration;
         const cycle = Math.floor(wind);
