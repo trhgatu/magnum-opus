@@ -2,13 +2,44 @@ import { ecosystem, clearSummer } from "./garden-ecosystem";
 import { weatherAt } from "./garden-weather";
 import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
-import { nectarRoute, visitFlower } from "./garden-butterfly";
+import { butterflyStroke, nectarRoute, visitFlower } from "./garden-butterfly";
 import { it, expect, describe } from "vitest";
 import * as THREE from "three";
 import { flight, wildlife, wildlifeAnchors } from "./garden-wildlife";
 import { swim } from "./garden-pond";
 
 describe("garden wildlife", () => {
+  it("alternates flapping with short glides and folds the wings on landing", () => {
+    const beats = Array.from({ length: 200 }, (_, i) =>
+      butterflyStroke(i * 10, 0, 1),
+    );
+    expect(Math.min(...beats)).toBeLessThan(0);
+    expect(Math.max(...beats)).toBeGreaterThan(1);
+    expect(
+      beats.filter((angle) => Math.abs(angle - 0.17) < 1e-6).length,
+    ).toBeGreaterThan(5);
+    for (let i = 0; i < beats.length; i++) {
+      const rest = butterflyStroke(i * 10, 0, 0);
+      expect(rest).toBeGreaterThan(0.6);
+      expect(rest).toBeLessThan(1.05);
+    }
+  });
+  it("faces along the curved nectar route in flight", () => {
+    const actor = new THREE.Object3D();
+    const route = [new THREE.Vector3(), new THREE.Vector3(45, 5, 30)];
+    for (const time of [900, 1300, 1700]) {
+      visitFlower(route, time - 1, 0, actor);
+      const before = actor.position.clone();
+      visitFlower(route, time + 1, 0, actor);
+      const tangent = actor.position.clone().sub(before).setY(0).normalize();
+      expect(visitFlower(route, time, 0, actor)).toBe(1);
+      const forward = actor
+        .getWorldDirection(new THREE.Vector3())
+        .setY(0)
+        .normalize();
+      expect(forward.dot(tangent)).toBeGreaterThan(0.999);
+    }
+  });
   it("blends insect activity and night glow with automatic rain", () => {
     const drizzle = ecosystem("summer", weatherAt("auto", 82500));
     const rain = ecosystem("summer", weatherAt("rain", 0));
@@ -225,6 +256,10 @@ describe("garden wildlife", () => {
       m.dispose();
     }
     (meshes[0]!.material as THREE.Material).dispose();
+    const wingMaterial = meshes[1]!.material as THREE.MeshStandardMaterial;
+    expect(wingMaterial.map?.generateMipmaps).toBe(true);
+    wingMaterial.map?.dispose();
+    wingMaterial.dispose();
   });
   it("keeps koi within the smallest shoreline and closes their paths", () => {
     for (let i = 0; i < 3; i++) {

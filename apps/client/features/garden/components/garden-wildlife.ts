@@ -1,7 +1,12 @@
 import { clearSummer, type Ecosystem } from "./garden-ecosystem";
 import { birdRoute, moveBird } from "./garden-bird";
 import { patrolPond } from "./garden-dragonfly";
-import { nectarRoute, visitFlower } from "./garden-butterfly";
+import {
+  butterflyPattern,
+  butterflyStroke,
+  nectarRoute,
+  visitFlower,
+} from "./garden-butterfly";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Footprint } from "./garden-meadow";
@@ -69,9 +74,18 @@ function body(kind: Species) {
     h: number,
     d: number,
     color: number,
+    yaw = 0,
+    pitch = 0,
   ) {
-    const shape = new THREE.SphereGeometry(1, 12, 8);
+    const finePart = w < 0.3;
+    const shape = new THREE.SphereGeometry(
+      1,
+      finePart ? 6 : 12,
+      finePart ? 4 : 8,
+    );
     shape.scale(w, h, d);
+    if (pitch) shape.rotateX(pitch);
+    if (yaw) shape.rotateY(yaw);
     shape.translate(x, y, z);
     const c = new THREE.Color(color);
     const rgb = [];
@@ -95,6 +109,30 @@ function body(kind: Species) {
   } else {
     oval(0, 0, 0, 0.89, 0.81, 5, 0x342014);
     oval(0, 0, 4, 1.1, 1, 1.2, 0x231821);
+    for (const side of [-1, 1]) {
+      oval(
+        side * 1.16,
+        0.82,
+        6.2,
+        0.095,
+        0.095,
+        2.62,
+        0x281c1b,
+        side * 0.36,
+        -0.29,
+      );
+      oval(
+        side * 2.04,
+        1.56,
+        8.55,
+        0.23,
+        0.22,
+        0.39,
+        0xffb048,
+        side * 0.36,
+        -0.29,
+      );
+    }
   }
   const combined = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
@@ -104,6 +142,7 @@ function body(kind: Species) {
 // Build a right wing around its shoulder. Mirroring at the joint gives
 // the opposite wing an identical stroke without scaling the animal's body.
 function wing(kind: Species) {
+  const uv: number[] = [];
   const positions: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
@@ -114,23 +153,34 @@ function wing(kind: Species) {
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;
       const width = Math.sin(Math.PI * t) ** 0.64;
-      const span = bird ? 21 : dragon ? 15 : lobe ? 8 : 11;
+      const span = bird ? 21 : dragon ? 15 : lobe ? 8.7 : 11.6;
       const center = bird
         ? -6 * t * t
         : dragon
           ? 3 + (lobe ? -4 : 3) * t
           : lobe
-            ? -1 - 4 * t
-            : 1 + 5 * t;
+            ? -1 - 3.8 * t
+            : 1 + 5.8 * t * t;
       for (let j = 0; j <= 6; j++) {
         const u = j / 3 - 1;
         const chord = bird ? 5 : dragon ? 1.38 : lobe ? 4 : 4.8;
+        const butterfly = !bird && !dragon;
+        if (butterfly) uv.push(t, j / 6);
         positions.push(
-          t * span,
+          t *
+            span *
+            (butterfly
+              ? 1 + (0.011 * Math.cos(j * Math.PI) - 0.07 * u * u) * t * t
+              : 1),
           0.1 +
             width * (1 - u * u) * (bird ? 2 : 0.82) -
             t * t * (bird ? 2 : 0),
-          center + u * chord * (0.12 + 0.88 * width),
+          center +
+            u *
+              chord *
+              (butterfly
+                ? 0.14 + 0.96 * width + 0.13 * t * t
+                : 0.12 + 0.88 * width),
         );
         const edge = i >= 12 || i < 2 || j === 0 || j === 6;
         const color = new THREE.Color(
@@ -142,13 +192,9 @@ function wing(kind: Species) {
               ? edge
                 ? 0x48a4b1
                 : 0xd1faff
-              : edge
-                ? 0x371f19
-                : i === 11 && j % 2
-                  ? 0xffecc2
-                  : lobe
-                    ? 0xf48317
-                    : 0xffbf21,
+              : lobe
+                ? 0xffba99
+                : 0xffffff,
         );
         colors.push(color.r, color.g, color.b);
         if (i && j) {
@@ -159,6 +205,7 @@ function wing(kind: Species) {
     }
   }
   const g = new THREE.BufferGeometry();
+  if (uv.length) g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   g.setIndex(indices);
@@ -199,7 +246,16 @@ export function wildlife(
               depthWrite: false,
             }),
           )
-        : material;
+        : kind === "butterfly"
+          ? keep(
+              new THREE.MeshStandardMaterial({
+                map: keep(butterflyPattern()),
+                vertexColors: true,
+                side: THREE.DoubleSide,
+                roughness: 0.68,
+              }),
+            )
+          : material;
     const bodies = new THREE.InstancedMesh(
       keep(body(kind)),
       material,
@@ -297,18 +353,14 @@ export function wildlife(
         bodies.setMatrixAt(i, actor.matrix);
         const beat =
           kind === "butterfly"
-            ? Math.sin(
-                turn * elapsed * (0.0046 + 0.00013 * i) +
-                  i +
-                  0.55 * Math.sin(elapsed * 0.006 + i),
-              )
+            ? 0
             : Math.sin(turn * phase * (kind === "bird" ? 14 : 23) + i);
         const stroke =
           kind === "bird"
             ? -0.19 + active * (0.38 + 0.69 * beat)
             : kind === "dragonfly"
               ? 0.1 + (0.23 + 0.12 * active) * beat
-              : 1.13 + active * (0.74 * beat - 0.72);
+              : butterflyStroke(elapsed, i, active);
         for (let k = 0; k < 2; k++) {
           const side = k ? 1 : -1;
           joint.rotation.set(
