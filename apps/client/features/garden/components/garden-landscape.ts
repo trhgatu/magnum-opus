@@ -56,6 +56,25 @@ export function elevation(x: number, z: number) {
   );
 }
 
+export type DetailMesh = {
+  mesh: THREE.InstancedMesh;
+  near: THREE.BufferGeometry;
+  far: THREE.BufferGeometry;
+};
+
+// Hysteresis prevents repeated geometry and shadow changes during small zooms.
+export function updateDetail(
+  { mesh, near, far }: DetailMesh,
+  distance: number,
+) {
+  const geometry = distance < (mesh.geometry === near ? 900 : 800) ? near : far;
+  if (mesh.geometry === geometry) return false;
+  mesh.geometry = geometry;
+  mesh.boundingSphere = null;
+  mesh.boundingBox = null;
+  return mesh.castShadow;
+}
+
 export function landscape(
   scene: THREE.Scene,
   keep: Keep,
@@ -82,6 +101,7 @@ export function landscape(
   trees: GardenPlot[],
   seasonRef: { readonly current: Season },
   branches: readonly THREE.Vector3[],
+  detailMeshes: DetailMesh[],
   invalidateShadow: () => void,
 ) {
   const plane = keep(
@@ -127,11 +147,6 @@ export function landscape(
   scene.add(soil);
 
   const dummy = new THREE.Object3D();
-  const detailMeshes: {
-    mesh: THREE.InstancedMesh;
-    near: THREE.BufferGeometry;
-    far: THREE.BufferGeometry;
-  }[] = [];
   function field(
     geometry: THREE.BufferGeometry,
     material: Surface,
@@ -140,7 +155,7 @@ export function landscape(
     closeUp?: () => THREE.BufferGeometry,
   ) {
     const mesh = new THREE.InstancedMesh(keep(geometry), material, count);
-    if (closeUp && !compact)
+    if (closeUp && (!compact || material === tones.boulder))
       detailMeshes.push({ mesh, near: keep(closeUp()), far: geometry });
     mesh.count = 0;
     mesh.castShadow = shadow;
@@ -358,7 +373,13 @@ export function landscape(
   tones.shrub.flatShading = false;
   tones.shrub.side = THREE.DoubleSide;
   const rocks = items.filter((o) => o.kind === "rock").length;
-  const rock = field(weatheredRock(), tones.boulder, rocks, true);
+  const rock = field(
+    weatheredRock(false, true),
+    tones.boulder,
+    rocks,
+    true,
+    () => weatheredRock(),
+  );
   const shrub = field(
     shrubCrown(foliageRandom, true),
     tones.shrub,
@@ -575,7 +596,13 @@ export function landscape(
     }
   }
   if (pond) {
-    const stones = field(weatheredRock(true), tones.boulder, 96, true);
+    const stones = field(
+      weatheredRock(true, true),
+      tones.boulder,
+      96,
+      true,
+      () => weatheredRock(true),
+    );
     const reeds = field(meadowBlade(!compact), tones.blades, 360);
     const pads = field(
       lilyPad(),
@@ -694,14 +721,8 @@ export function landscape(
     updateMist(elapsed, dark, density);
     animate(elapsed, dark, activity);
     if (water) water((elapsed % 5600) / 5600, dark, season);
-    for (const { mesh, near, far } of detailMeshes) {
-      const geometry =
-        distance < (mesh.geometry === near ? 900 : 800) ? near : far;
-      if (mesh.geometry === geometry) continue;
-      mesh.geometry = geometry;
-      mesh.boundingSphere = null;
-      if (mesh.castShadow) invalidateShadow();
-    }
+    for (const entry of detailMeshes)
+      if (updateDetail(entry, distance)) invalidateShadow();
   };
 }
 
