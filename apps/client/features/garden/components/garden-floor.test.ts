@@ -1,13 +1,49 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { frostLayer } from "./garden-season";
 import {
   fallenDebris,
   fern,
   mushroom,
   pavingStone,
   mossTile,
+  soilGrain,
+  soilSurface,
 } from "./garden-floor";
 
 describe("garden floor", () => {
+  it("packs relief, roughness, moss and grit without shifting placement seeds", () => {
+    let calls = 0;
+    const pixels = soilGrain(() => (++calls % 128) / 128);
+    expect(calls).toBe(128 * 128);
+    expect(pixels.length).toBe(128 * 128 * 4);
+    const low = 4 * 12,
+      moss = 4 * 105,
+      grit = 4 * 126;
+    expect(pixels[low]).toBeLessThan(pixels[moss]!);
+    expect(pixels[low + 1]).toBeLessThan(pixels[moss + 1]!);
+    expect(pixels[low + 2]).toBeLessThan(pixels[moss + 2]!);
+    expect(pixels[grit + 3]).toBeGreaterThan(pixels[moss + 3]!);
+    expect(soilGrain(() => 0.5)).toEqual(soilGrain(() => 0.5));
+  });
+  it("keeps frost and wetness live on the same ground shader", () => {
+    const ground = new THREE.MeshStandardMaterial();
+    const frost = frostLayer(ground);
+    const rain = soilSurface(ground, frost);
+    const shader = {
+      uniforms: {},
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    } as Parameters<typeof ground.onBeforeCompile>[0];
+    ground.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    frost.value = 0.92;
+    rain.value = 0.7;
+    expect(shader.uniforms.gardenFrost).toBe(frost);
+    expect(shader.uniforms.soilSnow).toBe(frost);
+    expect(shader.uniforms.soilWet!.value).toBe(0.7);
+    expect(shader.fragmentShader).toContain("texelRoughness.b");
+    expect(THREE.ShaderChunk.roughnessmap_fragment).toContain("texelRoughness");
+    ground.dispose();
+  });
   it("blends green moss and warm soil while preserving the terrain random stream", () => {
     let calls = 0;
     const pixels = mossTile(() => (++calls % 128) / 128);

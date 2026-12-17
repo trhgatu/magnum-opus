@@ -13,6 +13,7 @@ import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
   fallenDebris,
   soilMap,
+  soilGrain,
   pavingStone,
   fern,
   mushroom,
@@ -110,11 +111,7 @@ export function landscape(
   plane.computeVertexNormals();
   tones.ground.vertexColors = true;
   // A small repeating grain breaks up the smooth moss between larger patches.
-  const texels = new Uint8Array(128 * 128 * 4);
-  for (let i = 0; i < texels.length; i += 4) {
-    const shade = 214 + Math.floor(random() * 42);
-    texels.set([shade, shade, shade, 255], i);
-  }
+  const texels = soilGrain(random);
   const grain = keep(new THREE.DataTexture(texels, 128, 128));
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.repeat.set(30, 30);
@@ -124,7 +121,7 @@ export function landscape(
   grain.needsUpdate = true;
   tones.ground.roughnessMap = grain;
   tones.ground.bumpMap = grain;
-  tones.ground.bumpScale = 0.32;
+  tones.ground.bumpScale = 0.65;
   const soil = new THREE.Mesh(plane, tones.ground);
   soil.receiveShadow = true;
   scene.add(soil);
