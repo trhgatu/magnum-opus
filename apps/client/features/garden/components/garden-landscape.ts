@@ -748,7 +748,7 @@ export function landscape(
     );
     animate(elapsed, dark, activity);
     moths?.(elapsed, dark, activity);
-    if (water) water(elapsed, dark, season, activity.koi);
+    if (water) water(elapsed, dark, season, activity.koi, activity.rain);
     for (const entry of detailMeshes)
       if (updateDetail(entry, distance)) invalidateShadow();
   };
