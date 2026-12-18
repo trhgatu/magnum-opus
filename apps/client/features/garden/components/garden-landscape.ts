@@ -104,6 +104,7 @@ export function landscape(
   seasonRef: { readonly current: Season },
   branches: readonly THREE.Vector3[],
   detailMeshes: DetailMesh[],
+  camera: THREE.Camera,
   invalidateShadow: () => void,
 ) {
   const plane = keep(
@@ -705,6 +706,8 @@ export function landscape(
   // Keep the single winter bird near the overview camera's target.
   const nearCenter = (a: THREE.Vector3, b: THREE.Vector3) =>
     a.x * a.x + a.z * a.z - (b.x * b.x + b.z * b.z);
+  const view = new THREE.Frustum();
+  const projection = new THREE.Matrix4();
   const animate = wildlife(
     scene,
     keep,
@@ -712,6 +715,7 @@ export function landscape(
     [...branches.slice().sort(nearCenter), ...perches.sort(nearCenter)],
     pond,
     compact,
+    view,
   );
   const lamps = posts
     .filter((p) => p.lit)
@@ -720,6 +724,7 @@ export function landscape(
     scene,
     keep,
     mothSites(lamps, blooms.slice().sort(nearCenter), compact),
+    view,
   );
   const updateMist = groundMist(scene, keep, compact, pond, trees, elevation);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
@@ -732,6 +737,14 @@ export function landscape(
   ) => {
     const season = seasonRef.current;
     updateMist(elapsed, dark, density);
+    // Use the interpolated camera, not the orbit target or pond reflection.
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(
+      projection.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
     animate(elapsed, dark, activity);
     moths?.(elapsed, dark, activity);
     if (water) water(elapsed, dark, season, activity.koi);

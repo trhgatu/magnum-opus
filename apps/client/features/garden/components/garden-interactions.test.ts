@@ -103,3 +103,56 @@ it("lets the bee hover with moving wings until the butterfly leaves their shared
   for (const mesh of scene.children as THREE.InstancedMesh[]) mesh.dispose();
   for (const resource of resources) resource.dispose();
 });
+
+it("packs visible wings with their bodies and keeps flight clocks running offscreen", () => {
+  const view = new THREE.Frustum();
+  for (const plane of view.planes) plane.setComponents(1, 0, 0, 10000);
+  const edge = view.planes[0]!;
+  const resources = new Set<{ dispose: () => void }>();
+  function setup(camera?: THREE.Frustum) {
+    const scene = new THREE.Scene();
+    const update = wildlife(
+      scene,
+      (item) => {
+        resources.add(item);
+        return item;
+      },
+      [0, 50, 120].map((x) => new THREE.Vector3(x, 20, 0)),
+      [0, 660].map((x) => new THREE.Vector3(x, 100, 0)),
+      null,
+      false,
+      camera,
+    );
+    const meshes = scene.children as THREE.InstancedMesh[];
+    for (const mesh of meshes) resources.add(mesh);
+    return { update, meshes };
+  }
+  const control = setup(),
+    actual = setup(view);
+  function frame(t: number) {
+    control.update(t, false);
+    actual.update(t, false);
+  }
+  edge.constant = -100;
+  frame(0);
+  const birds = actual.meshes.find((m) => m.name === "garden-bird-bodies")!;
+  expect(birds.count).toBe(1);
+  expect(birds.instanceMatrix.array[12]).toBeCloseTo(660);
+  expect(actual.meshes.find((m) => m.name === "garden-bird-wings")!.count).toBe(
+    2,
+  );
+  edge.constant = -5;
+  frame(0);
+  expect(birds.count).toBe(2);
+  edge.constant = -2000;
+  for (let t = 20; t <= 4000; t += 20) frame(t);
+  for (const mesh of actual.meshes) expect(mesh.count).toBe(0);
+  edge.constant = 10000;
+  frame(4020);
+  actual.meshes.forEach((mesh, i) => {
+    const expected = control.meshes[i]!;
+    expect(mesh.count).toBe(expected.count);
+    expect(mesh.instanceMatrix.array).toEqual(expected.instanceMatrix.array);
+  });
+  for (const resource of resources) resource.dispose();
+});

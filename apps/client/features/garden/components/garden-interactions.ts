@@ -6,7 +6,6 @@ type Visitor = "bird" | "bee" | "butterfly";
 // Allocate one record per animal, independent of flower and tree counts.
 export function wildlifeInteractions() {
   const visitors: {
-    kind: Visitor;
     previous: THREE.Vector3;
     current: THREE.Vector3;
     seen: boolean;
@@ -14,6 +13,11 @@ export function wildlifeInteractions() {
     offset: THREE.Vector3;
     turn: number;
   }[] = [];
+  const targets: Record<Visitor, typeof visitors> = {
+    bird: [],
+    butterfly: [],
+    bee: [],
+  };
   let blend = 0;
   return {
     begin(delta: number, dark: boolean) {
@@ -31,7 +35,6 @@ export function wildlifeInteractions() {
     },
     register(kind: Visitor) {
       const self = {
-        kind,
         previous: new THREE.Vector3(),
         current: new THREE.Vector3(),
         seen: false,
@@ -40,34 +43,37 @@ export function wildlifeInteractions() {
         turn: 0,
       };
       visitors.push(self);
+      if (kind === "bird") targets.butterfly.push(self);
+      else {
+        targets.bird.push(self);
+        if (kind === "butterfly") targets.bee.push(self);
+      }
+      const candidates = targets[kind];
       const radius = kind === "bird" ? 98 : kind === "butterfly" ? 78 : 33;
-      const target = kind === "butterfly" ? "bird" : "butterfly";
+
       const desired = new THREE.Vector3();
       return (actor: THREE.Object3D, active: number) => {
         let nearest: THREE.Vector3 | undefined;
         let distance = radius * radius;
-        for (const other of visitors) {
-          if (
-            !other.seen ||
-            (kind === "bird" ? other.kind === "bird" : other.kind !== target)
-          )
-            continue;
+        for (const other of candidates) {
+          if (!other.seen) continue;
           const d = actor.position.distanceToSquared(other.previous);
           if (d < distance) {
             distance = d;
             nearest = other.previous;
           }
         }
-        const strength =
-          1 -
-          THREE.MathUtils.smoothstep(
-            Math.sqrt(distance),
-            radius * 0.22,
-            radius,
-          );
+
         desired.set(0, 0, 0);
         let turn = 0;
         if (nearest) {
+          const strength =
+            1 -
+            THREE.MathUtils.smoothstep(
+              Math.sqrt(distance),
+              radius * 0.22,
+              radius,
+            );
           const dx = actor.position.x - nearest.x,
             dz = actor.position.z - nearest.z;
           if (kind === "bird") {

@@ -118,6 +118,7 @@ export function pollinators(
   keep: <T extends { dispose: () => void }>(item: T) => T,
   routes: Pair[],
   interactions: WildlifeInteractions,
+  view?: THREE.Frustum,
 ) {
   if (!routes.length) return;
   const bodies = new THREE.InstancedMesh(
@@ -151,6 +152,7 @@ export function pollinators(
   }
   const actor = new THREE.Object3D(),
     joint = new THREE.Object3D();
+  const bounds = new THREE.Sphere(actor.position, 10);
   const clocks = routes.map(() => ({
     time: 0,
     waiting: false,
@@ -170,20 +172,22 @@ export function pollinators(
       return;
     }
     wingTime += Math.max(0, delta) * activity.bee;
-    bodies.count = activity.autumn
+    const count = activity.autumn
       ? Math.ceil(routes.length / 2)
       : routes.length;
-    wings.count = 2 * bodies.count;
+    bodies.count = 0;
     routes.forEach((route, i) => {
-      if (i >= bodies.count) return;
+      if (i >= count) return;
       const clock = clocks[i]!;
       if (!clock.waiting) clock.time += Math.max(0, delta) * activity.bee;
       const flight = visitBloom(route, clock.time, i, actor);
       const lift = clock.respond(actor, flight);
       clock.waiting = flight < 0.3 && lift > 0.45;
+      if (view && !view.intersectsSphere(bounds)) return;
+      const slot = bodies.count++;
       actor.scale.setScalar(activity.beeScale);
       actor.updateMatrix();
-      bodies.setMatrixAt(i, actor.matrix);
+      bodies.setMatrixAt(slot, actor.matrix);
       const stroke = 0.21 + lift * 0.74 * Math.sin(wingTime * 0.065 + i);
       for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;
@@ -191,9 +195,12 @@ export function pollinators(
         joint.rotation.set(0, side * (1 - lift) * 0.83, side * stroke, "YXZ");
         joint.scale.set(side, 1, 1);
         joint.updateMatrix();
-        wings.setMatrixAt(2 * i + k, joint.matrix.premultiply(actor.matrix));
+        wings.setMatrixAt(2 * slot + k, joint.matrix.premultiply(actor.matrix));
       }
     });
-    bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
+    wings.count = 2 * bodies.count;
+    if (bodies.count)
+      bodies.instanceMatrix.needsUpdate =
+        wings.instanceMatrix.needsUpdate = true;
   };
 }
