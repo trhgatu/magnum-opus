@@ -27,21 +27,37 @@ export function fallenDebris(
   tree: Footprint,
   obstacles: Footprint[],
   count: number,
+  nearby: Footprint[] = [],
 ) {
   const result = [];
+  const occupied = nearby.slice();
   for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + tree.x + 0.35 * Math.sin(i * 4.1);
-    const r = 22 + ((i * 31 + Math.abs(tree.z)) % 42);
-    const drift = 10 * Math.cos(a - 1.2);
-    const x = tree.x + Math.sin(a) * (r + drift),
-      z = tree.z + Math.cos(a) * (r + drift);
-    if (
-      obstacles.some(
-        (o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.radius + 9) ** 2,
+    const twig = i % 10 === 0;
+    const radius = twig ? 9 : 7;
+    // Preserve the first choice and the compact prefix. Retry locally without
+    // consuming the meadow's seeded stream or looping in crowded beds.
+    for (let attempt = 0; attempt < 32; attempt++) {
+      const a = i * 2.4 + tree.x + 0.35 * Math.sin(i * 4.1) + attempt * 2.4;
+      const r = 22 + ((i * 31 + Math.abs(tree.z) + attempt * 17) % 42);
+      const drift = 10 * Math.cos(a - 1.2);
+      const x = tree.x + Math.sin(a) * (r + drift),
+        z = tree.z + Math.cos(a) * (r + drift);
+      if (
+        occupied.some(
+          (o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.radius + radius) ** 2,
+        )
       )
-    )
-      continue;
-    result.push({ x, z, a, twig: i % 10 === 0 });
+        continue;
+      if (
+        obstacles.some(
+          (o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.radius + 9) ** 2,
+        )
+      )
+        continue;
+      occupied.push({ x, z, radius });
+      result.push({ x, z, a, twig, radius });
+      break;
+    }
   }
   return result;
 }

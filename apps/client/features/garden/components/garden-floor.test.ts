@@ -83,6 +83,20 @@ describe("garden floor", () => {
       expect(Math.hypot(x - tree.x, z - tree.z)).toBeLessThan(80);
     }
   });
+  it("separates debris across adjacent canopies and stops when the ground is full", () => {
+    const tree = { x: 0, z: 0, radius: 28 };
+    const first = fallenDebris(tree, [], 26);
+    const second = fallenDebris({ ...tree, x: 80 }, [], 26, first);
+    expect(second.length).toBeGreaterThan(12);
+    const all = [...first, ...second];
+    all.forEach((p, i) => {
+      for (const other of all.slice(0, i))
+        expect(Math.hypot(p.x - other.x, p.z - other.z)).toBeGreaterThanOrEqual(
+          p.radius + other.radius,
+        );
+    });
+    expect(fallenDebris(tree, [], 26, [{ ...tree, radius: 150 }])).toEqual([]);
+  });
   it("generates finite plant and stone geometry with matching colors", () => {
     for (const g of [fern(), mushroom(), pavingStone()]) {
       const count = g.getAttribute("position").count;
