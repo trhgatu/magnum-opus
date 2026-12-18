@@ -7,12 +7,14 @@ import { BcryptPasswordHasher } from './infrastructure/services/bcrypt-password-
 import { UserController } from './presentation/controllers/user.controller';
 import { GetUsersQueryHandler } from './application/queries/handlers/get-users.handler';
 import { GetUserByIdQueryHandler } from './application/queries/handlers/get-user-by-id.handler';
-import { DeactivateUserCommandHandler } from './application/commands/handlers/deactivate-user.handler';
-import { CreateUserCommandHandler } from './application/commands/handlers/create-user.handler';
-import { DeleteUserCommandHandler } from './application/commands/handlers/delete-user.handler';
-import { ActivateUserCommandHandler } from './application/commands/handlers/activate-user.handler';
-import { UpdateUserCommandHandler } from './application/commands/handlers/update-user.handler';
-import { UpdateMyTimeZoneHandler } from './application/commands/handlers/update-my-time-zone.handler';
+import {
+  ActivateUserCommandHandler,
+  CreateUserCommandHandler,
+  DeactivateUserCommandHandler,
+  DeleteUserCommandHandler,
+  UpdateMyTimeZoneHandler,
+  UpdateUserCommandHandler,
+} from './application/commands/handlers';
 import { SendWelcomeEmailHandler } from './infrastructure/outbox/send-welcome-email.handler';
 import { EndDeactivatedUserAccessHandler } from './infrastructure/outbox/end-deactivated-user-access.handler';
 import { USER_QUEUE } from './application/jobs/user-email.jobs';

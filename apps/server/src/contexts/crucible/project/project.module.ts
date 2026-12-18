@@ -2,26 +2,32 @@ import { ProjectOutbox } from './infrastructure/outbox/project.outbox';
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 
-import { CompleteProjectHandler } from './application/commands/handlers/complete-project.handler';
-import { CreateProjectHandler } from './application/commands/handlers/create-project.handler';
-import { DeleteProjectHandler } from './application/commands/handlers/delete-project.handler';
-import { PauseProjectHandler } from './application/commands/handlers/pause-project.handler';
-import { ReopenProjectHandler } from './application/commands/handlers/reopen-project.handler';
-import { ResumeProjectHandler } from './application/commands/handlers/resume-project.handler';
-import { SetIntendedOutcomeHandler } from './application/commands/handlers/set-intended-outcome.handler';
-import { StartProjectHandler } from './application/commands/handlers/start-project.handler';
-import { StopProjectHandler } from './application/commands/handlers/stop-project.handler';
-import { UpdateProjectHandler } from './application/commands/handlers/update-project.handler';
+import {
+  CompleteProjectHandler,
+  CreateProjectHandler,
+  DeleteProjectHandler,
+  PauseProjectHandler,
+  ReopenProjectHandler,
+  ResumeProjectHandler,
+  SetIntendedOutcomeHandler,
+  StartProjectHandler,
+  StopProjectHandler,
+  UpdateProjectHandler,
+  SetTargetEndDateHandler,
+} from './application/commands/handlers';
+
+import {
+  GetProjectHandler,
+  GetProjectsHandler,
+  GetFocusProjectHandler,
+} from './application/queries/handlers';
+
 import { PROJECT_READER } from './application/ports/project-reader.port';
-import { GetProjectHandler } from './application/queries/handlers/get-project.handler';
-import { GetProjectsHandler } from './application/queries/handlers/get-projects.handler';
-import { SetTargetEndDateHandler } from './application/commands/handlers/set-target-end-date.handler';
 import { ProjectMutationService } from './application/services';
 import { PROJECT_REPOSITORY } from './domain/ports/project.repository';
 import { PrismaProjectReader } from './infrastructure/readers/prisma-project.reader';
 import { PrismaProjectRepository } from './infrastructure/repositories/prisma-project.repository';
 import { ProjectController } from './presentation/controllers/project.controller';
-import { GetFocusProjectHandler } from './application/queries/handlers/get-focus-project.handler';
 
 const commandHandlers = [
   CreateProjectHandler,
