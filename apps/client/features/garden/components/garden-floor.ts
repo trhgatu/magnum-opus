@@ -1,7 +1,27 @@
 import { paintBeds, type GardenPlot } from "./garden-habit-details";
 import * as THREE from "three";
-import { terrainPixel, terrainWidth } from "./garden-lighting";
+import { sunDirection, terrainPixel, terrainWidth } from "./garden-lighting";
 import type { Footprint } from "./garden-meadow";
+import { singleLeaf } from "./garden-botany";
+
+// Curl the dry margins without changing the shared canopy or airborne leaves.
+export function dryLeaf() {
+  const leaf = singleLeaf();
+  const p = leaf.getAttribute("position");
+  const c = leaf.getAttribute("color");
+  let lowest = Infinity;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const curl = x * x * (1.35 + 0.65 * x);
+    const y = p.getY(i) + curl;
+    lowest = Math.min(lowest, y);
+    p.setY(i, y);
+    c.setY(i, c.getY(i) * (1 - 0.72 * curl));
+  }
+  leaf.translate(0, -lowest, 0);
+  leaf.computeVertexNormals();
+  return leaf;
+}
 
 export function fallenDebris(
   tree: Footprint,
@@ -105,6 +125,8 @@ export function soilSurface(
         float moss=smoothstep(.31,.77,texelRoughness.b)*(1.-.68*earth);
         float hollow=1.-smoothstep(.32,.66,texelRoughness.r);
         float damp=soilWet*detail*(.45+.55*hollow);
+        // Exposed soil picks up less of the meadow's green vertex tint.
+        diffuseColor.rgb=mix(diffuseColor.rgb,sampledDiffuseColor.rgb*diffuse,.32*earth*detail);
         vec3 loam=mix(vec3(1.10,.89,.73),vec3(1.38,.93,.68),earth);
         vec3 flecks=mix(loam,vec3(.82,1.18,.83),moss);
         flecks*=.88+.46*texelRoughness.a+.18*texelRoughness.r;
@@ -130,14 +152,29 @@ export function soilMap(
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#fafae7";
   ctx.fillRect(0, 0, size, size);
-  function wash(x: number, z: number, r: number, color: string) {
+  function wash(
+    x: number,
+    z: number,
+    r: number,
+    color: string,
+    aspect = 1,
+    angle = 0,
+  ) {
     const [u, v] = terrainPixel(x * 2, z * 2, size);
     const radius = (r * size * 2) / terrainWidth;
+    if (aspect !== 1) {
+      ctx.save();
+      ctx.translate(u, v);
+      ctx.rotate(angle);
+      ctx.scale(1, aspect);
+      ctx.translate(-u, -v);
+    }
     const gradient = ctx.createRadialGradient(u, v, 0, u, v, radius);
     gradient.addColorStop(0, color);
     gradient.addColorStop(1, "transparent");
     ctx.fillStyle = gradient;
     ctx.fillRect(u - radius, v - radius, radius * 2, radius * 2);
+    if (aspect !== 1) ctx.restore();
   }
   for (let i = 0; i < 1200; i++) {
     const x = random() * 2840 - 1420,
@@ -153,17 +190,33 @@ export function soilMap(
   }
   paintBeds(ctx, trees);
   for (const { x, z } of trees) {
-    wash(x, z, 74, "#b26b40f2");
+    // Bake broken fans of exposed earth and moss into the existing map.
+    // The shaded side faces away from the sun at negative X and Z.
+    wash(x, z, 49, "#c48a5efa");
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4 + x;
-      const radius = 37 + 14 * Math.sin(a * 3.7 + z);
+      const dx = Math.cos(a),
+        dz = Math.sin(a);
+      const reach = 29 + 10 * Math.sin(a * 3.7 + z);
       wash(
-        x + Math.sin(a) * radius,
-        z + Math.cos(a) * radius,
-        18 + 8 * Math.cos(z + i),
-        i % 3 === 0 ? "#80ac65b0" : "#ce895886",
+        x + dx * reach * 0.78,
+        z + dz * reach * 0.78,
+        reach,
+        "#dfa373ce",
+        0.32 + 0.12 * Math.cos(z + i),
+        a,
       );
+      if (dx * sunDirection.x + dz * sunDirection.z < 0)
+        wash(
+          x + dx * (reach + 13),
+          z + dz * (reach + 13),
+          24,
+          "#80b351cf",
+          0.52,
+          a + 1.3,
+        );
     }
+    wash(x, z, 18, "#583721e8");
   }
   // Break up the broad washes with a small, repeating layer of soil grains.
   const grit = document.createElement("canvas");

@@ -12,6 +12,7 @@ import {
 import { bedRadius, type GardenPlot } from "./garden-habit-details";
 import {
   fallenDebris,
+  dryLeaf,
   soilMap,
   soilGrain,
   pavingStone,
@@ -34,7 +35,6 @@ import {
 } from "./garden-wildflowers";
 import { ridge, forestCrown, firTexture } from "./garden-horizon";
 import { mothSites, nightMoths } from "./garden-nightlife";
-import { singleLeaf } from "./garden-botany";
 import { terrainWidth, type groundLighting } from "./garden-lighting";
 import * as THREE from "three";
 import type { Season } from "./garden-season";
@@ -115,10 +115,11 @@ export function landscape(
   const colors = [];
   const shade = new THREE.Color();
   const meadow = new THREE.Color(0xa9bb64);
+  const surfaceOffset = -0.5;
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i),
       z = positions.getZ(i);
-    positions.setY(i, elevation(x, z) - 0.5);
+    positions.setY(i, elevation(x, z) + surfaceOffset);
     const patch =
       0.38 +
       0.19 * Math.sin(x / 115 + z / 57) +
@@ -454,7 +455,7 @@ export function landscape(
   const tufts = sampleMeadow(random, obstacles);
   const exclusions = [...trees, ...accents];
   const litterCount = compact ? 12 : 26;
-  const leaf = field(singleLeaf(), plants, trees.length * litterCount);
+  const leaf = field(dryLeaf(), plants, trees.length * litterCount);
   const twig = field(
     new THREE.CylinderGeometry(0.4, 1, 1, 5),
     keep(new THREE.MeshStandardMaterial({ color: 0x684228 })),
@@ -468,8 +469,8 @@ export function landscape(
       litterCount,
     )) {
       if (wet({ x, z, radius: 9 })) continue;
-      const y = elevation(x, z) - 0.12;
-      if (isTwig) twig(x, y, z, 0.78, 17, 0.78, Math.PI / 2, 1, a * 2);
+      const y = elevation(x, z) + surfaceOffset;
+      if (isTwig) twig(x, y + 0.38, z, 0.78, 17, 0.78, Math.PI / 2, 1, a * 2);
       else {
         const size = 6 + 3 * Math.cos(a);
         leaf(
@@ -479,9 +480,9 @@ export function landscape(
           size,
           1.45 + 0.45 * Math.sin(a),
           size * (1 + 0.18 * Math.cos(2 * a)),
-          0.04 * Math.cos(a),
-          new THREE.Color(0x9f4119).lerp(
-            new THREE.Color(0xffba43),
+          0,
+          new THREE.Color(0x73361d).lerp(
+            new THREE.Color(0xe6a851),
             0.5 + 0.5 * Math.sin(3.7 * a),
           ),
           a * 3,
