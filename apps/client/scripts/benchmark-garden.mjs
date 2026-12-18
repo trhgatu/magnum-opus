@@ -10,15 +10,15 @@ const bundle = await build({
       import { createRoot } from "react-dom/client";
       import GardenScene from "./features/garden/components/garden-scene";
       import { gustDuration } from "./features/garden/components/garden-air";
-      window.mountGarden = (count) => {
-        const weeks = Array.from({length: 12}, (_, i) => ({
-          start: new Date(Date.UTC(2026, 0, 5 + i * 7)).toISOString().slice(0,10),
+      window.mountGarden = (count, history) => {
+        const weeks = Array.from({length: history}, (_, i) => ({
+          start: new Date(Date.UTC(2026, 2, 30 + (i-history) * 7)).toISOString().slice(0,10),
           status: "CARED", scarred: false,
         }));
         const trees = Array.from({length: count}, (_, i) => ({
           id: "tree-" + i, subjectKind: "HABIT", subjectId: "habit-" + i,
           variant: "BUILD", name: "Habit " + i, nameAtPlanting: "Habit " + i,
-          bed: null, simVersion: 1, plantedOn: "2026-01-05", weeks, weeds: i % 3,
+          bed: null, simVersion: 1, plantedOn: weeks[0].start, weeks, weeds: i % 3,
         }));
         createRoot(document.querySelector("main")).render(
           <GardenScene trees={trees} lanterns={[]} today="2026-03-30"
@@ -36,7 +36,7 @@ const bundle = await build({
   outfile: "garden.js",
 });
 
-async function measure(browser, width, count) {
+async function measure(browser, width, count, history) {
   const page = await browser.newPage({
     viewport: { width, height: 850 },
     deviceScaleFactor: width < 640 ? 3 : 1,
@@ -86,16 +86,20 @@ async function measure(browser, width, count) {
     }
     const session = await page.context().newCDPSession(page);
     const { start, duration } = await page.evaluate(
-      (n) => ({
+      ([n, weeks]) => ({
         start: performance.now(),
-        duration: window.mountGarden(n),
+        duration: window.mountGarden(n, weeks),
       }),
-      count,
+      [count, history],
     );
     await page.waitForFunction(() => window.framesLog.length > 0, null, {
       timeout: 30000,
     });
     await page.waitForTimeout(duration);
+    // Software rendering can produce just one interval during the first gust.
+    await page.waitForFunction(() => window.framesLog.length >= 6, null, {
+      timeout: 60000,
+    });
     const heap = await session.send("Runtime.getHeapUsage");
     const { frames, pixels, gpu } = await page.evaluate(() => {
       const canvas = document.querySelector("canvas");
@@ -108,20 +112,28 @@ async function measure(browser, width, count) {
       };
     });
     const [first, ...active] = frames.filter(
-      (f) => f.time <= frames[0].time + duration,
+      (f, i) => i < 6 || f.time <= frames[0].time + duration,
     );
-    if (active.length < 2)
-      throw new Error("Too few frames to measure the first gust");
     const last = active.at(-1);
+    const intervals = active
+      .slice(1)
+      .map((f, i) => f.time - active[i].time)
+      .sort((a, b) => a - b);
+    const percentile = (p) =>
+      Number(intervals[Math.ceil(p * intervals.length) - 1].toFixed(2));
     const peak = (key) => Math.max(...active.map((f) => f[key]));
     return {
       width,
       count,
+      weeksPerTree: count ? history : 0,
+      medianIntervalMs: percentile(0.5),
+      p95IntervalMs: percentile(0.95),
       pixels,
       gpu,
       firstSubmitMs: Math.round(first.time - start),
       firstCalls: first.calls,
       samples: active.length,
+      windowMs: Math.round(last.time - first.time),
       renderFps: Number(
         ((1000 * (active.length - 1)) / (last.time - active[0].time)).toFixed(
           2,
@@ -143,8 +155,14 @@ const browser = await chromium.launch();
 try {
   console.log("Chromium", browser.version());
   for (const width of [390, 1280]) {
-    for (const count of [0, 12])
-      console.log(JSON.stringify(await measure(browser, width, count)));
+    for (const [count, history] of [
+      [0, 12],
+      [12, 12],
+      [12, 261],
+    ])
+      console.log(
+        JSON.stringify(await measure(browser, width, count, history)),
+      );
   }
 } finally {
   await browser.close();
