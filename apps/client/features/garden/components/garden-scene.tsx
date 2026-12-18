@@ -13,7 +13,7 @@ import {
   lanternPulse,
 } from "./garden-habit-details";
 import { meadowBlade } from "./garden-wildflowers";
-import { shootWind, windPhase, windShader } from "./garden-wind";
+import { crosswind, shootWind, windPhase, windShader } from "./garden-wind";
 import { fern } from "./garden-floor";
 import { ecosystem } from "./garden-ecosystem";
 import { mistDensity } from "./garden-ground-mist";
@@ -906,6 +906,7 @@ export default function GardenScene({
       gardenBreeze: breeze,
       gardenWetness: surfaceRain,
       gardenWindStrength: { value: 1 },
+      gardenCrosswind: { value: crosswind(0) },
     };
     let moisture: number | undefined;
     const foliage = [
@@ -963,11 +964,18 @@ export default function GardenScene({
  ${
    botanical
      ? shootWind(grass, sway)
-     : `
+     : canopy
+       ? `
  vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
  float phase=gustAt(anchor.xz,.18);
  float wave=sin(phase*3.+anchor.y*.026)+.33*sin(phase*5.);
  transformed.x+=wave*${sway}*windForce(phase);
+ `
+       : `
+ mat4 bushFrame=modelMatrix*instanceMatrix;
+ float phase=gustAt(bushFrame[3].xz,.18);
+ float bend=windForce(phase)*(.86+.24*sin(3.*phase))*${sway};
+ transformed+=localPush(mat3(bushFrame),windPush(length(bushFrame[0].xyz)*bend));
  `
  }
  #endif
@@ -986,14 +994,12 @@ export default function GardenScene({
  float flex=smoothstep(8.,215.,treePoint.y);
  float treePhase=gustAt(treePoint.xz,.42+treePoint.y*.0018);
  float drift=windForce(treePhase)*(2.6+.48*sin(2.*treePhase));
- vec3 delta=vec3(1.,0.,.32)*flex*drift;
+ vec3 delta=windPush(flex*drift);
  ${canopy ? "delta.y-=gardenWetness*length(position)*.85;" : ""}
  float bow=smoothstep(9.,50.,treePoint.y)*(1.-smoothstep(50.,106.,treePoint.y));
  float bearing=dot(treePoint.xz,vec2(.009,-.007));
  delta.xz+=4.5*bow*vec2(cos(bearing),sin(bearing));
- mat3 basis=mat3(treeFrame);
- vec3 scales=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
- transformed+=(delta*basis)/max(scales,vec3(.00001));
+ transformed+=localPush(mat3(treeFrame),delta);
  `
      : ""
  }
@@ -1207,6 +1213,7 @@ export default function GardenScene({
         const cycle = Math.floor(wind);
         const phase = wind - cycle;
         breeze.value = windPhase(phase, motion.matches);
+        windUniforms.gardenCrosswind.value = crosswind(wind);
 
         for (const { material, lit, offset, aura } of litPapers) {
           const pulse = lanternPulse(phase, offset);
@@ -1243,6 +1250,7 @@ export default function GardenScene({
           sun.shadow.intensity,
           delta,
           renderer.shadowMap.needsUpdate,
+          windUniforms.gardenCrosswind.value,
         );
         renderer.render(scene, camera);
         if (updateOverlay || dirty || sunlight !== lastSun) {
