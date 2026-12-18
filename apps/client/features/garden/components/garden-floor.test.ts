@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { frostLayer } from "./garden-season";
 import {
   fallenDebris,
+  dryLeaf,
   fern,
   mushroom,
   pavingStone,
@@ -12,6 +13,18 @@ import {
 } from "./garden-floor";
 
 describe("garden floor", () => {
+  it("rests curled litter on the soil at every instance scale", () => {
+    const leaf = dryLeaf();
+    leaf.computeBoundingBox();
+    expect(leaf.boundingBox!.min.y).toBeCloseTo(0, 6);
+    expect(leaf.boundingBox!.max.y).toBeGreaterThan(0.35);
+    const p = leaf.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      expect(p.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(leaf.getAttribute("color").getY(i)).toBeGreaterThan(0);
+    }
+    leaf.dispose();
+  });
   it("packs relief, roughness, moss and grit without shifting placement seeds", () => {
     let calls = 0;
     const pixels = soilGrain(() => (++calls % 128) / 128);
