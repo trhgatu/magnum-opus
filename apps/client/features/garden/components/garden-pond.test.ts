@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   bank,
   pondSite,
+  pondWater,
   touchesPond,
   lilyPad,
   lilyPetal,
@@ -10,6 +11,40 @@ import {
   swim,
 } from "./garden-pond";
 describe("garden pond", () => {
+  it("tracks blended rainfall and changes wake speed without jumping the fish", () => {
+    const scene = new THREE.Scene();
+    const resources = new Set<{ dispose: () => void }>();
+    const update = pondWater(
+      scene,
+      pondSite([])!,
+      true,
+      (item) => {
+        resources.add(item);
+        return item;
+      },
+      [],
+    );
+    const pond = scene.children[0] as THREE.Mesh<
+      THREE.BufferGeometry,
+      THREE.ShaderMaterial
+    >;
+    const u = pond.material.uniforms;
+    update(1400, false, "summer", 1, 0);
+    expect(u.phase!.value).toBe(0.25);
+    expect(u.rain!.value).toBe(0);
+    const fish = u.fish!.value[0].clone();
+    update(1400, true, "winter", 0.25, 0.6);
+    expect(u.rain!.value).toBe(0.6);
+    expect(u.swimRate!.value).toBe(0.25);
+    expect(u.fish!.value[0]).toEqual(fish);
+    update(2800, true, "winter", 0.25, 1);
+    expect(u.fishPhase!.value).toBe(0.3125);
+    expect(u.phase!.value).toBe(0.5);
+    update(0, false, "summer", 1, 0);
+    expect(u.fishPhase!.value).toBe(0);
+    expect(u.rain!.value).toBe(0);
+    for (const item of resources) item.dispose();
+  });
   it("keeps each koi heading tangent to its path, including the loop boundary", () => {
     for (let i = 0; i < 3; i++) {
       const pose = (phase: number) => swim(phase, i, new THREE.Vector4());

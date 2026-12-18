@@ -143,6 +143,8 @@ const waterShader = {
     night: { value: false },
     phase: { value: 0 },
     fishPhase: { value: 0 },
+    rain: { value: 0 },
+    swimRate: { value: 1 },
     fish: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
     pondRadius: { value: 1 },
   },
@@ -166,6 +168,7 @@ const waterShader = {
  uniform bool night;
  uniform float phase;
  uniform float fishPhase;
+ uniform float rain, swimRate;
  varying vec2 pondPoint;
  uniform vec4 fish[3];
  varying vec4 mirror;
@@ -175,9 +178,28 @@ const waterShader = {
  vec2 p=local*vec2(1.,.69);
  float t=phase*6.2831853;
  float swell=sin(p.x*19.+p.y*42.+t*2.)+.55*sin(p.x*41.-p.y*71.-t*3.);
- float rings=length(p-vec2(-.24,.07));
- float wave=sin(108.*rings-t*5.)*exp(-rings*6.)*sin(t*.5);
- vec2 tilt=vec2(sin(p.y*70.+p.x*11.+t)+wave,swell+wave*2.);
+ vec2 tilt=vec2(sin(p.y*70.+p.x*11.+t),swell);
+ float rim=0.;
+ if(rain>0.){
+ // One staggered impact per cell. Fade the ring before it reaches a seam.
+ vec2 grid=pondPoint*4.5;
+ vec2 cell=floor(grid);
+ float seed=fract(sin(dot(cell,vec2(37.1,91.7)))*4375.31);
+ float pulse=phase*5.+seed;
+ float age=fract(pulse);
+ // Shift the next impact only while the previous ring is invisible.
+ float drop=seed+.37*mod(floor(pulse),5.);
+ vec2 offset=fract(grid)-.5-.28*(fract(drop*vec2(13.,29.))-.5);
+ float radius=length(offset);
+ float front=radius-.34*age;
+ float pixel=max(length(fwidth(grid)),.001);
+ float strength=rain*(1.-smoothstep(.08,.42,pixel))*smoothstep(0.,.09,age)*(1.-smoothstep(.32,1.,age))*(1.-smoothstep(.29,.36,radius));
+ float band=1.-smoothstep(.004,.037+.32*pixel,abs(front));
+ vec2 radial=offset/max(radius,.01);
+ float ripple=band*strength;
+ rim=ripple*(.48+.45*dot(radial,vec2(-.6,.8)));
+ tilt+=radial*ripple*clamp(front*48.,-1.,1.)*2.4;
+ }
  vec2 wake=vec2(0.);
  float shore=length(local);
  float edge=smoothstep(.46,1.,shore);
@@ -196,7 +218,7 @@ const waterShader = {
  if(q.x<0. && q.x>-3. && abs(q.y)<1.6){
  float ridge=abs(q.y)+.42*q.x;
  float amp=smoothstep(-3.,-.9,q.x)*smoothstep(0.,.8,-q.x)*(1.-smoothstep(.0,.45,abs(ridge)));
- wake+=amp*sin(14.*ridge+4.*t)*mat2(pose.zw,-pose.w,pose.z)*vec2(.42,sign(q.y));
+ wake+=amp*swimRate*sin(14.*ridge+25.132741*fishPhase)*mat2(pose.zw,-pose.w,pose.z)*vec2(.42,sign(q.y));
  }
  if(dot(q,q)<3.){
  float beat=sin(56.54866776*fishPhase+float(i)+q.x*2.6);
@@ -224,13 +246,14 @@ const waterShader = {
  vec3 viewDir=normalize(eye);
  vec3 n=normalize(vec3(tilt.x*.046,1.,tilt.y*.063));
  float fresnel=pow(1.-clamp(dot(n,viewDir),0.,1.),4.);
- vec3 result=mix(water,reflected,(.105+.72*fresnel)*(.38+.62*depth));
+ vec3 result=mix(water,reflected,(.105+.72*fresnel)*(.38+.62*depth)*(1.-.28*rain));
+ result+=vec3(.48,.74,.87)*rim*(night?.035:.17);
  float glint=pow(max(0.,dot(reflect(normalize(vec3(.85,-.85,1.27)),n),viewDir)),95.);
  // Thin broken highlights follow wave crests even when the reflected sky is clear.
  float crest=sin(p.y*126.+1.5*swell-t*3.+sand*2.)+.44*sin(p.x*58.+p.y*72.+t*2.);
  float fleck=smoothstep(1.2,1.44,crest)*smoothstep(-.3,.8,swell);
  result+=vec3(.67,.92,1.)*(.13*fleck+.007*swell)*(1.-edge)*(night?.24:1.);
- result+=vec3(1.,.83,.52)*glint*(night?.14:1.55);
+ result+=vec3(1.,.83,.52)*glint*(night?.14:1.55)*(1.-.9*rain);
  result*=1.-.46*smoothstep(.91,1.,shore);
  result*=texture2D(shadeMap,.5+.5*pondPoint).r;
  gl_FragColor=vec4(result,1.);
@@ -297,10 +320,18 @@ export function pondWater(
   };
   let previousSeason: Season | undefined;
   const fishTime = wildlifeClock();
-  return (elapsed: number, dark: boolean, season: Season, rate: number) => {
+  return (
+    elapsed: number,
+    dark: boolean,
+    season: Season,
+    rate: number,
+    rain: number,
+  ) => {
     dirty ||= uniforms.night!.value !== dark || previousSeason !== season;
     previousSeason = season;
     uniforms.night!.value = dark;
+    uniforms.rain!.value = rain;
+    uniforms.swimRate!.value = rate;
     uniforms.phase!.value = (elapsed % 5600) / 5600;
     const fishPhase = (fishTime(elapsed, rate) % 5600) / 5600;
     uniforms.fishPhase!.value = fishPhase;

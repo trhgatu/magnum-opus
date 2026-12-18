@@ -69,6 +69,7 @@ export function ecosystem(
   return {
     winter,
     autumn: season === "autumn",
+    rain,
     shelter: rain >= 0.7,
     bird: rate.bird * (1 - 0.15 * mist),
     butterfly: rate.butterfly * (1 - 0.28 * cloud - 0.24 * mist),
