@@ -29,19 +29,21 @@ export function resolutionScale(compact: boolean, maximum: number) {
   let ratio = maximum;
   let slow = 0;
   let samples = 0;
+  let stalls = 0;
   let fast = 0;
   return (delta: number) => {
     if (delta <= 0) {
-      slow = samples = fast = 0;
+      slow = samples = fast = stalls = 0;
       return ratio;
     }
     // A single on-time frame should not hide a run of missed deadlines.
     samples++;
+    stalls = delta > 100 ? stalls + 1 : 0;
     if (delta > (compact ? 46 : 27)) slow++;
     fast = delta < (compact ? 39 : 20) ? fast + 1 : 0;
-    if (samples === 8 && slow >= 6) {
+    if (stalls === 3 || (samples === 8 && slow >= 6)) {
       ratio = Math.max(Math.min(maximum, 0.75), ratio - 0.25);
-      fast = 0;
+      fast = slow = samples = stalls = 0;
     } else if (fast >= (compact ? 150 : 300)) {
       ratio = Math.min(maximum, ratio + 0.25);
       fast = 0;

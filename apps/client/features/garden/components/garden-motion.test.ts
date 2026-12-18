@@ -33,6 +33,17 @@ it("responds to repeated frame drops without carrying pressure across pauses", (
   expect(scale(17)).toBe(1.75);
 });
 
+it("reacts early to sustained stalls but resets the streak after a pause or recovery", () => {
+  const scale = resolutionScale(true, 1.25);
+  for (const delta of [140, 135, 0, 180, 170, 33, 155, 130])
+    expect(scale(delta)).toBe(1.25);
+  expect(scale(125)).toBe(1);
+  expect(scale(130)).toBe(1);
+  expect(scale(130)).toBe(1);
+  expect(scale(130)).toBe(0.75);
+  for (let i = 0; i < 12; i++) expect(scale(200)).toBe(0.75);
+});
+
 it("ignores isolated stalls and slowly restores the pixel ratio", () => {
   const scale = resolutionScale(true, 1.25);
   expect(scale(800)).toBe(1.25);

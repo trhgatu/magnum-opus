@@ -455,6 +455,7 @@ export function landscape(
   const tufts = sampleMeadow(random, obstacles);
   const exclusions = [...trees, ...accents];
   const litterCount = compact ? 12 : 26;
+  const litter: Footprint[] = [];
   const leaf = field(dryLeaf(), plants, trees.length * litterCount);
   const twig = field(
     new THREE.CylinderGeometry(0.4, 1, 1, 5),
@@ -463,12 +464,17 @@ export function landscape(
   );
   for (const tree of trees) {
     if (!tree.litter) continue;
-    for (const { x, z, a, twig: isTwig } of fallenDebris(
+    for (const piece of fallenDebris(
       tree,
       obstacles,
       litterCount,
+      litter.filter(
+        (o) => Math.abs(tree.x - o.x) < 92 && Math.abs(tree.z - o.z) < 92,
+      ),
     )) {
+      const { x, z, a, twig: isTwig } = piece;
       if (wet({ x, z, radius: 9 })) continue;
+      litter.push(piece);
       const y = elevation(x, z) + surfaceOffset;
       if (isTwig) twig(x, y + 0.38, z, 0.78, 17, 0.78, Math.PI / 2, 1, a * 2);
       else {
