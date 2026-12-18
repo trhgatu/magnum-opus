@@ -45,6 +45,7 @@ import {
 import {
   canopyStrength,
   canopyTransmission,
+  shadowRadius,
   groundLighting,
   sunDirection,
   sunHaze,
@@ -283,7 +284,6 @@ export default function GardenScene({
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = 1.8;
     sun.shadow.bias = -0.00025;
-    const clearShadowRadius = compact ? 2.6 : 5;
     scene.add(sun, sky);
     keep(sun.shadow);
     const curve = new THREE.CatmullRomCurve3(
@@ -440,8 +440,6 @@ export default function GardenScene({
       leaf.vertexColors = true;
       leaf.flatShading = false;
       leaf.side = THREE.DoubleSide;
-      leaf.emissive.set(0x4f1c06);
-      leaf.emissiveIntensity = 0.46;
     }
     const branchGeometry = keep(
       new THREE.CylinderGeometry(0.94, 1.07, 1.1, 8, 1, true),
@@ -1181,7 +1179,7 @@ export default function GardenScene({
         transmission.value = canopyStrength(dark, sunlight);
         sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
         sun.shadow.intensity = (dark ? 0.68 : 0.88) * sunlight;
-        sun.shadow.radius = clearShadowRadius * (1 + 0.65 * (1 - sunlight));
+        sun.shadow.radius = shadowRadius(compact, dark, sunlight);
         sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
         if (hazeStrength)
           hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;

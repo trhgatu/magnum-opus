@@ -4,6 +4,7 @@ import { windPhase } from "./garden-wind";
 import {
   canopyStrength,
   canopyTransmission,
+  shadowRadius,
   shadowRefresh,
   shaftPosition,
   terrainPixel,
@@ -11,6 +12,21 @@ import {
 } from "./garden-lighting";
 
 describe("Garden lighting", () => {
+  it.each([true, false])(
+    "softens cloudy and moonlit shadows within bounded radii (compact %s)",
+    (compact) => {
+      const clear = shadowRadius(compact, false, 1);
+      const cloudy = shadowRadius(compact, false, 0.5);
+      expect(clear).toBe(compact ? 2.6 : 5);
+      expect(cloudy).toBeGreaterThan(clear);
+      expect(shadowRadius(compact, true, 0.5)).toBeGreaterThan(cloudy);
+      expect(shadowRadius(compact, false, 0)).toBeGreaterThan(cloudy);
+      expect(shadowRadius(compact, true, 0)).toBeLessThanOrEqual(clear * 2.2);
+      expect(shadowRadius(compact, false, -1)).toBe(
+        shadowRadius(compact, false, 0),
+      );
+    },
+  );
   it("updates shadows once when reduced motion starts at the loop boundary", () => {
     const refresh = shadowRefresh(false);
     const tick = (phase: number, reduced: boolean, now: number) =>
