@@ -737,6 +737,7 @@ export default function GardenScene({
       seasonRef,
       branches,
       detailMeshes,
+      camera,
       () => {
         renderer.shadowMap.needsUpdate = true;
       },

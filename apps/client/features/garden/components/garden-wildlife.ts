@@ -272,6 +272,7 @@ export function wildlife(
   perches: THREE.Vector3[],
   pond: Footprint | null,
   compact: boolean,
+  view?: THREE.Frustum,
 ) {
   const updates: ((
     delta: number,
@@ -345,6 +346,7 @@ export function wildlife(
       anchors.length * 2,
     );
     bodies.name = `garden-${kind}-bodies`;
+    wings.name = `garden-${kind}-wings`;
     for (const mesh of [bodies, wings]) {
       mesh.frustumCulled = false;
       mesh.layers.set(1);
@@ -352,6 +354,8 @@ export function wildlife(
     }
     const actor = new THREE.Object3D(),
       joint = new THREE.Object3D();
+    // Keep the full wingspan in view while the body crosses a screen edge.
+    const bounds = new THREE.Sphere(actor.position, kind === "bird" ? 28 : 18);
     const offset = new THREE.Vector3(),
       tangent = new THREE.Vector3();
     const routes =
@@ -385,14 +389,14 @@ export function wildlife(
         }
       bodies.visible = wings.visible = visible;
       if (!visible) return;
-      bodies.count = activity.winter
+      const count = activity.winter
         ? 1
         : activity.autumn && kind !== "bird"
           ? Math.ceil(anchors.length * 0.65)
           : anchors.length;
-      wings.count = 2 * bodies.count;
+      bodies.count = 0;
       anchors.forEach((origin, i) => {
-        if (i >= bodies.count) return;
+        if (i >= count) return;
         const clock = clocks[i]!;
         // Finish the current flight before sheltering. Integrate rates so a
         // weather change cannot jump the actor to another point on its path.
@@ -449,9 +453,12 @@ export function wildlife(
               : 0.86 + (0.14 * (phase - landed)) / (1 - landed);
           forage(actor, feedingPhase);
         }
+        // Advance routes and interactions offscreen, then pack visible poses.
+        if (view && !view.intersectsSphere(bounds)) return;
+        const slot = bodies.count++;
         actor.scale.setScalar(scale);
         actor.updateMatrix();
-        bodies.setMatrixAt(i, actor.matrix);
+        bodies.setMatrixAt(slot, actor.matrix);
         const folded = kind === "bird" ? 1 - active : 0;
         const stroke =
           kind === "bird"
@@ -475,9 +482,11 @@ export function wildlife(
           );
           joint.updateMatrix();
           joint.matrix.premultiply(actor.matrix);
-          wings.setMatrixAt(i * 2 + k, joint.matrix);
+          wings.setMatrixAt(slot * 2 + k, joint.matrix);
         }
       });
+      wings.count = 2 * bodies.count;
+      if (!bodies.count) return;
       bodies.instanceMatrix.needsUpdate =
         wings.instanceMatrix.needsUpdate = true;
     });
@@ -493,6 +502,7 @@ export function wildlife(
     keep,
     beeRoutes(flowers, butterflies, compact, sharedBlooms),
     interactions,
+    view,
   );
   if (bees) updates.push(bees);
   flock("bird", birds);

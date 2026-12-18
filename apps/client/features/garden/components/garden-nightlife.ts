@@ -100,6 +100,7 @@ export function nightMoths(
   scene: THREE.Scene,
   keep: Keep,
   sites: THREE.Vector3[],
+  view?: THREE.Frustum,
 ) {
   if (!sites.length) return;
   const body = new THREE.InstancedMesh(
@@ -128,6 +129,7 @@ export function nightMoths(
   }
   const actor = new THREE.Object3D(),
     joint = new THREE.Object3D();
+  const bounds = new THREE.Sphere(actor.position, 15);
   let time = 0,
     previous = 0;
   return (elapsed: number, dark: boolean, activity: Ecosystem) => {
@@ -137,20 +139,25 @@ export function nightMoths(
     body.visible = wings.visible = dark && activity.mothScale > 0;
     if (!body.visible) return;
     time += Math.max(0, delta) * activity.moth * 0.001;
+    body.count = 0;
     sites.forEach((site, i) => {
       const stroke = mothFlight(site, time, i, actor);
+      if (view && !view.intersectsSphere(bounds)) return;
+      const slot = body.count++;
       actor.scale.setScalar(activity.mothScale);
       actor.updateMatrix();
-      body.setMatrixAt(i, actor.matrix);
+      body.setMatrixAt(slot, actor.matrix);
       for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;
         joint.rotation.z = side * stroke;
         // Turn around Z rather than mirroring the instance's winding.
         joint.scale.set(side, side, 1);
         joint.updateMatrix();
-        wings.setMatrixAt(i * 2 + k, joint.matrix.premultiply(actor.matrix));
+        wings.setMatrixAt(slot * 2 + k, joint.matrix.premultiply(actor.matrix));
       }
     });
-    body.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
+    wings.count = 2 * body.count;
+    if (body.count)
+      body.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
   };
 }
