@@ -7,6 +7,17 @@ export function canopyStrength(dark: boolean, sunlight: number) {
   return dark ? 0 : THREE.MathUtils.smoothstep(sunlight, 0.08, 0.95);
 }
 
+// Radius is in shadow texels. Keep the penumbra comparable across map sizes.
+export function shadowRadius(
+  compact: boolean,
+  dark: boolean,
+  sunlight: number,
+) {
+  const clear = compact ? 2.6 : 5;
+  const diffuse = 1 - THREE.MathUtils.smoothstep(sunlight, 0.12, 1);
+  return clear * (1 + 0.95 * diffuse + (dark ? 0.25 : 0));
+}
+
 // The garden has one directional sun. Three has already applied its shadow
 // map to directLight here. Reuse the existing map sample for leaf thickness.
 export function canopyTransmission(source: string) {
@@ -38,15 +49,17 @@ export function canopyTransmission(source: string) {
         "#include <lights_fragment_begin>",
         `#include <lights_fragment_begin>
     #if NUM_DIR_LIGHTS == 1 && defined( RE_Direct )
-      float leafBack=max(0.,-dot(geometryNormal,directLight.direction));
+      // Wrap grazing sunlight around the blade and keep front faces diffuse.
+      float leafBack=max(0.,(.18-dot(geometryNormal,directLight.direction)) / 1.18);
       float sunFacing=max(0.,dot(geometryViewDir,-directLight.direction));
       float thinLeaf=.74;
       #ifdef USE_MAP
         float blade=smoothstep(.22,.86,sampledDiffuseColor.b);
         float rim=smoothstep(.36,.5,abs(vMapUv.x-.5));
-        thinLeaf=mix(.28,1.,blade)*(1.+.16*rim);
+        thinLeaf=mix(.22,1.,blade)*(1.+.32*rim);
       #endif
-      float scatter=.14+.68*sunFacing*sunFacing;
+      float forwardLight=sunFacing*sunFacing;
+      float scatter=.18+.38*forwardLight+.44*forwardLight*forwardLight;
       vec3 transmitted=diffuseColor.rgb*vec3(1.,.91,.58);
       reflectedLight.directDiffuse+=transmitted*directLight.color
         *(gardenTransmission*leafBack*thinLeaf*scatter);
