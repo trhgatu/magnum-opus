@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Ecosystem } from "./garden-ecosystem";
+import type { WildlifeInteractions } from "./garden-interactions";
 
 type Pair = [THREE.Vector3, THREE.Vector3];
 
@@ -8,6 +9,7 @@ export function beeRoutes(
   flowers: THREE.Vector3[],
   butterflies: THREE.Vector3[],
   compact: boolean,
+  sharedBlooms: readonly THREE.Vector3[] = [],
 ) {
   const sites = flowers.filter(
     (p) =>
@@ -16,12 +18,21 @@ export function beeRoutes(
   );
   sites.sort((a, b) => a.lengthSq() - b.lengthSq());
   const routes: Pair[] = [];
+  const nearby = (home: THREE.Vector3, p: THREE.Vector3) => {
+    const d = home.distanceToSquared(p);
+    return d > 26 ** 2 && d < 94 ** 2;
+  };
+  // Reserve one shared stop; the other bees keep their independent patches.
+  for (const home of sites) {
+    const shared = sharedBlooms.find((p) => nearby(home, p));
+    if (shared) {
+      routes.push([home, shared]);
+      break;
+    }
+  }
   for (const home of sites) {
     if (routes.some(([p]) => home.distanceToSquared(p) < 210 ** 2)) continue;
-    const target = sites.find((p) => {
-      const distance = p.distanceToSquared(home);
-      return distance > 26 ** 2 && distance < 94 ** 2;
-    });
+    const target = sites.find((p) => nearby(home, p));
     if (!target) continue;
     routes.push([home, target]);
     if (routes.length === (compact ? 3 : 6)) break;
@@ -106,6 +117,7 @@ export function pollinators(
   scene: THREE.Scene,
   keep: <T extends { dispose: () => void }>(item: T) => T,
   routes: Pair[],
+  interactions: WildlifeInteractions,
 ) {
   if (!routes.length) return;
   const bodies = new THREE.InstancedMesh(
@@ -139,23 +151,40 @@ export function pollinators(
   }
   const actor = new THREE.Object3D(),
     joint = new THREE.Object3D();
-  let time = 0;
+  const clocks = routes.map(() => ({
+    time: 0,
+    waiting: false,
+    respond: interactions.register("bee"),
+  }));
+  let wingTime = 0;
   return (delta: number, dark: boolean, activity: Ecosystem) => {
-    if (delta < 0) time = 0;
+    if (delta < 0) wingTime = 0;
+    if (delta < 0)
+      for (const clock of clocks) {
+        clock.time = 0;
+        clock.waiting = false;
+      }
     bodies.visible = wings.visible = !dark && activity.beeScale > 0;
-    if (!bodies.visible) return;
-    time += Math.max(0, delta) * activity.bee;
+    if (!bodies.visible) {
+      for (const clock of clocks) clock.waiting = false;
+      return;
+    }
+    wingTime += Math.max(0, delta) * activity.bee;
     bodies.count = activity.autumn
       ? Math.ceil(routes.length / 2)
       : routes.length;
     wings.count = 2 * bodies.count;
     routes.forEach((route, i) => {
       if (i >= bodies.count) return;
-      const lift = visitBloom(route, time, i, actor);
+      const clock = clocks[i]!;
+      if (!clock.waiting) clock.time += Math.max(0, delta) * activity.bee;
+      const flight = visitBloom(route, clock.time, i, actor);
+      const lift = clock.respond(actor, flight);
+      clock.waiting = flight < 0.3 && lift > 0.45;
       actor.scale.setScalar(activity.beeScale);
       actor.updateMatrix();
       bodies.setMatrixAt(i, actor.matrix);
-      const stroke = 0.21 + lift * 0.74 * Math.sin(time * 0.065 + i);
+      const stroke = 0.21 + lift * 0.74 * Math.sin(wingTime * 0.065 + i);
       for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;
         joint.position.set(side * 0.72, 1.35, 0.8);

@@ -35,8 +35,10 @@ export function birdClock(elapsed: number, index: number) {
 export function birdRoute(
   home: THREE.Vector3,
   sites: readonly THREE.Vector3[],
+  feedingStop?: THREE.Vector3,
 ) {
   const route = [home];
+  if (feedingStop) route.push(feedingStop);
   for (const p of sites) {
     if (Math.hypot(p.x, p.z) > 850 || home.distanceToSquared(p) > 280 ** 2)
       continue;
