@@ -879,8 +879,10 @@ export default function GardenScene({
     const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());
     const flowering: THREE.InstancedMesh[] = [];
+    // Only thin twigs use this distant mesh. Trunks and close views retain
+    // their original profiles, including in shadow and reflection passes.
     const distantBranches = keep(
-      new THREE.CylinderGeometry(0.94, 1.07, 1.1, 5, 1, true).translate(
+      new THREE.CylinderGeometry(0.94, 1.07, 1.1, 4, 1, true).translate(
         0,
         0.5,
         0,
