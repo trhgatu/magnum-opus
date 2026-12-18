@@ -4,9 +4,11 @@ import { RolesController } from './presentation/controllers/roles.controller';
 import { PrismaRoleRepository } from './infrastructure/repositories/prisma-role.repository';
 import { GetRolesQueryHandler } from './application/queries/handlers/get-roles.handler';
 import { GetPermissionsQueryHandler } from './application/queries/handlers/get-permissions.handler';
-import { CreateRoleCommandHandler } from './application/commands/handlers/create-role.handler';
-import { UpdateRolePermissionsCommandHandler } from './application/commands/handlers/update-role-permissions.handler';
-import { DeleteRoleCommandHandler } from './application/commands/handlers/delete-role.handler';
+import {
+  CreateRoleCommandHandler,
+  DeleteRoleCommandHandler,
+  UpdateRolePermissionsCommandHandler,
+} from './application/commands/handlers';
 import { UsersModule } from '../users/users.module';
 import { ROLE_REPOSITORY } from './domain/ports/role.repository';
 

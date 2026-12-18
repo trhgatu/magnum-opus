@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CqrsModule } from '@nestjs/cqrs';
 
-import { ConnectGitHubHandler } from './application/commands/handlers/connect-github.handler';
-import { DisconnectGitHubHandler } from './application/commands/handlers/disconnect-github.handler';
+import {
+  ConnectGitHubHandler,
+  DisconnectGitHubHandler,
+} from './application/commands/handlers';
+
 import { CLOCK, type Clock } from './application/ports/clock.port';
 import {
   GITHUB_ACTIVITY_API,
@@ -19,8 +22,11 @@ import {
   TOKEN_CIPHER,
   type TokenCipher,
 } from '../shared/application/ports/token-cipher.port';
-import { GetGitHubConnectionHandler } from './application/queries/handlers/get-github-connection.handler';
-import { ListGitHubRepositoriesHandler } from './application/queries/handlers/list-github-repositories.handler';
+import {
+  GetGitHubConnectionHandler,
+  ListGitHubRepositoriesHandler,
+} from './application/queries/handlers';
+
 import {
   GITHUB_CONNECTION_REPOSITORY,
   type GitHubConnectionRepository,
@@ -28,9 +34,11 @@ import {
 import { AesGcmTokenCipher } from '../shared/infrastructure/aes-gcm-token.cipher';
 import { PrismaResourceUsageReader } from '../shared/infrastructure/readers/prisma-resource-usage.reader';
 import { SystemClock } from './infrastructure/clock/system-clock';
-import { GitHubActivityProvider } from './infrastructure/github-activity.provider';
-import { GitHubGraphqlClient } from './infrastructure/github-graphql.client';
-import { GitHubRestClient } from './infrastructure/github-rest.client';
+import {
+  GitHubGraphqlClient,
+  GitHubActivityProvider,
+  GitHubRestClient,
+} from './infrastructure';
 import { PrismaGitHubConnectionRepository } from './infrastructure/repositories/prisma-github-connection.repository';
 import { GitHubIntegrationController } from './presentation/controllers/github-integration.controller';
 

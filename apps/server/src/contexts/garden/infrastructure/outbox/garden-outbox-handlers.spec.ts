@@ -1,17 +1,19 @@
 import { OutboxHandler } from '@infrastructure/event-bus/outbox/outbox.decorators';
-import { HabitCreated } from '@/contexts/forge/habit/contracts/habit-created.contract';
-import { HabitPermanentlyDeleted } from '@/contexts/forge/habit/contracts/habit-permanently-deleted.contract';
+import {
+  HabitCreated,
+  HabitLifecycleTransitioned,
+  HabitPermanentlyDeleted,
+  HabitQuitStartChanged,
+  HabitRenamed,
+  HabitRestoredFromTrash,
+  HabitScheduleVersionStarted,
+  HabitTrashed,
+} from '@/contexts/forge/habit/contracts';
 import { HabitCheckedIn } from '@/contexts/forge/habit-check-in/contracts/habit-checked-in.contract';
 import { HabitCheckInUndone } from '@/contexts/forge/habit-check-in/contracts/habit-check-in-undone.contract';
 import { HabitRelapsed } from '@/contexts/forge/habit-relapse/contracts/habit-relapsed.contract';
-import { HabitQuitStartChanged } from '@/contexts/forge/habit/contracts/habit-quit-start-changed.contract';
-import { HabitLifecycleTransitioned } from '@/contexts/forge/habit/contracts/habit-lifecycle-transitioned.contract';
-import { HabitTrashed } from '@/contexts/forge/habit/contracts/habit-trashed.contract';
-import { HabitRestoredFromTrash } from '@/contexts/forge/habit/contracts/habit-restored-from-trash.contract';
-import { HabitScheduleVersionStarted } from '@/contexts/forge/habit/contracts/habit-schedule-version-started.contract';
 import { JournalEntrySealed } from '@/contexts/reflection/journal/contracts/journal-entry-sealed.contract';
 import { RoutineHabitAdded } from '@/contexts/forge/routine/contracts/routine-habit-added.contract';
-import { HabitRenamed } from '@/contexts/forge/habit/contracts/habit-renamed.contract';
 import {
   MemoryCreated,
   MemoryPermanentlyDeleted,

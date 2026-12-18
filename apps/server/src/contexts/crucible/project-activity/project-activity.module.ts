@@ -3,15 +3,21 @@ import { CqrsModule } from '@nestjs/cqrs';
 
 import { ActivityModule } from '@activity/activity.module';
 
-import { LinkActivitySourceHandler } from './application/commands/handlers/link-activity-source.handler';
-import { UnlinkActivitySourceHandler } from './application/commands/handlers/unlink-activity-source.handler';
+import {
+  LinkActivitySourceHandler,
+  UnlinkActivitySourceHandler,
+} from './application/commands/handlers';
 import { CaptureCycleSnapshotHandler } from './infrastructure/outbox/capture-cycle-snapshot.handler';
-import { ACCOUNT_TIME_ZONE_READER } from './application/ports/account-time-zone-reader.port';
-import { CLOCK } from './application/ports/clock.port';
-import { PROJECT_DECLARATION_READER } from './application/ports/project-declaration-reader.port';
-import { GetProjectActivityHandler } from './application/queries/handlers/get-project-activity.handler';
-import { ListActivitySourcesHandler } from './application/queries/handlers/list-activity-sources.handler';
-import { ListCycleSnapshotsHandler } from './application/queries/handlers/list-cycle-snapshots.handler';
+import {
+  ACCOUNT_TIME_ZONE_READER,
+  CLOCK,
+  PROJECT_DECLARATION_READER,
+} from './application/ports';
+import {
+  GetProjectActivityHandler,
+  ListActivitySourcesHandler,
+  ListCycleSnapshotsHandler,
+} from './application/queries/handlers';
 import { CaptureCycleSnapshotService } from './application/services/capture-cycle-snapshot.service';
 import { CYCLE_ACTIVITY_SNAPSHOT_REPOSITORY } from './domain/ports/cycle-activity-snapshot.repository';
 import { PROJECT_ACTIVITY_SOURCE_REPOSITORY } from './domain/ports/project-activity-source.repository';

@@ -9,9 +9,16 @@ import {
 
 import { WAKATIME_ACTIVITY_PROVIDER } from './application/ports/wakatime-activity-provider.port';
 import { AesGcmTokenCipher } from '../shared/infrastructure/aes-gcm-token.cipher';
-import { ConnectWakaTimeHandler } from './application/commands/handlers/connect-wakatime.handler';
-import { DisconnectWakaTimeHandler } from './application/commands/handlers/disconnect-wakatime.handler';
-import { ListWakaTimeProjectsHandler } from './application/queries/handlers/list-wakatime-projects.handler';
+import {
+  ConnectWakaTimeHandler,
+  DisconnectWakaTimeHandler,
+} from './application/commands/handlers';
+
+import {
+  ListWakaTimeProjectsHandler,
+  GetWakaTimeConnectionHandler,
+} from './application/queries/handlers';
+
 import { RESOURCE_USAGE_READER } from '../shared/application/ports/resource-usage-reader.port';
 import { PrismaResourceUsageReader } from '../shared/infrastructure/readers/prisma-resource-usage.reader';
 
@@ -20,16 +27,15 @@ import {
   WAKATIME_API,
   type WakaTimeApi,
 } from './application/ports/wakatime-api.port';
-import { GetWakaTimeConnectionHandler } from './application/queries/handlers/get-wakatime-connection.handler';
+
 import {
   WAKATIME_CONNECTION_REPOSITORY,
   type WakaTimeConnectionRepository,
 } from './domain/ports/wakatime-connection.repository';
-import { WakaTimeActivityProvider } from './infrastructure/wakatime-activity.provider';
 
 import { SystemClock } from './infrastructure/clock/system-clock';
 import { PrismaWakaTimeConnectionRepository } from './infrastructure/repositories/prisma-wakatime-connection.repository';
-import { WakaTimeHttpClient } from './infrastructure/wakatime-http.client';
+import { WakaTimeHttpClient, WakaTimeActivityProvider } from './infrastructure';
 import { WakaTimeIntegrationController } from './presentation/controllers/wakatime-integration.controller';
 
 /**

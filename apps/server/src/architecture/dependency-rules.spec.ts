@@ -179,10 +179,17 @@ describe('architecture dependency rules', () => {
     const contextFiles = collectTypeScriptFiles(join(sourceRoot, 'contexts'));
     const invalidDomainPorts = contextFiles
       .filter((file) => file.includes(join('domain', 'ports')))
-      .filter((file) => !basename(file).endsWith('.repository.ts'));
+      .filter(
+        (file) =>
+          basename(file) !== 'index.ts' &&
+          !basename(file).endsWith('.repository.ts'),
+      );
     const invalidApplicationPorts = contextFiles
       .filter((file) => file.includes(join('application', 'ports')))
-      .filter((file) => !basename(file).endsWith('.port.ts'));
+      .filter(
+        (file) =>
+          basename(file) !== 'index.ts' && !basename(file).endsWith('.port.ts'),
+      );
 
     expect(invalidDomainPorts).toEqual([]);
     expect(invalidApplicationPorts).toEqual([]);
