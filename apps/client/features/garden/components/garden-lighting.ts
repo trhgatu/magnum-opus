@@ -68,6 +68,7 @@ export function terrainPixel(x: number, z: number, size: number) {
 export function shadowRefresh(compact: boolean) {
   let last = -Infinity;
   let pose = 0;
+  let lastHeading = 0;
   return (
     phase: number,
     now: number,
@@ -76,8 +77,9 @@ export function shadowRefresh(compact: boolean) {
     intensity: number,
     frameMs: number,
     invalidated = false,
+    heading = 0,
   ) => {
-    if (!invalidated && pose === phase) return false;
+    if (!invalidated && pose === phase && lastHeading === heading) return false;
     const close = 1 - THREE.MathUtils.smoothstep(distance, 320, 980);
     // Reduced motion parks the plants at -1, distinct from the moving loop's first frame.
     const gust = Math.sin(Math.PI * Math.max(0, phase));
@@ -96,6 +98,7 @@ export function shadowRefresh(compact: boolean) {
       return false;
     last = now;
     pose = phase;
+    lastHeading = heading;
     return true;
   };
 }
