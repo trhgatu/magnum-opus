@@ -4,6 +4,34 @@ import type { Footprint } from "./garden-meadow";
 type Site = Pick<Footprint, "x" | "z">;
 type Keep = <T extends { dispose: () => void }>(item: T) => T;
 
+// Use the same evaporation clock as the ground. Only moisture left over
+// after rainfall contributes extra haze, so steady rain is counted once.
+export function atmosphere(
+  weather: { cloud: number; rain: number; mist: number },
+  wet: number,
+  light: number,
+  dark: boolean,
+  distance: number,
+) {
+  const { cloud, rain, mist } = weather;
+  const residual = Math.max(0, wet - rain);
+  const humidity = mist + (1 - mist) * residual * 0.48;
+  const retreat = Math.max(0, distance - 1340);
+  const sunlight = 1 - 0.8 * cloud - 0.16 * mist;
+  const shafts = dark
+    ? 0
+    : THREE.MathUtils.smoothstep(sunlight, 0.16, 1) * (0.76 + 0.42 * humidity);
+  return {
+    near:
+      retreat + Math.max(80, 1100 + light * 400 - 1020 * humidity - 150 * rain),
+    far: retreat + 3150 + light * 850 - 1190 * humidity - 260 * cloud,
+    humidity,
+    sunlight,
+    shafts,
+    density: mistDensity(humidity, rain, light, dark),
+  };
+}
+
 export function mistDensity(
   mist: number,
   rain: number,
