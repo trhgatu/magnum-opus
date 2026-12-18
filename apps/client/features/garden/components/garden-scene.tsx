@@ -16,7 +16,7 @@ import { meadowBlade } from "./garden-wildflowers";
 import { crosswind, shootWind, windPhase, windShader } from "./garden-wind";
 import { fern } from "./garden-floor";
 import { ecosystem } from "./garden-ecosystem";
-import { mistDensity } from "./garden-ground-mist";
+import { atmosphere } from "./garden-ground-mist";
 import { soilSurface } from "./garden-floor";
 import { rockSurface } from "./garden-rock";
 import { gardenAir, gustDuration } from "./garden-air";
@@ -1125,7 +1125,7 @@ export default function GardenScene({
     const resolutionFor = resolutionScale(compact, renderer.getPixelRatio());
     let previousTime = 0;
     let windTime = 0;
-    let lastSun = -1;
+    let lastShafts = -1;
     let frame = 0;
     let dirty = true;
     const requestRender = () => {
@@ -1166,30 +1166,32 @@ export default function GardenScene({
         }
         const time = motion.matches ? 0 : elapsed;
         const dark = isDark();
-        const {
-          cloud,
-          rain,
-          mist,
-          wind: speed,
-        } = weatherAt(weatherRef.current, time);
-        const retreat = Math.max(0, controls.getDistance() - 1340);
-        fog.near = 1100 + light * 400 + retreat - 1020 * mist;
-        fog.far = 3150 + light * 850 + retreat - 1190 * mist;
+        const weather = weatherAt(weatherRef.current, time);
+        const { cloud, rain, mist, wind: speed } = weather;
+        const wet = surfaceMoisture(moisture, rain, delta, motion.matches);
+        const air = atmosphere(
+          weather,
+          wet,
+          light,
+          dark,
+          controls.getDistance(),
+        );
+        fog.near = air.near;
+        fog.far = air.far;
         overcast.set(dark ? 0x354b66 : 0xc1d2da);
         haze
           .set(dark ? 0x203448 : 0xffedd0)
-          .lerp(overcast, Math.min(1, cloud + mist * 0.7));
+          .lerp(overcast, Math.min(1, cloud + air.humidity * 0.7));
         fog.color.copy(haze);
         updateSky(dark, haze, cloud, time);
-        const sunlight = 1 - 0.8 * cloud - 0.16 * mist;
+        const sunlight = air.sunlight;
         transmission.value = canopyStrength(dark, sunlight);
         sun.intensity = ((dark ? 1.04 : 2.38) + light * 1.05) * sunlight;
         sun.shadow.intensity = (dark ? 0.68 : 0.88) * sunlight;
         sun.shadow.radius = shadowRadius(compact, dark, sunlight);
         sky.intensity = (dark ? 1.88 : 1.72) * (1 - 0.14 * rain);
         if (hazeStrength)
-          hazeStrength.value = dark ? 0 : (0.09 + 0.085 * light) * sunlight;
-        const wet = surfaceMoisture(moisture, rain, delta, motion.matches);
+          hazeStrength.value = (0.09 + 0.085 * light) * air.shafts;
         updateRain(time, rain, dark, wet, motion.matches);
         const strength = windStrength(speed);
         if (
@@ -1230,7 +1232,7 @@ export default function GardenScene({
           time,
           dark,
           activity,
-          mistDensity(mist, rain, light, dark),
+          air.density,
         );
         updateAir(
           phase,
@@ -1253,14 +1255,15 @@ export default function GardenScene({
           windUniforms.gardenCrosswind.value,
         );
         renderer.render(scene, camera);
-        if (updateOverlay || dirty || sunlight !== lastSun) {
+        const shaftLevel = Math.round(air.shafts * 100);
+        if (updateOverlay || dirty || shaftLevel !== lastShafts) {
           const shafts = shaftPosition(controls.getAzimuthalAngle());
           stage.style.setProperty("--sun-left", shafts.left.toFixed(1) + "%");
           stage.style.setProperty(
             "--sun-strength",
-            (shafts.opacity * sunlight).toFixed(2),
+            (shafts.opacity * air.shafts).toFixed(2),
           );
-          lastSun = sunlight;
+          lastShafts = shaftLevel;
           if (updateOverlay || dirty) placeTags();
         }
       });
