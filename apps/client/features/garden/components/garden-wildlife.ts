@@ -1,4 +1,5 @@
 import { clearSummer, type Ecosystem } from "./garden-ecosystem";
+import { wildlifeInteractions } from "./garden-interactions";
 import { beeRoutes, pollinators } from "./garden-bee";
 import {
   birdClock,
@@ -277,6 +278,32 @@ export function wildlife(
     dark: boolean,
     activity: Ecosystem,
   ) => void)[] = [];
+  const interactions = wildlifeInteractions();
+  const birds = wildlifeAnchors(perches, compact ? 1 : 2, 590);
+  // A canopy-only route never reaches insects. Prefer one low perch beside
+  // a real flower patch, keeping separate stops for the two birds.
+  const patches: THREE.Vector3[] = [];
+  const stops = birds.map((home) =>
+    perches.find((p) => {
+      const span = Math.hypot(home.x - p.x, home.z - p.z);
+      if (
+        p.y > 65 ||
+        span < 90 ||
+        span > 320 ||
+        Math.hypot(p.x, p.z) > 780 ||
+        patches.some((f) => f.distanceToSquared(p) < 240 ** 2)
+      )
+        return false;
+      const flower = flowers.find((f) => {
+        const d = f.distanceToSquared(p);
+        return d > 26 ** 2 && d < 58 ** 2;
+      });
+      if (!flower) return false;
+      patches.push(flower);
+      return true;
+    }),
+  );
+  const sharedBlooms: THREE.Vector3[] = [];
   function flock(kind: Species, anchors: THREE.Vector3[]) {
     if (!anchors.length) return;
     const material = keep(
@@ -329,12 +356,20 @@ export function wildlife(
       tangent = new THREE.Vector3();
     const routes =
       kind === "butterfly"
-        ? anchors.map((home) => nectarRoute(home, flowers))
+        ? anchors.map((home) => {
+            const route = nectarRoute(home, flowers);
+            sharedBlooms.push(...route.slice(1));
+            return route;
+          })
         : kind === "bird"
-          ? anchors.map((home) => birdRoute(home, perches))
+          ? anchors.map((home, i) => birdRoute(home, perches, stops[i]))
           : undefined;
     const period = kind === "bird" ? 7100 : kind === "dragonfly" ? 2900 : 5300;
-    const clocks = anchors.map(() => ({ time: 0, perched: true }));
+    const clocks = anchors.map(() => ({
+      time: 0,
+      perched: true,
+      respond: kind === "dragonfly" ? undefined : interactions.register(kind),
+    }));
     updates.push((delta, dark, activity) => {
       const scale =
         kind === "bird"
@@ -402,6 +437,7 @@ export function wildlife(
             "YXZ",
           );
         }
+        if (clock.respond) active = clock.respond(actor, active);
         clock.perched = active === 0;
         if (kind === "bird" && clock.perched) {
           const cycle = birdClock(elapsed, i);
@@ -446,15 +482,20 @@ export function wildlife(
         wings.instanceMatrix.needsUpdate = true;
     });
   }
-  const butterflies = wildlifeAnchors(flowers, compact ? 5 : 9, 175);
+  const butterflies = wildlifeAnchors(
+    [...patches, ...flowers],
+    compact ? 5 : 9,
+    175,
+  );
   flock("butterfly", butterflies);
   const bees = pollinators(
     scene,
     keep,
-    beeRoutes(flowers, butterflies, compact),
+    beeRoutes(flowers, butterflies, compact, sharedBlooms),
+    interactions,
   );
   if (bees) updates.push(bees);
-  flock("bird", wildlifeAnchors(perches, compact ? 1 : 2, 590));
+  flock("bird", birds);
   if (pond)
     flock(
       "dragonfly",
@@ -467,6 +508,7 @@ export function wildlife(
   return (elapsed: number, dark: boolean, activity = clearSummer) => {
     const delta = elapsed - previous;
     previous = elapsed;
+    interactions.begin(delta, dark);
     for (const update of updates) update(delta, dark, activity);
   };
 }
