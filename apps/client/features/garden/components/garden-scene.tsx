@@ -916,7 +916,7 @@ export default function GardenScene({
     );
     const frost = frostLayer(materials.ground);
     const treeBounds = placed.map(({ tree }) => bounds.get(tree.id)!);
-    const views = scenicViews(curve, pond, canopy, treeBounds);
+    const views = scenicViews(curve, pond, canopy, treeBounds, obstacles);
     setViewNames([...views.keys()]);
     const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());

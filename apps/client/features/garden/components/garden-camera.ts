@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { pathView } from "./garden-clearance";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export const homePosition = new THREE.Vector3(-170, 530, 1260);
@@ -128,6 +129,7 @@ export function scenicViews(
   pond: { x: number; z: number; radius: number } | null,
   canopy?: THREE.Vector3,
   obstacles: readonly THREE.Box3[] = [],
+  treeVolumes: readonly THREE.Box3[] = [],
 ) {
   const views = new Map<
     string,
@@ -189,10 +191,7 @@ export function scenicViews(
       );
     views.set("Dưới tán cây", { eye: eye.setY(65), center });
   }
-  views.set("Dọc lối đi", {
-    eye: curve.getPointAt(0.32).setY(108),
-    center: curve.getPointAt(0.46).setY(34),
-  });
+  views.set("Dọc lối đi", pathView(curve, treeVolumes));
   return views;
 }
 

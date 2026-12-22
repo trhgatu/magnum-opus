@@ -15,6 +15,27 @@ export function treeObstacles(
   return [trunk, crown];
 }
 
+// Prefer a low, unobstructed stretch of path before raising the camera.
+export function pathView(
+  curve: THREE.Curve<THREE.Vector3>,
+  trees: readonly THREE.Box3[],
+) {
+  let best = Infinity;
+  const view = { eye: new THREE.Vector3(), center: new THREE.Vector3() };
+  for (const t of [0.32, 0.42, 0.22, 0.52, 0.12, 0.62, 0.72, 0.02]) {
+    const eye = curve.getPointAt(t).setY(108);
+    const center = curve.getPointAt(t + 0.14).setY(34);
+    const height = clearanceHeight(eye, center, trees, 5);
+    if (height < best) {
+      view.eye.copy(eye);
+      view.center.copy(center);
+      best = height;
+    }
+    if (height === eye.y) break;
+  }
+  return view;
+}
+
 // Only adjust the rendered pose. Feeding the lift back into the orbit or
 // wheel destination would leave the camera elevated after passing a tree.
 export function clearForeground(
@@ -23,11 +44,24 @@ export function clearForeground(
   trees: readonly THREE.Box3[],
 ) {
   const eye = view.position;
+  const height = clearanceHeight(eye, target, trees, view.near);
+  if (height > eye.y) {
+    eye.y = height;
+    view.lookAt(target);
+  }
+}
+
+function clearanceHeight(
+  eye: THREE.Vector3,
+  target: THREE.Vector3,
+  trees: readonly THREE.Box3[],
+  near: number,
+) {
   const dx = target.x - eye.x,
     dz = target.z - eye.z;
   const span = Math.hypot(dx, dz);
   const reach = Math.min(0.65, 320 / Math.max(1, span));
-  const clearance = view.near + 4;
+  const clearance = near + 4;
   let height = eye.y;
   for (const { min, max } of trees) {
     const top = max.y + clearance;
@@ -80,8 +114,5 @@ export function clearForeground(
       if (!end) break;
     }
   }
-  if (height > eye.y) {
-    eye.y = height;
-    view.lookAt(target);
-  }
+  return height;
 }

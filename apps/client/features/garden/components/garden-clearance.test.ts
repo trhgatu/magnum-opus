@@ -1,6 +1,17 @@
 import * as THREE from "three";
 import { expect, it } from "vitest";
-import { clearForeground, treeObstacles } from "./garden-clearance";
+import { clearForeground, treeObstacles, pathView } from "./garden-clearance";
+
+it("moves along the path when a tree blocks its default viewpoint", () => {
+  const path = new THREE.LineCurve3(
+    new THREE.Vector3(-320, 0, 0),
+    new THREE.Vector3(680, 0, 0),
+  );
+  const { eye, center } = pathView(path, [tree]);
+  expect(eye.y).toBe(108);
+  expect(eye.x).toBeGreaterThan(90);
+  expect(center.x).toBeGreaterThan(eye.x);
+});
 import { viewFlight } from "./garden-camera";
 
 const tree = new THREE.Box3(
