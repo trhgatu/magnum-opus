@@ -81,6 +81,8 @@ import {
   homePosition,
   homeTarget,
   scenicOrbit,
+  scenicViews,
+  viewFlight,
   wheelZoom,
 } from "./garden-camera";
 import { Orbit, Scan } from "lucide-react";
@@ -174,6 +176,8 @@ export default function GardenScene({
 }: GardenSceneProps) {
   const [paused, setPaused] = useState(false);
   const [orbiting, setOrbiting] = useState(false);
+  const [viewNames, setViewNames] = useState<string[]>([]);
+  const visitView = useRef<(name: string) => void>(() => {});
   const toggleOrbit = useRef(() => {});
   const [weather, setWeather] = useState<WeatherMode>("auto");
   const weatherRef = useRef(weather);
@@ -588,6 +592,7 @@ export default function GardenScene({
     const branches: THREE.Vector3[] = [];
     const origins: THREE.Vector3[] = [];
     const treeGroups: THREE.Group[] = [];
+    let canopy: THREE.Vector3 | undefined;
     placed.forEach(({ tree, position }) => {
       const group = new THREE.Group();
       treeGroups.push(group);
@@ -621,6 +626,11 @@ export default function GardenScene({
 
       // Sample visible branch tips only. Falling leaves are decorative copies.
       if (grown.species === "tree" && height > 65) {
+        if (
+          position.length() <= 780 &&
+          (!canopy || position.lengthSq() < canopy.lengthSq())
+        )
+          canopy = position;
         const highTips = tips.filter((n) => n.y * grown.scale > 45);
         const top = highTips.reduce(
           (best, tip) => (!best || tip.y > best.y ? tip : best),
@@ -716,7 +726,7 @@ export default function GardenScene({
       );
     });
     const detailMeshes: DetailMesh[] = [];
-    const updateMeadowDetail = landscape(
+    const { update: updateMeadowDetail, pond } = landscape(
       scene,
       keep,
       seeded(11),
@@ -884,6 +894,13 @@ export default function GardenScene({
       elevation,
     );
     const frost = frostLayer(materials.ground);
+    const views = scenicViews(
+      curve,
+      pond,
+      canopy,
+      placed.map(({ tree }) => bounds.get(tree.id)!),
+    );
+    setViewNames([...views.keys()]);
     const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());
     const flowering: THREE.InstancedMesh[] = [];
@@ -1163,8 +1180,7 @@ export default function GardenScene({
           pivotHeight = controls.target.y;
           if (done) flight = undefined;
           else requestRender();
-        }
-        if (moving) orbit?.(goal.position, controls.target, delta);
+        } else if (moving) orbit?.(goal.position, controls.target, delta);
         controls.update();
         constrainView(goal, controls.target, elevation, pivotHeight);
         goal.updateMatrixWorld();
@@ -1364,6 +1380,17 @@ export default function GardenScene({
       onSelectRef.current(null);
     };
     resetCamera.current = reset;
+    visitView.current = (name) => {
+      const view = views.get(name);
+      if (!view) return;
+      onSelectRef.current(null);
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = !motion.matches;
+      zoom.stop();
+      flight = viewFlight(goal, controls.target, view, performance.now());
+      requestRender();
+    };
     toggleOrbit.current = () => {
       if (orbit) return stopOrbit();
       if (motion.matches || pauseRef.current) return;
@@ -1491,6 +1518,7 @@ export default function GardenScene({
       syncMotion.current = () => {};
       cancelAnimationFrame(frame);
       resetCamera.current = () => {};
+      visitView.current = () => {};
       toggleOrbit.current = () => {};
       stopOrbit();
       controls.removeEventListener("start", cancelFlight);
@@ -1532,6 +1560,21 @@ export default function GardenScene({
         {Object.entries(seasonLabels).map(([mode, label]) => (
           <option className="bg-slate-900 text-white" key={mode} value={mode}>
             Mùa {label}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Góc ngắm cảnh"
+        className="absolute left-3 top-16 z-10 min-h-10 rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
+        value=""
+        onChange={(event) => visitView.current(event.target.value)}
+      >
+        <option disabled value="">
+          Góc ngắm cảnh
+        </option>
+        {viewNames.map((name) => (
+          <option className="bg-slate-900 text-white" key={name} value={name}>
+            {name}
           </option>
         ))}
       </select>

@@ -735,7 +735,7 @@ export function landscape(
   );
   const updateMist = groundMist(scene, keep, compact, pond, trees, elevation);
   // Switch only geometry. Instance matrices, colors and the scene stay allocated.
-  return (
+  const update = (
     distance: number,
     elapsed: number,
     dark: boolean,
@@ -758,6 +758,7 @@ export function landscape(
     for (const entry of detailMeshes)
       if (updateDetail(entry, distance)) invalidateShadow();
   };
+  return { update, pond };
 }
 
 export function lanternGlow(keep: Keep) {
