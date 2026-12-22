@@ -57,6 +57,7 @@ import {
 } from "./garden-lighting";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { clearForeground, treeObstacles } from "./garden-clearance";
 
 import styles from "./garden-atmosphere.module.css";
 import {
@@ -238,6 +239,7 @@ export default function GardenScene({
     // Keep moving wildlife out of the pond's cached reflection.
     camera.layers.enable(1);
     const goal = camera.clone();
+    const interpolated = camera.clone();
     const controls = keep(new OrbitControls(goal, canvas));
     const zoom = wheelZoom();
     canvas.addEventListener("wheel", zoom.start, { passive: true });
@@ -602,6 +604,7 @@ export default function GardenScene({
     const branches: THREE.Vector3[] = [];
     const origins: THREE.Vector3[] = [];
     const treeGroups: THREE.Group[] = [];
+    const obstacles: THREE.Box3[] = [];
     let canopy: THREE.Vector3 | undefined;
     placed.forEach(({ tree, position }) => {
       const group = new THREE.Group();
@@ -706,6 +709,14 @@ export default function GardenScene({
         );
       box.expandByScalar(20);
       bounds.set(tree.id, box);
+      if (grown.nodes.length > 1)
+        obstacles.push(
+          ...treeObstacles(
+            position,
+            box,
+            Math.max(9, grown.nodes[1]!.radius * grown.scale),
+          ),
+        );
       if (tree.bed) {
         const key = "bed:" + tree.bed.id;
         membership.set(tree.id, key);
@@ -904,12 +915,8 @@ export default function GardenScene({
       elevation,
     );
     const frost = frostLayer(materials.ground);
-    const views = scenicViews(
-      curve,
-      pond,
-      canopy,
-      placed.map(({ tree }) => bounds.get(tree.id)!),
-    );
+    const treeBounds = placed.map(({ tree }) => bounds.get(tree.id)!);
+    const views = scenicViews(curve, pond, canopy, treeBounds);
     setViewNames([...views.keys()]);
     const wetSoil = soilSurface(materials.ground, frost);
     const blossoms = keep(blossomSpray());
@@ -1198,13 +1205,14 @@ export default function GardenScene({
         controls.update();
         constrainView(goal, controls.target, elevation, pivotHeight);
         goal.updateMatrixWorld();
-        if (zoom.step(camera, goal, now, motion.matches)) {
-          camera.position.y = Math.max(
-            camera.position.y,
-            elevation(camera.position.x, camera.position.z) + 16,
-          );
-          requestRender();
-        }
+        if (zoom.step(interpolated, goal, now, motion.matches)) requestRender();
+        camera.position.copy(interpolated.position);
+        camera.quaternion.copy(interpolated.quaternion);
+        camera.position.y = Math.max(
+          camera.position.y,
+          elevation(camera.position.x, camera.position.z) + 16,
+        );
+        clearForeground(camera, controls.target, obstacles);
         const time = motion.matches ? 0 : elapsed;
         const dark = isDark();
         const weather = weatherAt(weatherRef.current, time);
