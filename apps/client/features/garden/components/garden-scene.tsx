@@ -81,6 +81,7 @@ import {
   homePosition,
   homeTarget,
   scenicOrbit,
+  cameraTour,
   scenicViews,
   viewFlight,
   wheelZoom,
@@ -176,6 +177,8 @@ export default function GardenScene({
 }: GardenSceneProps) {
   const [paused, setPaused] = useState(false);
   const [orbiting, setOrbiting] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const toggleTour = useRef(() => {});
   const [viewNames, setViewNames] = useState<string[]>([]);
   const visitView = useRef<(name: string) => void>(() => {});
   const toggleOrbit = useRef(() => {});
@@ -491,6 +494,12 @@ export default function GardenScene({
     const membership = new Map<string, string>();
     let flight: ReturnType<typeof focusFlight> | undefined;
     let orbit: ReturnType<typeof scenicOrbit> | undefined;
+    let tour: ReturnType<typeof cameraTour> | undefined;
+    const stopTour = () => {
+      if (!tour) return;
+      tour = undefined;
+      setTouring(false);
+    };
     const stopOrbit = () => {
       if (!orbit) return;
       orbit = undefined;
@@ -500,6 +509,7 @@ export default function GardenScene({
     const cancelFlight = () => {
       flight = undefined;
       stopOrbit();
+      stopTour();
     };
     const rings = new Map<string, THREE.Mesh>();
     // Chỉ hiện tên cây đang chọn: vườn đông thì nhãn chồng lên nhau; tên mọi
@@ -1169,13 +1179,17 @@ export default function GardenScene({
         if (moving) schedule();
         if (elapsed === undefined) return;
         if (!moving) clock.suspend();
-        const updateOverlay = dirty || !!orbit;
+        const updateOverlay = dirty || !!orbit || !!tour;
         dirty = false;
         const delta = elapsed - previousTime;
         const ratio = resolutionFor(moving ? delta : 0);
         previousTime = elapsed;
         if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
-        if (flight) {
+        if (tour && moving) {
+          const done = tour(delta);
+          pivotHeight = controls.target.y;
+          if (done) stopTour();
+        } else if (flight) {
           const done = flight(now, motion.matches);
           pivotHeight = controls.target.y;
           if (done) flight = undefined;
@@ -1339,6 +1353,7 @@ export default function GardenScene({
         ring.visible = ringId === id || membership.get(ringId) === id;
       const box = id && bounds.get(id);
       if (box) {
+        stopTour();
         stopOrbit();
         controls.enableDamping = false;
         controls.update();
@@ -1380,25 +1395,36 @@ export default function GardenScene({
       onSelectRef.current(null);
     };
     resetCamera.current = reset;
-    visitView.current = (name) => {
-      const view = views.get(name);
-      if (!view) return;
-      onSelectRef.current(null);
+    const prepareCamera = () => {
+      zoom.stop();
       controls.enableDamping = false;
       controls.update();
       controls.enableDamping = !motion.matches;
-      zoom.stop();
+    };
+    toggleTour.current = () => {
+      if (tour) return stopTour();
+      if (motion.matches || pauseRef.current) return;
+      cancelFlight();
+      onSelectRef.current(null);
+      prepareCamera();
+      tour = cameraTour(goal, controls.target, views);
+      setTouring(true);
+      requestRender();
+    };
+    visitView.current = (name) => {
+      const view = views.get(name);
+      if (!view) return;
+      stopTour();
+      onSelectRef.current(null);
+      prepareCamera();
       flight = viewFlight(goal, controls.target, view, performance.now());
       requestRender();
     };
     toggleOrbit.current = () => {
       if (orbit) return stopOrbit();
       if (motion.matches || pauseRef.current) return;
-      flight = undefined;
-      zoom.stop();
-      controls.enableDamping = false;
-      controls.update();
-      controls.enableDamping = true;
+      cancelFlight();
+      prepareCamera();
       orbit = scenicOrbit();
       setOrbiting(true);
       requestRender();
@@ -1455,7 +1481,10 @@ export default function GardenScene({
     };
 
     const sync = () => {
-      if (motion.matches) stopOrbit();
+      if (motion.matches) {
+        stopOrbit();
+        stopTour();
+      }
       controls.enableDamping = !motion.matches;
       cancelAnimationFrame(frame);
       frame = 0;
@@ -1473,7 +1502,7 @@ export default function GardenScene({
     // The scene clock already schedules the orbit. Marking each step dirty
     // would bypass the compact frame limit.
     const controlChange = () => {
-      if (!orbit) requestRender();
+      if (!orbit && !tour) requestRender();
     };
     controls.addEventListener("change", controlChange);
 
@@ -1520,6 +1549,8 @@ export default function GardenScene({
       resetCamera.current = () => {};
       visitView.current = () => {};
       toggleOrbit.current = () => {};
+      toggleTour.current = () => {};
+      stopTour();
       stopOrbit();
       controls.removeEventListener("start", cancelFlight);
       controls.removeEventListener("change", controlChange);
@@ -1585,6 +1616,14 @@ export default function GardenScene({
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
       />
       <div aria-hidden="true" className={styles.air} />
+      <button
+        type="button"
+        className="absolute left-3 top-28 z-10 min-h-10 rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 motion-reduce:hidden"
+        disabled={paused && !touring}
+        onClick={() => toggleTour.current()}
+      >
+        {touring ? "Dừng tham quan" : "Tham quan vườn"}
+      </button>
       <button
         type="button"
         aria-label="Về toàn cảnh"
