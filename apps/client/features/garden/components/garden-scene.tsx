@@ -86,7 +86,8 @@ import {
   viewFlight,
   wheelZoom,
 } from "./garden-camera";
-import { Orbit, Scan } from "lucide-react";
+import { Maximize, Minimize, Orbit, Scan } from "lucide-react";
+import { useGardenImmersion } from "./garden-immersion";
 import { gardenPath, HIT_RADIUS } from "@/features/garden/lib/garden-layout";
 import { lanternDate, lanternLit } from "@/features/garden/lib/garden-story";
 
@@ -193,6 +194,7 @@ export default function GardenScene({
   }, [paused, weather]);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const immersion = useGardenImmersion(stageRef, canvasRef);
   const resetCamera = useRef(() => {});
   const onSelectRef = useRef(onSelect);
   const highlightRef = useRef<(id: string | null) => void>(() => {});
@@ -1576,7 +1578,12 @@ export default function GardenScene({
   }, [trees, lanterns, today, light]);
 
   return (
-    <div ref={stageRef} className="relative overflow-hidden">
+    <div
+      ref={stageRef}
+      className={`${styles.stage} relative overflow-hidden`}
+      data-immersive={immersion.active || undefined}
+      onKeyDownCapture={immersion.keyDown}
+    >
       <select
         aria-label="Mùa trong vườn"
         className="absolute left-3 top-3 z-10 min-h-10 rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
@@ -1616,6 +1623,23 @@ export default function GardenScene({
         className="block h-[clamp(360px,62vw,620px)] w-full cursor-grab touch-none active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
       />
       <div aria-hidden="true" className={styles.air} />
+      <button
+        type="button"
+        data-immersive-toggle=""
+        aria-label={immersion.active ? "Thoát toàn màn hình" : "Toàn màn hình"}
+        title={
+          immersion.active ? "Thoát toàn màn hình (Esc)" : "Toàn màn hình (F)"
+        }
+        aria-keyshortcuts={immersion.active ? "Escape F" : "F"}
+        className="absolute right-3 top-28 z-10 grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white"
+        onClick={immersion.toggle}
+      >
+        {immersion.active ? (
+          <Minimize aria-hidden="true" className="size-5" />
+        ) : (
+          <Maximize aria-hidden="true" className="size-5" />
+        )}
+      </button>
       <button
         type="button"
         className="absolute left-3 top-28 z-10 min-h-10 rounded-full bg-black/55 px-3 text-xs font-medium text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 motion-reduce:hidden"

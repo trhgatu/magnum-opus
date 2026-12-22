@@ -124,6 +124,23 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
   );
   await tree.click();
   await expect(tree).toHaveAttribute("aria-pressed", "true");
+  // Exercise the viewport fallback even in browsers with native fullscreen.
+  await page.evaluate(() =>
+    Object.defineProperty(document, "fullscreenEnabled", {
+      value: false,
+      configurable: true,
+    }),
+  );
+  const canvas = page.locator("main canvas");
+  await canvas.press("f");
+  await expect(
+    page.getByRole("button", { name: "Thoát toàn màn hình" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Mùa trong vườn")).toBeHidden();
+  await expect(canvas).toHaveCSS("height", "844px");
+  await canvas.press("Escape");
+  await expect(page.getByLabel("Mùa trong vườn")).toBeVisible();
+  await expect(tree).toHaveAttribute("aria-pressed", "true");
   await page.locator("main canvas").press("Escape");
   await expect(tree).toHaveAttribute("aria-pressed", "false");
   // Date navigation rebuilds the WebGL scene on CI's software renderer.
