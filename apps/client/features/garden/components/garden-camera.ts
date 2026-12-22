@@ -201,6 +201,7 @@ export function viewFlight(
   target: THREE.Vector3,
   view: { eye: THREE.Vector3; center: THREE.Vector3 },
   start: number,
+  duration = 1600,
 ) {
   const initial = new THREE.Spherical().setFromVector3(
     camera.position.clone().sub(target),
@@ -210,7 +211,45 @@ export function viewFlight(
   );
   const turn = end.theta - initial.theta;
   end.theta = initial.theta + Math.atan2(Math.sin(turn), Math.cos(turn));
-  return cameraFlight(camera, target, view.center, initial, end, start, 1600);
+  return cameraFlight(
+    camera,
+    target,
+    view.center,
+    initial,
+    end,
+    start,
+    duration,
+  );
+}
+
+// Run on the existing scene clock so hidden tabs and pauses freeze the tour.
+export function cameraTour(
+  camera: THREE.PerspectiveCamera,
+  target: THREE.Vector3,
+  views: ReturnType<typeof scenicViews>,
+) {
+  const route = [
+    ...views.values(),
+    { eye: camera.position.clone(), center: target.clone() },
+  ];
+  const travel = 3200;
+  const stop = travel + 4200;
+  let index = 0;
+  let time = 0;
+  let fly = viewFlight(camera, target, route[0]!, 0, travel);
+  return (delta: number) => {
+    if (index === route.length) return true;
+    time += THREE.MathUtils.clamp(delta, 0, 250);
+    if (time >= stop) {
+      time -= stop;
+      fly = viewFlight(camera, target, route[++index]!, 0, travel);
+    }
+    if (fly(time, false) && index === route.length - 1) {
+      index++;
+      return true;
+    }
+    return false;
+  };
 }
 
 export function focusFlight(

@@ -7,10 +7,60 @@ import {
   homePosition,
   homeTarget,
   scenicOrbit,
+  cameraTour,
   scenicViews,
   viewFlight,
   wheelZoom,
 } from "./garden-camera";
+
+it.each([false, true])(
+  "visits available viewpoints once and returns to the original pose (full garden %s)",
+  (full) => {
+    const camera = new THREE.PerspectiveCamera();
+    const pivot = new THREE.Vector3(10, 30, 40);
+    camera.position.set(220, 180, 400);
+    const start = camera.position.clone(),
+      center = pivot.clone();
+    const path = new THREE.LineCurve3(
+      new THREE.Vector3(-600, 0, 0),
+      new THREE.Vector3(600, 0, 0),
+    );
+    const views = scenicViews(
+      path,
+      full ? { x: 350, z: 140, radius: 170 } : null,
+      full ? new THREE.Vector3(0, 0, 120) : undefined,
+    );
+    const step = cameraTour(camera, pivot, views);
+    for (const view of views.values()) {
+      for (let i = 0; i < 32; i++) expect(step(100)).toBe(false);
+      expect(camera.position.distanceTo(view.eye)).toBeLessThan(0.001);
+      expect(pivot.distanceTo(view.center)).toBeLessThan(0.001);
+      for (let i = 0; i < 42; i++) expect(step(100)).toBe(false);
+    }
+    for (let i = 0; i < 31; i++) expect(step(100)).toBe(false);
+    expect(step(100)).toBe(true);
+    expect(step(100)).toBe(true);
+    expect(camera.position.distanceTo(start)).toBeLessThan(0.001);
+    expect(pivot.distanceTo(center)).toBeLessThan(0.001);
+  },
+);
+
+it("freezes the tour during pauses and bounds a stalled frame", () => {
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.copy(homePosition);
+  const step = cameraTour(
+    camera,
+    homeTarget.clone(),
+    new Map([
+      ["view", { eye: new THREE.Vector3(0, 1800, 550), center: homeTarget }],
+    ]),
+  );
+  step(9000);
+  const eye = camera.position.clone();
+  expect(eye.distanceTo(homePosition)).toBeLessThan(15);
+  expect(step(0)).toBe(false);
+  expect(camera.position).toEqual(eye);
+});
 
 it("offers only available landmarks and uses the real pond and tree positions", () => {
   const path = new THREE.LineCurve3(
