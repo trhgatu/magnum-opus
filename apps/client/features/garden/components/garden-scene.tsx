@@ -80,9 +80,10 @@ import {
   gardenTap,
   homePosition,
   homeTarget,
+  scenicOrbit,
   wheelZoom,
 } from "./garden-camera";
-import { Scan } from "lucide-react";
+import { Orbit, Scan } from "lucide-react";
 import { gardenPath, HIT_RADIUS } from "@/features/garden/lib/garden-layout";
 import { lanternDate, lanternLit } from "@/features/garden/lib/garden-story";
 
@@ -172,6 +173,8 @@ export default function GardenScene({
   onSelect,
 }: GardenSceneProps) {
   const [paused, setPaused] = useState(false);
+  const [orbiting, setOrbiting] = useState(false);
+  const toggleOrbit = useRef(() => {});
   const [weather, setWeather] = useState<WeatherMode>("auto");
   const weatherRef = useRef(weather);
   const pauseRef = useRef(false);
@@ -483,9 +486,16 @@ export default function GardenScene({
     const bounds = new Map<string, THREE.Box3>();
     const membership = new Map<string, string>();
     let flight: ReturnType<typeof focusFlight> | undefined;
+    let orbit: ReturnType<typeof scenicOrbit> | undefined;
+    const stopOrbit = () => {
+      if (!orbit) return;
+      orbit = undefined;
+      setOrbiting(false);
+    };
     let pivotHeight: number | undefined;
     const cancelFlight = () => {
       flight = undefined;
+      stopOrbit();
     };
     const rings = new Map<string, THREE.Mesh>();
     // Chỉ hiện tên cây đang chọn: vườn đông thì nhãn chồng lên nhau; tên mọi
@@ -1142,7 +1152,7 @@ export default function GardenScene({
         if (moving) schedule();
         if (elapsed === undefined) return;
         if (!moving) clock.suspend();
-        const updateOverlay = dirty;
+        const updateOverlay = dirty || !!orbit;
         dirty = false;
         const delta = elapsed - previousTime;
         const ratio = resolutionFor(moving ? delta : 0);
@@ -1154,6 +1164,7 @@ export default function GardenScene({
           if (done) flight = undefined;
           else requestRender();
         }
+        if (moving) orbit?.(goal.position, controls.target, delta);
         controls.update();
         constrainView(goal, controls.target, elevation, pivotHeight);
         goal.updateMatrixWorld();
@@ -1312,6 +1323,7 @@ export default function GardenScene({
         ring.visible = ringId === id || membership.get(ringId) === id;
       const box = id && bounds.get(id);
       if (box) {
+        stopOrbit();
         controls.enableDamping = false;
         controls.update();
         controls.enableDamping = !motion.matches;
@@ -1352,6 +1364,18 @@ export default function GardenScene({
       onSelectRef.current(null);
     };
     resetCamera.current = reset;
+    toggleOrbit.current = () => {
+      if (orbit) return stopOrbit();
+      if (motion.matches || pauseRef.current) return;
+      flight = undefined;
+      zoom.stop();
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+      orbit = scenicOrbit();
+      setOrbiting(true);
+      requestRender();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (
@@ -1404,6 +1428,7 @@ export default function GardenScene({
     };
 
     const sync = () => {
+      if (motion.matches) stopOrbit();
       controls.enableDamping = !motion.matches;
       cancelAnimationFrame(frame);
       frame = 0;
@@ -1418,7 +1443,12 @@ export default function GardenScene({
     visibility.observe(canvas);
     document.addEventListener("visibilitychange", sync);
     motion.addEventListener("change", sync);
-    controls.addEventListener("change", requestRender);
+    // The scene clock already schedules the orbit. Marking each step dirty
+    // would bypass the compact frame limit.
+    const controlChange = () => {
+      if (!orbit) requestRender();
+    };
+    controls.addEventListener("change", controlChange);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -1461,8 +1491,10 @@ export default function GardenScene({
       syncMotion.current = () => {};
       cancelAnimationFrame(frame);
       resetCamera.current = () => {};
+      toggleOrbit.current = () => {};
+      stopOrbit();
       controls.removeEventListener("start", cancelFlight);
-      controls.removeEventListener("change", requestRender);
+      controls.removeEventListener("change", controlChange);
       canvas.removeEventListener("wheel", zoom.start);
       canvas.removeEventListener("pointerdown", zoom.stop);
       canvas.removeEventListener("keydown", onKeyDown);
@@ -1518,6 +1550,17 @@ export default function GardenScene({
         onClick={() => resetCamera.current()}
       >
         <Scan aria-hidden="true" className="size-5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Tự xoay góc nhìn"
+        aria-pressed={orbiting}
+        title={orbiting ? "Dừng tự xoay" : "Tự xoay góc nhìn"}
+        disabled={paused && !orbiting}
+        className="absolute right-3 top-16 z-10 grid size-11 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 aria-pressed:bg-emerald-800 motion-reduce:hidden"
+        onClick={() => toggleOrbit.current()}
+      >
+        <Orbit aria-hidden="true" className="size-5" />
       </button>
       <select
         aria-label="Thời tiết trong vườn"

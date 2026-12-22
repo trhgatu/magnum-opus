@@ -6,8 +6,38 @@ import {
   gardenTap,
   homePosition,
   homeTarget,
+  scenicOrbit,
   wheelZoom,
 } from "./garden-camera";
+
+it("orbits an offset selection at the same speed on compact and desktop screens", () => {
+  const pivot = new THREE.Vector3(160, 52, -80);
+  const run = (fps: number) => {
+    const eye = homePosition.clone();
+    const step = scenicOrbit();
+    for (let i = 0; i < fps * 30.6; i++) step(eye, pivot, 1000 / fps);
+    expect(eye.y).toBeCloseTo(homePosition.y);
+    expect(eye.distanceTo(pivot)).toBeCloseTo(homePosition.distanceTo(pivot));
+    expect(eye.x).toBeCloseTo(pivot.x - (homePosition.z - pivot.z));
+    return eye;
+  };
+  expect(run(30).distanceTo(run(60))).toBeLessThan(0.001);
+  expect(pivot.toArray()).toEqual([160, 52, -80]);
+});
+
+it("eases in, holds while paused and bounds jumps on slow frames", () => {
+  const step = scenicOrbit(),
+    eye = homePosition.clone();
+  step(eye, homeTarget, 100);
+  const start = eye.distanceTo(homePosition);
+  for (let i = 0; i < 12; i++) step(eye, homeTarget, 100);
+  const before = eye.clone();
+  step(eye, homeTarget, 0);
+  expect(eye).toEqual(before);
+  step(eye, homeTarget, 5000);
+  expect(eye.distanceTo(before)).toBeGreaterThan(start);
+  expect(eye.distanceTo(before)).toBeLessThan(7);
+});
 
 it("preserves the overview and lowers the pivot to inspect ground cover", () => {
   const camera = new THREE.PerspectiveCamera();

@@ -5,6 +5,23 @@ export const homePosition = new THREE.Vector3(-170, 530, 1260);
 export const homeTarget = new THREE.Vector3(0, 98, 0);
 const homeDistance = homePosition.distanceTo(homeTarget);
 
+// Ease into one revolution every two minutes. Bound the angular step when
+// a slow frame would otherwise skip past a viewpoint.
+export function scenicOrbit() {
+  let elapsed = 0;
+  const axis = new THREE.Vector3(0, 1, 0);
+  return (eye: THREE.Vector3, pivot: THREE.Vector3, delta: number) => {
+    const step = THREE.MathUtils.clamp(delta, 0, 100);
+    const speed = THREE.MathUtils.smoothstep(elapsed + step / 2, 0, 1200);
+    elapsed += step;
+    if (step)
+      eye
+        .sub(pivot)
+        .applyAxisAngle(axis, (-Math.PI * step * speed) / 60000)
+        .add(pivot);
+  };
+}
+
 export function configureCamera(controls: OrbitControls) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.13;
