@@ -7,8 +7,53 @@ import {
   homePosition,
   homeTarget,
   scenicOrbit,
+  scenicViews,
+  viewFlight,
   wheelZoom,
 } from "./garden-camera";
+
+it("offers only available landmarks and uses the real pond and tree positions", () => {
+  const path = new THREE.LineCurve3(
+    new THREE.Vector3(-600, 0, 0),
+    new THREE.Vector3(600, 0, 0),
+  );
+  expect(scenicViews(path, null).size).toBe(2);
+  const tree = new THREE.Vector3(50, 0, 120);
+  const views = scenicViews(path, { x: -375, z: -183, radius: 165 }, tree);
+  expect(views.size).toBe(4);
+  expect(views.get("Ven hồ")!.center.toArray()).toEqual([-375, 10, -183]);
+  expect(views.get("Dưới tán cây")!.center.toArray()).toEqual([50, 46, 120]);
+  expect(tree.y).toBe(0);
+  const camera = new THREE.PerspectiveCamera();
+  const pivot = homeTarget.clone();
+  camera.position.copy(homePosition);
+  for (const view of views.values()) {
+    const start = camera.position.clone();
+    const flight = viewFlight(camera, pivot, view, 100);
+    expect(flight(100, false)).toBe(false);
+    expect(camera.position.distanceTo(start)).toBeLessThan(0.001);
+    expect(flight(900, false)).toBe(false);
+    expect(camera.position.distanceTo(pivot)).toBeGreaterThan(60);
+    expect(flight(1700, false)).toBe(true);
+    expect(camera.position.distanceTo(view.eye)).toBeLessThan(0.001);
+    expect(pivot.distanceTo(view.center)).toBeLessThan(0.001);
+  }
+  const top = views.get("Từ trên cao")!;
+  expect(viewFlight(camera, pivot, top, 2000)(2000, true)).toBe(true);
+  expect(camera.position.distanceTo(top.eye)).toBeLessThan(0.001);
+});
+
+it("changes banks when a tree blocks the view of the pond", () => {
+  const path = new THREE.LineCurve3(homeTarget, homePosition);
+  const pond = { x: 0, z: 100, radius: 150 };
+  const tree = new THREE.Box3(
+    new THREE.Vector3(-50, 0, 250),
+    new THREE.Vector3(50, 180, 380),
+  );
+  const view = scenicViews(path, pond, undefined, [tree]).get("Ven hồ")!;
+  expect(Math.abs(view.eye.x)).toBeGreaterThan(100);
+  expect(tree.containsPoint(view.eye)).toBe(false);
+});
 
 it("orbits an offset selection at the same speed on compact and desktop screens", () => {
   const pivot = new THREE.Vector3(160, 52, -80);

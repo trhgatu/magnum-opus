@@ -123,6 +123,96 @@ export function gardenTap() {
   };
 }
 
+export function scenicViews(
+  curve: THREE.Curve<THREE.Vector3>,
+  pond: { x: number; z: number; radius: number } | null,
+  canopy?: THREE.Vector3,
+  obstacles: readonly THREE.Box3[] = [],
+) {
+  const views = new Map<
+    string,
+    { eye: THREE.Vector3; center: THREE.Vector3 }
+  >();
+  views.set("Từ trên cao", {
+    eye: new THREE.Vector3(-130, 1750, 660),
+    center: homeTarget.clone(),
+  });
+  if (pond) {
+    const center = new THREE.Vector3(pond.x, 10, pond.z);
+    // Test the centre and both sides of the water, starting on the outer
+    // bank. Only score once when the landscape is built.
+    const eye = new THREE.Vector3();
+    const ray = new THREE.Ray();
+    const hit = new THREE.Vector3();
+    const point = new THREE.Vector3();
+    let best = Infinity;
+    for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const angle = (pond.z < 0 ? Math.PI : 0) + (turn * Math.PI) / 4;
+      const x = Math.sin(angle),
+        z = Math.cos(angle);
+      ray.origin
+        .set(1.64 * x, 0.86, 1.64 * z)
+        .multiplyScalar(pond.radius)
+        .add(center);
+      let score = 0;
+      for (const side of [0, -0.55, 0.55]) {
+        point
+          .set(z, 0, -x)
+          .multiplyScalar(side * pond.radius)
+          .add(center);
+        ray.direction.subVectors(point, ray.origin).normalize();
+        const limit = point.distanceToSquared(ray.origin);
+        if (
+          obstacles.some(
+            (box) =>
+              box.containsPoint(ray.origin) ||
+              (ray.intersectBox(box, hit) &&
+                hit.distanceToSquared(ray.origin) < limit),
+          )
+        )
+          score += side === 0 ? 3 : 1;
+      }
+      if (score < best) {
+        best = score;
+        eye.copy(ray.origin);
+      }
+      if (!score) break;
+    }
+    views.set("Ven hồ", { eye, center });
+  }
+  if (canopy) {
+    const center = canopy.clone().setY(46);
+    const eye = curve
+      .getSpacedPoints(74)
+      .reduce((best, p) =>
+        p.distanceToSquared(center) < best.distanceToSquared(center) ? p : best,
+      );
+    views.set("Dưới tán cây", { eye: eye.setY(65), center });
+  }
+  views.set("Dọc lối đi", {
+    eye: curve.getPointAt(0.32).setY(108),
+    center: curve.getPointAt(0.46).setY(34),
+  });
+  return views;
+}
+
+export function viewFlight(
+  camera: THREE.PerspectiveCamera,
+  target: THREE.Vector3,
+  view: { eye: THREE.Vector3; center: THREE.Vector3 },
+  start: number,
+) {
+  const initial = new THREE.Spherical().setFromVector3(
+    camera.position.clone().sub(target),
+  );
+  const end = new THREE.Spherical().setFromVector3(
+    view.eye.clone().sub(view.center),
+  );
+  const turn = end.theta - initial.theta;
+  end.theta = initial.theta + Math.atan2(Math.sin(turn), Math.cos(turn));
+  return cameraFlight(camera, target, view.center, initial, end, start, 1600);
+}
+
 export function focusFlight(
   camera: THREE.PerspectiveCamera,
   target: THREE.Vector3,
@@ -186,16 +276,31 @@ export function focusFlight(
     }
   }
 
+  return cameraFlight(camera, target, sphere.center, initial, end, start, 760);
+}
+
+function cameraFlight(
+  camera: THREE.PerspectiveCamera,
+  target: THREE.Vector3,
+  center: THREE.Vector3,
+  initial: THREE.Spherical,
+  end: THREE.Spherical,
+  start: number,
+  duration: number,
+) {
+  const pivot = target.clone();
   // Orbit the moving pivot so a turn never cuts through the subject.
-  const lift = Math.min(0.18, pivot.distanceTo(sphere.center) / 2000);
+  const lift = Math.min(0.18, pivot.distanceTo(center) / 2000);
   return (now: number, reduced: boolean) => {
-    const t = reduced ? 1 : THREE.MathUtils.smootherstep(now - start, 0, 760);
-    target.lerpVectors(pivot, sphere.center, t);
+    const t = reduced
+      ? 1
+      : THREE.MathUtils.smootherstep(now - start, 0, duration);
+    target.lerpVectors(pivot, center, t);
     const phi =
       THREE.MathUtils.lerp(initial.phi, end.phi, t) - lift * 4 * t * (1 - t);
     camera.position
       .setFromSphericalCoords(
-        THREE.MathUtils.lerp(initial.radius, distance, t),
+        THREE.MathUtils.lerp(initial.radius, end.radius, t),
         Math.max(0, phi),
         THREE.MathUtils.lerp(initial.theta, end.theta, t),
       )
