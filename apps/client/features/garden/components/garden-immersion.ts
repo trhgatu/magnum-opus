@@ -1,4 +1,5 @@
 import {
+  useEffectEvent,
   useEffect,
   useRef,
   useState,
@@ -69,6 +70,36 @@ export function useGardenImmersion(
     if (node.isConnected) setActive(true);
   }
 
+  const toggleFromShortcut = useEffectEvent(toggle);
+
+  useEffect(() => {
+    function onShortcut(event: globalThis.KeyboardEvent) {
+      if (
+        event.key.toLowerCase() !== "f" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        (document.fullscreenElement &&
+          document.fullscreenElement !== stage.current) ||
+        document.querySelector(
+          'dialog[open], [role="dialog"][aria-modal="true"]',
+        ) ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest(
+              'input, textarea, select, [role="textbox"], [role="combobox"], [role="searchbox"], [role="menu"]',
+            )))
+      )
+        return;
+      event.preventDefault();
+      if (!event.repeat) void toggleFromShortcut();
+    }
+    document.addEventListener("keydown", onShortcut);
+    return () => document.removeEventListener("keydown", onShortcut);
+  }, [stage]);
+
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (active && event.key === "Tab") {
@@ -79,11 +110,7 @@ export function useGardenImmersion(
       (event.target === canvas.current ? exit : canvas.current)?.focus();
       return;
     }
-    if (
-      (event.key === "Escape" && active) ||
-      (event.key.toLowerCase() === "f" &&
-        !(event.target instanceof HTMLSelectElement))
-    ) {
+    if (event.key === "Escape" && active) {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) void toggle();
