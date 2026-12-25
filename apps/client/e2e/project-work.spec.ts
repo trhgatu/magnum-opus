@@ -132,7 +132,13 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
     }),
   );
   const canvas = page.locator("main canvas");
-  await canvas.press("f");
+  await page.getByLabel("Mùa trong vườn").press("f");
+  await expect(page.getByLabel("Mùa trong vườn")).toBeVisible();
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+  });
+  await page.keyboard.press("f");
   await expect(
     page.getByRole("button", { name: "Thoát toàn màn hình" }),
   ).toBeVisible();
