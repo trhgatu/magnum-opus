@@ -1,5 +1,5 @@
 import {
-  useCallback,
+  useEffectEvent,
   useEffect,
   useRef,
   useState,
@@ -42,7 +42,7 @@ export function useGardenImmersion(
     };
   }, [active, canvas]);
 
-  const toggle = useCallback(async () => {
+  async function toggle() {
     const node = stage.current;
     if (!node || pending.current) return;
     if (active) {
@@ -68,7 +68,9 @@ export function useGardenImmersion(
       pending.current = false;
     }
     if (node.isConnected) setActive(true);
-  }, [active, stage]);
+  }
+
+  const toggleFromShortcut = useEffectEvent(toggle);
 
   useEffect(() => {
     function onShortcut(event: globalThis.KeyboardEvent) {
@@ -92,11 +94,11 @@ export function useGardenImmersion(
       )
         return;
       event.preventDefault();
-      if (!event.repeat) void toggle();
+      if (!event.repeat) void toggleFromShortcut();
     }
     document.addEventListener("keydown", onShortcut);
     return () => document.removeEventListener("keydown", onShortcut);
-  }, [stage, toggle]);
+  }, [stage]);
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
