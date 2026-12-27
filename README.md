@@ -1,16 +1,16 @@
 # Magnum Opus
 
-**Dự án này là cả cuộc đời tôi.**
+**Dự án này là cả một đời người.**
 
-Ban đầu, tôi chỉ muốn có một nơi để viết về ngày hôm nay.
+Khởi đầu là một trang nhật ký.
 
-Rồi tôi viết thêm vài dòng code. Một thói quen mọc thành một cái cây. Đến một hôm, tôi mở máy và thấy cả một khu vườn.
+Vài dòng code sau, một thói quen mọc thành một cái cây. Rồi ngày qua ngày, cả một khu vườn.
 
 **Và phần còn lại là lịch sử.**
 
 ---
 
-Magnum Opus là một hệ điều hành cá nhân để ghi lại trải nghiệm, nhận ra những điều cứ lặp lại và chọn điều mình muốn thay đổi. Ước mơ của tôi là một ngày nào đó, tôi có thể bước vào thế giới đã lớn lên cùng mình.
+Magnum Opus là một hệ điều hành cá nhân để ghi lại trải nghiệm, nhận ra những điều cứ lặp lại và chọn điều mình muốn thay đổi. Đích đến là một thế giới có thể bước vào và nhìn lại cả hành trình đã qua.
 
 Mỗi tính năng đều phục vụ vòng lặp này.
 
