@@ -1,4 +1,12 @@
-# Magnum Opus
+# MAGNUM OPUS
+
+_Live it. Remember it. Understand it. Shape it._
+
+_Hãy sống. Hãy ghi nhớ. Hãy thấu hiểu. Hãy kiến tạo._
+
+**A world that grows with you.**
+
+---
 
 **Dự án này là cả một đời người.**
 
