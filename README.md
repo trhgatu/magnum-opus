@@ -1,8 +1,26 @@
-# Magnum Opus
+# MAGNUM OPUS
 
-Magnum Opus là một hệ điều hành cá nhân dành cho việc quan sát, thấu hiểu và chuyển hóa đời sống. Sản phẩm bắt đầu từ nhu cầu của chính người tạo ra nó: giữ lại trải nghiệm, nhận ra những mẫu hình đang lặp lại và biến điều đã hiểu thành hành động có chủ đích.
+_Live it. Remember it. Understand it. Shape it._
 
-Đây không phải một ứng dụng năng suất nhằm ép người dùng làm được nhiều việc hơn. Mỗi capability chỉ có lý do tồn tại khi nó phục vụ vòng lặp cốt lõi:
+_Hãy sống. Hãy ghi nhớ. Hãy thấu hiểu. Hãy kiến tạo._
+
+**A world that grows with you.**
+
+---
+
+**Dự án này là cả một đời người.**
+
+Khởi đầu là một trang nhật ký.
+
+Vài dòng code sau, một thói quen mọc thành một cái cây. Rồi ngày qua ngày, cả một khu vườn.
+
+**Và phần còn lại là lịch sử.**
+
+---
+
+Magnum Opus là một hệ điều hành cá nhân để ghi lại trải nghiệm, nhận ra những điều cứ lặp lại và chọn điều mình muốn thay đổi. Đích đến là một thế giới có thể bước vào và nhìn lại cả hành trình đã qua.
+
+Mỗi tính năng đều phục vụ vòng lặp này.
 
 ```text
 Ghi nhận điều đang xảy ra
