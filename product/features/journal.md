@@ -1,5 +1,7 @@
 # Journal v1
 
+[Phân tích Journal cho Cycle #6](../deep-dives/journal/README.md) đối chiếu các mốc thời gian và đề xuất cách dùng bài viết làm nguồn cho nhận xét cuối tuần.
+
 Journal là vertical slice đầu tiên của Magnum Opus. Nó phải giúp người dùng giữ lại một trải nghiệm khi nó còn sống động, rồi quay lại nhìn nó bằng một khoảng cách vừa đủ. Phiên bản đầu tiên chưa cố gắng tự động tạo insight, habit hay lời khuyên.
 
 ## Ghi nhanh · Phase 1B

@@ -1,0 +1,35 @@
+# Journal · Những gì hệ thống đang ghi lại
+
+[Kết luận nghiệp vụ](README.md) · [Kịch bản cần chạy](acceptance.md)
+
+## Từ lúc gõ đến lúc xóa
+
+| Điểm kiểm tra  | Bằng chứng hiện có                                                                                                                                                                                                                                      | Giới hạn cần lưu ý                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Ghi nhanh      | [Hộp thoại](../../../apps/client/features/journal/components/quick-capture-dialog.tsx) giữ nội dung khi chưa rõ kết quả. [Server Action](../../../apps/client/features/journal/actions/quick-capture.ts) đối chiếu tài khoản, gửi nội dung và captureId | Chưa gửi thì chỉ có trong tab. Không hứa khôi phục sau tải lại                                                 |
+| Thử lại        | [Kho Journal](../../../apps/server/src/contexts/reflection/journal/infrastructure/repositories/prisma-journal-entry.repository.ts) dùng createOnce theo chủ và mã lần ghi. [E2E](../../../apps/server/test/journal.e2e-spec.ts) có ca gửi đồng thời     | Xóa hẳn làm mất dấu chống trùng. Cần thử phản hồi trễ sau xóa. Không áp dụng bảo đảm này cho mọi đường tạo bài |
+| Viết dài       | [Hook lưu nháp](../../../apps/client/features/journal/hooks/use-journal-draft.ts) đặt hẹn 800 ms, gửi expectedRevision khi sửa. [Client E2E](../../../apps/client/e2e/journal.spec.ts) có ca lỗi mạng và hai tab                                        | Hết 800 ms không đồng nghĩa máy chủ đã xác nhận. Revision không lưu nguyên văn phiên bản trước                 |
+| Chốt và mở lại | [Aggregate](../../../apps/server/src/contexts/reflection/journal/domain/journal-entry.aggregate.ts) cho sửa DRAFT, chốt sang SEALED, mở lại về DRAFT                                                                                                    | Chốt không đồng nghĩa công khai hoặc bất biến                                                                  |
+| Thùng rác      | Từ DRAFT hoặc SEALED, lưu trạng thái trước khi vào TRASHED. Khôi phục về trạng thái đó                                                                                                                                                                  | Nguồn trong thùng rác vẫn có thể tồn tại trong cơ sở dữ liệu. Không dựa vào sự tồn tại để cho phép chọn        |
+| Xóa hẳn        | [Schema](../../../packages/database/prisma/schema.prisma) xóa Mood theo bài, đặt nguồn của Memory thành null. [E2E Memory](../../../apps/server/test/memory.e2e-spec.ts) kiểm tra ký ức tồn tại sau xóa                                                 | Văn bản độc lập người dùng đã chọn lưu trong Memory có thể còn. Cần giải thích trước khi xóa                   |
+
+## Cùng một bài, nhiều mốc thời gian
+
+| Nơi đọc                                                                                                                      | Quy tắc trong mã                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Journal Summary](../../../apps/server/src/contexts/reflection/journal/infrastructure/readers/prisma-journal-list.reader.ts) | Số ngày tạo bài khác nhau trong bảy ngày lịch gần nhất theo múi giờ tài khoản, loại TRASHED. Có tính nháp và không kiểm tra độ dài nội dung                                                                                                                                           |
+| [Search](../../../apps/client/features/search/actions.ts)                                                                    | Tìm Journal và Memory riêng. Có thể tìm nháp. Đây không phải truy vấn thống kê tuần                                                                                                                                                                                                   |
+| [Timeline](../../../apps/server/src/contexts/reflection/timeline/infrastructure/writers/prisma-timeline.writer.ts)           | Ghi thời điểm chốt. Khóa duy nhất theo loại sự kiện và ID nguồn giữ một dòng khi chốt lại. [Reader](../../../apps/server/src/contexts/reflection/timeline/infrastructure/readers/prisma-timeline.reader.ts) tra tiêu đề hiện tại theo chủ và ID. Không lọc trạng thái khi tra tiêu đề |
+| [Chronicle](../../../apps/server/src/contexts/chronicle/infrastructure/readers/prisma-journal-chronicle.reader.ts)           | Khi tính mới, đếm bài SEALED có ngày tạo trong kỳ. [Mood](../../../apps/server/src/contexts/chronicle/infrastructure/readers/prisma-mood-chronicle.reader.ts) theo ngày tạo và trạng thái của bài. Snapshot đã chốt có thể khác kết quả tính lại                                      |
+| [On This Day](../../../apps/server/src/contexts/reflection/on-this-day/infrastructure/readers/prisma-on-this-day.reader.ts)  | Xét ngày tạo địa phương những năm trước và loại TRASHED. Nháp vẫn có thể được gợi lại                                                                                                                                                                                                 |
+
+### Ví dụ kiểm chứng qua giao thừa
+
+Tài khoản Asia/Bangkok tạo A lúc 23:55 ngày 31/12/2026, tạo thêm nháp B cùng ngày. Lúc 00:05 ngày 01/01/2027 mới chốt A. Giả định không có bài nào khác và sự kiện đã xử lý.
+
+- Ngày 01/01, Journal Summary có **1 ngày** vì hai bài cùng ngày tạo.
+- Timeline có **1 mốc tháng Một** cho A. Nháp B chưa có mốc chốt.
+- Nếu tháng Mười hai được tính lần đầu sau lúc chốt, Chronicle có **1 bài tháng Mười hai** và tháng Một có **0 bài**. Nếu snapshot tháng Mười hai đã chốt trước 00:05, cần đối chiếu chính snapshot đó.
+- Tuần đề xuất 28/12–03/01 có **1 bài đã chốt và 1 nháp**. Phải lấy theo nguồn trong kỳ, không cộng hai tháng hay dùng số ngày viết thay số bài.
+
+Đây là kết quả suy ra từ mã, chưa chạy kịch bản giao thừa trên database. Đặc biệt cần kiểm chứng quy tắc hiển thị nháp cũ ở On This Day và tiêu đề bài trong thùng rác ở Timeline trước khi dùng chung bộ chọn nguồn.
