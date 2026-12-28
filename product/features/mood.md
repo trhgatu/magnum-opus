@@ -1,5 +1,7 @@
 # Mood v1
 
+[Phân tích Mood cho Cycle #6](../deep-dives/mood/README.md) phân biệt cảm xúc gắn với bài viết, phân bố theo tuần và trạng thái cá nhân.
+
 Mood bổ sung bối cảnh cảm xúc cho một Journal entry. Nó giúp người dùng nhớ lại không chỉ điều đã xảy ra, mà còn trạng thái bên trong của mình khi trải nghiệm điều đó.
 
 Mood v1 không chẩn đoán tâm lý, không đánh giá cảm xúc là tốt hay xấu và không tự suy luận từ nội dung Journal.
