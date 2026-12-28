@@ -1,5 +1,7 @@
 # Product map
 
+[Living World · V5.9.1](living-world/00-manifesto.md) trình bày tầm nhìn dài hạn. Xem [kiểm kê đầu Cycle #6](baseline.md) để phân biệt những gì đã có với thiết kế dự kiến.
+
 Thư mục này là bản đồ sản phẩm của Magnum Opus. Nó không phải handbook kỹ thuật và không giải thích cách cài đặt repository. Phần triển khai tương ứng được giải thích trong [Engineering Handbook](../docs/README.md).
 
 Đọc theo thứ tự:

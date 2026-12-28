@@ -1,5 +1,11 @@
 # Product vision
 
+**A world that grows with you.**
+
+Một trang nhật ký giữ lại điều xảy ra hôm nay. Một lần nhìn lại có thể giúp ta chọn điều muốn thử vào tuần tới. Nhiều năm sau, khi bước đến một cái cây trong Garden, ta có thể tìm lại lý do đã bắt đầu.
+
+Đó là hướng đi của [Living World](living-world/00-manifesto.md). Người dùng có thể ghi nhận, suy ngẫm và hành động ngay trên giao diện thông thường. Không gian 3D mở thêm một cách khám phá cùng lịch sử ấy. Mỗi người giữ quyền diễn giải, sửa và xóa những gì thuộc về mình.
+
 ## Sản phẩm tồn tại vì điều gì?
 
 Đời sống tạo ra rất nhiều nguyên liệu thô: suy nghĩ, ký ức, cảm xúc, lựa chọn, thất bại và khát vọng. Phần lớn chúng bị phân tán hoặc trôi qua trước khi con người kịp hiểu chúng có ý nghĩa gì.
