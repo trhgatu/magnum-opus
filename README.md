@@ -38,6 +38,8 @@ Quay lại quan sát
 
 ## Product map
 
+- [Living World](product/living-world/00-manifesto.md) — Từ khu vườn hôm nay đến một thế giới trưởng thành cùng bạn.
+
 - [Vision](product/vision.md): mục đích, nguyên tắc và những điều sản phẩm không cố trở thành.
 - [Journey](product/journey.md): hành trình chuyển hóa xuyên suốt các capability.
 - [Features](product/features/README.md): trạng thái và flow của từng tính năng.
