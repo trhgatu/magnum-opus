@@ -1,5 +1,7 @@
 # Memory v1
 
+[Phân tích Memory cho Cycle #6](../deep-dives/memory/README.md) đối chiếu cách các màn hình hiểu thời gian, quyền xóa và liên kết với nhật ký.
+
 Memory lưu giữ những trải nghiệm mà người dùng chủ động lựa chọn vì chúng vẫn còn ý nghĩa trong cuộc sống.
 
 Memory không phải bản sao tự động của Journal, không phải bài phân tích và không phải một Insight. Nó là phiên bản cô đọng của một khoảnh khắc đã thực sự được sống.
