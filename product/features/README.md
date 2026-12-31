@@ -15,6 +15,7 @@ Feature index là danh sách capability theo trạng thái sản phẩm, không 
 | [Crucible](../ba/contexts/crucible/project/01-ba-overview.md) | Theo dõi vòng đời và kết quả từng chu kỳ dự án           | Có API và giao diện                                |
 | [Project · Deep Dive 07](../deep-dives/project/README.md)     | Tìm lại lý do đổi hướng và thành quả qua từng Cycle      | Đề xuất Cycle #6                                   |
 | [Project Work](../../docs/modules/project-work.md)            | Quản lý bảng công việc, lý do chờ và thứ tự backlog      | Đang nghiệm thu V1                                 |
+| [Work Item · Deep Dive 08](../deep-dives/work-item/README.md) | Tiếp tục việc dang dở và đọc lịch sử xuyên kỳ            | Đề xuất Cycle #6                                   |
 | Project Activity                                              | Xem hoạt động GitHub và WakaTime theo dự án              | Có mã tích hợp, cần xác minh với nguồn thật        |
 | [Chronicle](../ba/contexts/chronicle/01-ba-overview.md)       | Nhìn lại sáu nhóm dữ liệu theo tháng                     | Có API và giao diện                                |
 | [Garden](../../docs/modules/garden.md)                        | Phản chiếu thói quen và ký ức                            | Có API, mô phỏng và trang 3D                       |
