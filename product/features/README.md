@@ -13,6 +13,7 @@ Feature index là danh sách capability theo trạng thái sản phẩm, không 
 | Vitality                                                      | Kết nối sự chuyển hóa với cơ thể vật lý                  | Chưa thiết kế                                      |
 | Timeline và On This Day                                       | Xem lại nhật ký và ký ức                                 | Có API và giao diện                                |
 | [Crucible](../ba/contexts/crucible/project/01-ba-overview.md) | Theo dõi vòng đời và kết quả từng chu kỳ dự án           | Có API và giao diện                                |
+| [Project · Deep Dive 07](../deep-dives/project/README.md)     | Tìm lại lý do đổi hướng và thành quả qua từng Cycle      | Đề xuất Cycle #6                                   |
 | [Project Work](../../docs/modules/project-work.md)            | Quản lý bảng công việc, lý do chờ và thứ tự backlog      | Đang nghiệm thu V1                                 |
 | Project Activity                                              | Xem hoạt động GitHub và WakaTime theo dự án              | Có mã tích hợp, cần xác minh với nguồn thật        |
 | [Chronicle](../ba/contexts/chronicle/01-ba-overview.md)       | Nhìn lại sáu nhóm dữ liệu theo tháng                     | Có API và giao diện                                |
