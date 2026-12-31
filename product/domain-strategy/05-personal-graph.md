@@ -1,5 +1,7 @@
 # Personal Graph bắt đầu từ một liên kết
 
+[Deep Dive 13](../deep-dives/personal-graph/README.md) đối chiếu các quan hệ hiện có, cách tra cứu hai chiều và vòng đời của nguồn.
+
 **Đề xuất V6.0.1.** Người dùng viết một nhận xét độc lập và chỉ ra “dựa trên” một hoặc nhiều nguồn mình đọc được. Phiên bản đầu chỉ cho chọn Journal hoặc Memory. Liên kết ngược “được nhắc trong” là cách nhìn từ nguồn. Không lưu hai phát biểu riêng.
 
 ## Quy tắc
