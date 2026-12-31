@@ -20,6 +20,7 @@ Feature index là danh sách capability theo trạng thái sản phẩm, không 
 | [Work Item · Deep Dive 08](../deep-dives/work-item/README.md) | Tiếp tục việc dang dở và đọc lịch sử xuyên kỳ            | Đề xuất Cycle #6                                   |
 | Project Activity                                              | Xem hoạt động GitHub và WakaTime theo dự án              | Có mã tích hợp, cần xác minh với nguồn thật        |
 | [Chronicle](../ba/contexts/chronicle/01-ba-overview.md)       | Nhìn lại sáu nhóm dữ liệu theo tháng                     | Có API và giao diện                                |
+| [Chronicle · Deep Dive 11](../deep-dives/chronicle/README.md) | Tự kể lại một tuần, đối chiếu nguồn và bản tổng kết cũ   | Đề xuất Cycle #6                                   |
 | [Garden](../../docs/modules/garden.md)                        | Phản chiếu thói quen và ký ức                            | Có API, mô phỏng và trang 3D                       |
 | Insight và Experiment                                         | Từ nhận xét cá nhân đến thử nghiệm thay đổi              | Đề xuất trong [lộ trình](../roadmap.md)            |
 
