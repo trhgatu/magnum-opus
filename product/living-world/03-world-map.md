@@ -1,5 +1,7 @@
 # Bản đồ thế giới cá nhân
 
+[Deep Dive 14 · Garden & Living World](../deep-dives/garden-living-world/README.md) đối chiếu khu vườn hiện tại, hành trình đến một cây và điều kiện mở rộng thế giới.
+
 Bản đồ thể hiện quan hệ giữa các nơi. Vị trí địa lý và quy mô còn mở.
 
 ```text
