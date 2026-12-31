@@ -9,6 +9,7 @@ Feature index là danh sách capability theo trạng thái sản phẩm, không 
 | [Mood](mood.md)                                               | Ghi nhận trạng thái cảm xúc trong bối cảnh Journal       | Đã hoàn thành vertical slice v1                    |
 | [Memory](memory.md)                                           | Giữ lại những trải nghiệm có ý nghĩa theo dòng thời gian | Đã hoàn thành vertical slice v1                    |
 | [Forge](forge.md)                                             | Chuyển insight thành hành vi lặp lại và cấu trúc sống    | Habit, Check-in, Routine và Today đã hoàn thành V1 |
+| [Today · Deep Dive 09](../deep-dives/today/README.md)         | Chọn điều đáng làm hôm nay và trở lại sau gián đoạn      | Đề xuất Cycle #6                                   |
 | [Knowledge](../deep-dives/knowledge/README.md)                | Chuyển trải nghiệm và nguồn bên ngoài thành hiểu biết    | Đã phân tích nghiệp vụ, chưa triển khai            |
 | Vitality                                                      | Kết nối sự chuyển hóa với cơ thể vật lý                  | Chưa thiết kế                                      |
 | Timeline và On This Day                                       | Xem lại nhật ký và ký ức                                 | Có API và giao diện                                |
