@@ -1,5 +1,7 @@
 # Forge v1 — Habit, Routine & Today
 
+[Phân tích Routine](../deep-dives/routine/README.md) giải thích một dấu dùng chung, cách tính phiên và sự khác biệt giữa thứ tự dự kiến với hành vi đã ghi.
+
 [Phân tích Habit cho Cycle #6](../deep-dives/habit/README.md) đối chiếu BUILD, QUIT, thời gian hiệu lực, Routine và Garden với nhu cầu nhìn lại tuần.
 
 Xem [đề xuất Hôm nay trong Phase 1](../ba/contexts/daily-experience/01-ba-overview.md) để phân biệt các thay đổi đang phân tích với phạm vi V1 bên dưới.
