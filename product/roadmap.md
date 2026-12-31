@@ -9,7 +9,7 @@ Từ 27/12/2026 đến 07/02/2027. Mục tiêu là nhìn lại một tuần, lư
 - V5.9.0 mở đầu với [kiểm kê sản phẩm](baseline.md) và [danh mục màn hình, dữ liệu, API](baseline-inventory.md).
 - V5.9.1 đặt [tuyên ngôn Living World](living-world/00-manifesto.md) và [hướng đi dài hạn](living-world/10-evolution-roadmap.md).
 - V5.9.1.1 [phân tích nghiệp vụ](domain-strategy/00-overview.md) và chuyển [các giả định cần kiểm chứng](domain-strategy/08-priority-roadmap.md) sang V5.9.2.
-- V5.9.2 đánh giá [kiến trúc](living-world/05-world-architecture.md), [lịch sử](living-world/06-time-and-history.md) và [hiệu năng](living-world/09-performance-strategy.md). V5.9.3 nghiệm thu xuyên module. V5.9.4 kiểm tra tính nhất quán và [quyền kiểm soát dữ liệu](living-world/08-privacy-and-ownership.md).
+- V5.9.2 [review kiến trúc và nợ kỹ thuật](architecture-review/README.md) cho [Living World](living-world/05-world-architecture.md), [lịch sử](living-world/06-time-and-history.md) và [hiệu năng](living-world/09-performance-strategy.md). V5.9.3 nghiệm thu xuyên module. V5.9.4 kiểm tra tính nhất quán và [quyền kiểm soát dữ liệu](living-world/08-privacy-and-ownership.md).
 - V6.0.0–V6.0.1 triển khai Weekly Reflection và lưu nhận xét cá nhân. V6.0.2–V6.0.4 chuẩn bị chuyển camera, đi bộ và tương tác với cây.
 
 Các mục trên là phạm vi dự kiến. Giữ lại kết quả Phase 0 bên dưới để đối chiếu khi nghiệm thu.
