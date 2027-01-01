@@ -38,13 +38,17 @@ export class PrismaTimelineReader implements TimelineReader {
     const [journals, memories] = await Promise.all([
       journalIds.length
         ? this.prisma.journalEntry.findMany({
-            where: { id: { in: journalIds }, ownerId },
+            where: {
+              id: { in: journalIds },
+              ownerId,
+              state: { not: 'TRASHED' },
+            },
             select: { id: true, title: true },
           })
         : Promise.resolve([]),
       memoryIds.length
         ? this.prisma.memory.findMany({
-            where: { id: { in: memoryIds }, ownerId },
+            where: { id: { in: memoryIds }, ownerId, state: 'ACTIVE' },
             select: { id: true, title: true },
           })
         : Promise.resolve([]),
@@ -67,8 +71,7 @@ export class PrismaTimelineReader implements TimelineReader {
         entryType: row.entryType,
         sourceId: row.sourceId,
         occurredOn: row.occurredOn,
-        // Nguồn có thể đã bị xóa vĩnh viễn - Timeline không tự dọn theo vòng
-        // đời nguồn, nên phải phân biệt rõ "không có tiêu đề" và "đã xóa".
+        // Giữ mốc khi nguồn vào thùng rác hoặc đã xóa. Trang không tên vẫn mở được.
         title: sourceExists ? (titles.get(row.sourceId) ?? null) : null,
         sourceExists,
       };

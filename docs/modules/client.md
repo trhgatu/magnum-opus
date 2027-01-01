@@ -243,7 +243,7 @@ Không dùng `router.refresh()` làm conflict recovery chính vì Server Compone
 
 Timeline là feature đọc thuần túy, gọi `GET /reflection/timeline` qua `features/timeline/api/timeline.ts`. Không có `actions/` vì không có mutation nào ở client cho feature này.
 
-`app/(protected)/timeline/page.tsx` render danh sách một cột (không phải grid như Memory) vì Timeline là dòng sự kiện tuần tự, không phải collection để so sánh cạnh nhau. `TimelineEntryCard` rẽ nhánh theo `entryType` (`JOURNAL_SEALED` → link `/journal/:id`, `MEMORY_CREATED` → link `/memories/:id`) và tự vô hiệu hóa link khi `sourceExists === false` — nguồn có thể đã bị xóa vĩnh viễn sau khi được ghi vào Timeline, hiển thị nhầm một link chết còn tệ hơn hiển thị badge "Đã xóa".
+`app/(protected)/timeline/page.tsx` hiển thị một cột mốc theo thời gian. `TimelineEntryCard` chỉ mở Journal hoặc Memory khi `sourceExists` đúng và có `sourceId`. Mốc còn lại hiện “Không khả dụng”, không dùng lại tiêu đề hay liên kết cũ. Nguồn đọc được nhưng không có tên hiển thị “Chưa có tiêu đề”.
 
 `timeline/loading.tsx` không tái dùng `CollectionSkeleton` vì component đó có sẵn ô action button và search bar (khớp Memory/Journal) mà Timeline không có; skeleton riêng chỉ giữ `PageHeading` và các dải placeholder một cột, đúng tinh thần "khung xương khớp hình dạng nội dung thật" đã áp dụng cho Journal/Memory.
 

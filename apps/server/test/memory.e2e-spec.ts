@@ -135,7 +135,22 @@ describe('Memory (E2E)', () => {
     expect(defaultList.body.data).toHaveLength(1);
     expect(defaultList.body.data[0].id).toBe(memoryId);
 
+    const expectMarker = async (visible: boolean) => {
+      const { body } = await request(app.getHttpServer())
+        .get('/reflection/timeline?limit=1')
+        .set('Authorization', 'Bearer ' + ownerToken)
+        .expect(HttpStatus.OK);
+      expect(body.meta).toMatchObject({ totalItems: 1, itemCount: 1 });
+      expect(body.data[0]).toMatchObject({
+        id: timelineEntry?.id,
+        sourceExists: visible,
+        sourceId: visible ? memoryId : null,
+        title: visible ? 'The quiet station after rain' : null,
+      });
+    };
+
     const trashed = await lifecycle(memoryId, 'trash', 2);
+    await expectMarker(false);
     expect(trashed.body).toMatchObject({
       state: 'TRASHED',
       revision: 3,
@@ -160,6 +175,7 @@ describe('Memory (E2E)', () => {
       .expect(HttpStatus.NOT_FOUND);
 
     const restored = await lifecycle(memoryId, 'restore', 3);
+    await expectMarker(true);
     expect(restored.body).toMatchObject({
       state: 'ACTIVE',
       revision: 4,
@@ -181,6 +197,7 @@ describe('Memory (E2E)', () => {
       .query({ expectedRevision: 5 })
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(HttpStatus.NO_CONTENT);
+    await expectMarker(false);
 
     await request(app.getHttpServer())
       .get(`/memories/${memoryId}`)

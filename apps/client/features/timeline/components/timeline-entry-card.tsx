@@ -34,7 +34,10 @@ export function TimelineEntryCard({
 }) {
   const config = entryTypeConfig[entry.entryType];
   const Icon = config.icon;
-  const title = entry.title ?? "Nội dung đã bị xóa";
+  const available = entry.sourceExists && !!entry.sourceId;
+  const title = available
+    ? (entry.title ?? "Chưa có tiêu đề")
+    : "Nội dung không còn hiển thị";
 
   const content = (
     <div className="flex min-w-0 flex-1 items-start gap-4">
@@ -48,9 +51,7 @@ export function TimelineEntryCard({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{config.label}</Badge>
-          {!entry.sourceExists ? (
-            <Badge variant="destructive">Đã xóa</Badge>
-          ) : null}
+          {!available ? <Badge variant="outline">Không khả dụng</Badge> : null}
         </div>
 
         <h2 className="mt-3 line-clamp-2 font-display text-xl font-semibold tracking-tight text-balance">
@@ -64,7 +65,7 @@ export function TimelineEntryCard({
           {formatOccurredOn(entry.occurredOn)}
         </time>
       </div>
-      {entry.sourceExists ? (
+      {available ? (
         <ArrowUpRight
           className="mt-1 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
           aria-hidden="true"
@@ -85,7 +86,7 @@ export function TimelineEntryCard({
     </div>
   );
 
-  if (!entry.sourceExists) {
+  if (!available) {
     return (
       <div className="relative flex items-stretch">
         {marker}
