@@ -6,3 +6,5 @@ coverage
 pnpm-lock.yaml
 packages/database/prisma/migrations
 .pnpm-store
+
+.agent-runtime
