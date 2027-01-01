@@ -144,7 +144,20 @@ describe('GetMonthlyChronicleHandler', () => {
     expect(result.getValue().sections.journal).toEqual({ fresh: 'journal' });
   });
 
-  it('serves an existing snapshot without calling any reader', async () => {
+  it('preserves a closed month when live comparison fails', async () => {
+    snapshots.findForPeriod.mockResolvedValue(storedSnapshot(storedAll()));
+    readers[
+      CHRONICLE_MODULES.indexOf('journal')
+    ].getSummary.mockRejectedValueOnce(new Error('offline'));
+    const result = await handler.execute(
+      new GetMonthlyChronicleQuery('owner-id', 2026, 8),
+    );
+    expect(result.getValue().currentSealedJournalCount).toBeNull();
+    expect(result.getValue().sections.journal).toEqual({ stored: 'journal' });
+    expect(snapshots.replaceSection).not.toHaveBeenCalled();
+  });
+
+  it('serves an existing snapshot and reads only the live journal comparison', async () => {
     snapshots.findForPeriod.mockResolvedValue(storedSnapshot(storedAll()));
 
     const result = await handler.execute(
@@ -156,6 +169,10 @@ describe('GetMonthlyChronicleHandler', () => {
       new Date('2026-09-01T02:00:00.000Z'),
     );
     for (const reader of readers) {
+      if (reader.module === 'journal') {
+        expect(reader.getSummary).toHaveBeenCalledTimes(1);
+        continue;
+      }
       expect(reader.getSummary).not.toHaveBeenCalled();
     }
     expect(snapshots.createOrGet).not.toHaveBeenCalled();
@@ -246,7 +263,7 @@ describe('GetMonthlyChronicleHandler', () => {
     expect(snapshots.replaceSection).not.toHaveBeenCalled();
     expect(
       readers[CHRONICLE_MODULES.indexOf('journal')].getSummary,
-    ).not.toHaveBeenCalled();
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('prefers the upgrade hook over recomputing for a history-only reader', async () => {

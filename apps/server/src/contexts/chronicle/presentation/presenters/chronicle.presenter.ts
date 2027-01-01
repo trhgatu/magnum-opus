@@ -11,6 +11,7 @@ export class ChroniclePresenter {
 
     return {
       year: chronicle.year,
+      currentSealedJournalCount: chronicle.currentSealedJournalCount,
       month: chronicle.month,
       computedAt: chronicle.computedAt.toISOString(),
       habit,

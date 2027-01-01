@@ -303,3 +303,7 @@ Journal cần aggregate vì có state transition phức tạp. Dashboard chỉ �
 8. Wire module bằng provider token.
 9. Thêm E2E chứng minh auth, ownership, happy path và conflict.
 10. Chạy architecture test, typecheck, lint, migration drift và docs verification.
+
+### Chronicle journal comparison
+
+For closed months, `journal.entryCount` stays frozen. The optional `currentSealedJournalCount` counts currently sealed entries by creation date in the original snapshot time zone. A failed comparison returns null. Live months omit this field.

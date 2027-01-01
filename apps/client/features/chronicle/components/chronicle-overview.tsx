@@ -183,7 +183,23 @@ export function ChronicleOverview({
 
       <ChronicleGroup eyebrow="Phản chiếu" title="Ghi lại">
         <ChronicleCard icon={BookOpenText} title="Nhật ký">
-          <BigNumber value={String(journal.entryCount)} unit="bài đã viết" />
+          <BigNumber
+            value={String(journal.entryCount)}
+            unit={
+              chronicle.currentSealedJournalCount === undefined
+                ? "bài đã viết"
+                : "bài đã niêm phong lúc chốt tháng"
+            }
+          />
+          {chronicle.currentSealedJournalCount !== undefined && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {chronicle.currentSealedJournalCount === null
+                ? "Chưa thể đối chiếu số bài hiện tại."
+                : "Hiện có " +
+                  chronicle.currentSealedJournalCount +
+                  " bài đang niêm phong, tính theo ngày tạo."}
+            </p>
+          )}
         </ChronicleCard>
 
         <ChronicleCard icon={Gem} title="Ký ức">
