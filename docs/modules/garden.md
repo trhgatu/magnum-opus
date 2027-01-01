@@ -128,6 +128,8 @@ Ngày của sẹo là ngày theo múi giờ tài khoản lúc tái phạm (BR-GD
 
 **Nghỉ và Thùng rác** (đã có, G1d-1):
 
+Khi đọc vườn ở bất kỳ ngày nào, server đối chiếu theo lô với Habit hiện tại của chủ vườn. Chỉ Habit `ACTIVE` hoặc `ARCHIVED` mới được xét tiếp theo lịch sử `HIDDEN` và `SHOWN`. Vì vậy cây trong Thùng rác hoặc đã mất nguồn biến mất cả khi xem lại quá khứ, kể cả lúc outbox chưa xử lý xong. Sau khi khôi phục, người dùng xem lại được cây trước ngày ẩn. Những ngày cây bị ẩn vẫn tuân theo sổ lịch sử.
+
 ```
 Archive / Restore Habit → forge.habit.lifecycle-transitioned.v1 cùng transaction với update
 → RecordHabitLifecycleHandler (Garden) → ARCHIVED thành RESTED, RESTORED thành RESUMED, vào ngày hiệu lực
