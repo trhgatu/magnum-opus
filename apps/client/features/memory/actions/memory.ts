@@ -60,6 +60,7 @@ const validLifecycleAction = (value: unknown): value is MemoryLifecycleAction =>
   value === "trash" || value === "restore";
 
 const revalidateMemory = (id: string) => {
+  revalidatePath("/timeline");
   revalidatePath("/memories");
   revalidatePath(`/memories/${id}`);
 };
@@ -137,6 +138,7 @@ export async function createMemory(
     });
 
     revalidatePath("/memories");
+    revalidatePath("/timeline");
 
     return {
       status: "success",
@@ -270,5 +272,6 @@ export async function deleteMemoryPermanently(
   }
 
   revalidatePath("/memories");
+  revalidatePath("/timeline");
   redirect("/memories?state=TRASHED");
 }

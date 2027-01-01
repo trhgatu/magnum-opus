@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { TimelineEntryCard } from "./timeline-entry-card";
+import { TimelineEntries } from "./timeline-entries";
 
 afterEach(cleanup);
 
@@ -16,6 +17,23 @@ const entry = {
   sourceId: "journal",
   sourceExists: true,
 };
+
+it("labels undated memories even when they start a new page", () => {
+  const undated = {
+    ...entry,
+    id: "unknown",
+    entryType: "MEMORY_CREATED" as const,
+    memoryDate: { value: null, precision: "UNKNOWN" as const },
+  };
+  const { rerender } = render(<TimelineEntries entries={[entry, undated]} />);
+  const heading = () =>
+    screen.getByRole("heading", { name: "Ký ức chưa rõ thời gian" });
+  expect(heading()).toBeVisible();
+  rerender(<TimelineEntries entries={[undated]} />);
+  expect(heading()).toBeVisible();
+  rerender(<TimelineEntries entries={[entry]} />);
+  expect(screen.queryByText("Ký ức chưa rõ thời gian")).toBeNull();
+});
 
 it("keeps an untitled journal accessible", () => {
   render(<TimelineEntryCard entry={entry} />);
