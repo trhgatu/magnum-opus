@@ -9,3 +9,7 @@ Use Node and pnpm with authenticated Gemini and GitHub Copilot CLIs on PATH. Win
 5. Codex checks claims against the full code, runs relevant tests, lint and type checks, integrates reviewed edits and records decisions, remaining risks and CI status in the draft PR. Hand off the PR and SHA for human review.
 
 The runner passes role prompts explicitly in temporary directories, filters environment variables, requests no Copilot tools and denies Gemini tools by policy. Local CLI configuration and user credentials remain accessible to CLI processes. This is not an OS sandbox. For autonomous edits use separate restricted environments with scoped credentials first. No background service or automatic merge is enabled.
+
+## Optional Claude Code review
+
+Run `claude auth login` once and check `claude auth status`. Use `pnpm agents:status --with-claude` to check all three CLI versions. Put `--with-claude` before the commit in review, research or verify, e.g. `pnpm agents:review --with-claude 13bf995 apps/server`. This also sends the inspected diff to Anthropic for architecture and concurrency review. Claude runs with built-in tools disabled and session persistence off. Without this flag only Gemini and Copilot receive the diff.
