@@ -39,6 +39,8 @@ function isEmptyMonth(chronicle: ChronicleResponse): boolean {
     routine.completionRate === 0 &&
     project.activeCount + project.completedCount + project.stoppedCount === 0 &&
     journal.entryCount === 0 &&
+    (chronicle.currentSealedJournalCount === undefined ||
+      chronicle.currentSealedJournalCount === 0) &&
     mood.dominantMood === null &&
     memory.memoryCount === 0
   );

@@ -70,6 +70,21 @@ describe("ChronicleOverview", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the snapshot separate from the current sealed count", () => {
+    render(
+      <ChronicleOverview
+        chronicle={chronicle({
+          journal: { entryCount: 0 },
+          currentSealedJournalCount: 1,
+        })}
+      />,
+    );
+    expect(
+      screen.getByText("bài đã niêm phong lúc chốt tháng").previousSibling,
+    ).toHaveTextContent("0");
+    expect(screen.getByText(/Hiện có 1 bài/)).toBeInTheDocument();
+  });
+
   it("shows project, journal, memory counts and the dominant mood", () => {
     render(<ChronicleOverview chronicle={chronicle()} />);
 

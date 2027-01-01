@@ -119,6 +119,13 @@ export class GetMonthlyChronicleHandler implements IQueryHandler<
       year,
       month,
       computedAt: snapshot.computedAt,
+      currentSealedJournalCount: await this.readers
+        .get('journal')
+        .getSummary(ownerId, frozenPeriod)
+        .then(
+          (data) => data.entryCount,
+          () => null,
+        ),
       sections: toSectionData(sections),
     });
   }

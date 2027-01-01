@@ -219,7 +219,36 @@ describe('Chronicle (E2E)', () => {
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(HttpStatus.OK);
 
-    expect(second.body).toEqual(first.body);
+    expect(first.body.currentSealedJournalCount).toBe(4);
+    expect(second.body).toEqual({
+      ...first.body,
+      currentSealedJournalCount: 3,
+    });
+  });
+
+  it('compares late sealing by creation date without rewriting the snapshot', async () => {
+    const owner = await createOwner('late-seal');
+    const id = await createJournalEntry(owner.id, '2026-08-10T12:00:00.000Z', {
+      state: JournalEntryState.DRAFT,
+    });
+    const read = () =>
+      request(app.getHttpServer())
+        .get('/chronicle/2026/8')
+        .set('Authorization', 'Bearer ' + owner.token)
+        .expect(HttpStatus.OK);
+    const first = await read();
+    expect(first.body).toMatchObject({
+      journal: { entryCount: 0 },
+      currentSealedJournalCount: 0,
+    });
+    await prisma.journalEntry.update({
+      where: { id },
+      data: { state: JournalEntryState.SEALED },
+    });
+    expect((await read()).body).toEqual({
+      ...first.body,
+      currentSealedJournalCount: 1,
+    });
   });
 
   it('rebuilds habit and routine numbers of a closed month from Forge history', async () => {

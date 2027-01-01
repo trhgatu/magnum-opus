@@ -13,6 +13,7 @@ export class GetMonthlyChronicleQuery implements IQuery {
 export interface MonthlyChronicleReadModel {
   year: number;
   month: number;
+  currentSealedJournalCount?: number | null;
   computedAt: Date;
   sections: ChronicleSectionDataByModule;
 }

@@ -42,6 +42,7 @@ export interface ChronicleMemorySection {
 export interface ChronicleResponse {
   year: number;
   month: number;
+  currentSealedJournalCount?: number | null;
   computedAt: string;
   habit: ChronicleHabitSection;
   routine: ChronicleRoutineSection;
