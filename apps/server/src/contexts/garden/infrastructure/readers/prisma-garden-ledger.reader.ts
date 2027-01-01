@@ -52,8 +52,22 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
       },
     });
 
+    if (!subjects.length) return [];
+
+    // Historical visibility cannot grant access while the outbox catches up.
+    const habits = await this.prisma.habit.findMany({
+      where: {
+        ownerId,
+        id: { in: subjects.map((subject) => subject.subjectId) },
+        state: { in: ['ACTIVE', 'ARCHIVED'] },
+      },
+      select: { id: true },
+    });
+    const readable = new Set(habits.map((habit) => habit.id));
+
     return subjects.flatMap(
       ({ plantedOn, entries, bedId, bedName, hiddenAt, name, ...subject }) => {
+        if (!readable.has(subject.subjectId)) return [];
         const mappedEntries = entries.map((entry) => ({
           kind: entry.kind,
           occurredOn: calendarDayOf(entry.occurredOn),

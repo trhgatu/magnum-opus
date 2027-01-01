@@ -655,6 +655,43 @@ describe('Garden ledger (E2E)', () => {
     );
   });
 
+  it('keeps past trees private until the source Habit is restored', async () => {
+    const habitId = await createPlantedBuildHabit('Private reading');
+    const subject = (await subjectOf(habitId))!;
+    const at = '2018-01-01';
+    await prisma.gardenSubject.update({
+      where: { id: subject.id },
+      data: { plantedOn: calendarDayToDate(at) },
+    });
+    const replay = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/garden')
+        .query({ at })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(HttpStatus.OK);
+      return response.body as GardenResponse;
+    };
+    const original = (await replay()).trees.find(
+      (tree) => tree.subjectId === habitId,
+    );
+    expect(original?.name).toBe('Private reading');
+    await patchHabit(habitId, 'trash', 1);
+    await eventually(
+      () => subjectOf(habitId),
+      (row) => row?.hiddenAt != null,
+    );
+    const hidden = JSON.stringify(await replay());
+    expect(hidden).not.toContain(habitId);
+    expect(hidden).not.toContain(subject.id);
+    expect(hidden).not.toContain('Private reading');
+    await patchHabit(habitId, 'untrash', 2);
+    await eventually(
+      () => subjectOf(habitId),
+      (row) => row?.hiddenAt === null,
+    );
+    expect((await replay()).trees).toContainEqual(original);
+  });
+
   it('replays five years without leaking later renames or care into past weeks', async () => {
     const habitId = await createPlantedBuildHabit('Reading');
     const subject = (await subjectOf(habitId))!;

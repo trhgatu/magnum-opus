@@ -2,10 +2,12 @@ import { PrismaGardenLedgerReader } from './prisma-garden-ledger.reader';
 
 describe('PrismaGardenLedgerReader', () => {
   const gardenSubject = { findMany: jest.fn() };
+  const habit = { findMany: jest.fn() };
   const gardenEntry = { findFirst: jest.fn(), groupBy: jest.fn() };
   const gardenLantern = { findMany: jest.fn() };
   const reader = new PrismaGardenLedgerReader({
     gardenSubject,
+    habit,
     gardenEntry,
     gardenLantern,
   } as never);
@@ -108,7 +110,29 @@ describe('PrismaGardenLedgerReader', () => {
     ).resolves.toBeNull();
   });
 
+  it('denies stale trees even before the hide or delete event arrives', async () => {
+    const plantedOn = new Date('2026-11-01');
+    gardenSubject.findMany.mockResolvedValue([
+      { subjectId: 'trashed', plantedOn, hiddenAt: null, entries: [] },
+      { subjectId: 'deleted', plantedOn, hiddenAt: null, entries: [] },
+      { subjectId: 'foreign', plantedOn, hiddenAt: null, entries: [] },
+    ]);
+    habit.findMany.mockResolvedValue([]);
+    await expect(
+      reader.visibleSubjectsOf('owner-id', '2026-11-16'),
+    ).resolves.toEqual([]);
+    expect(habit.findMany).toHaveBeenCalledWith({
+      where: {
+        ownerId: 'owner-id',
+        id: { in: ['trashed', 'deleted', 'foreign'] },
+        state: { in: ['ACTIVE', 'ARCHIVED'] },
+      },
+      select: { id: true },
+    });
+  });
+
   it("reads the owner's visible trees with their ledger in recorded order", async () => {
+    habit.findMany.mockResolvedValue([{ id: 'habit-id' }]);
     gardenSubject.findMany.mockResolvedValue([
       {
         id: 'subject-id',
