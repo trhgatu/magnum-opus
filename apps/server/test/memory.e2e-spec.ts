@@ -77,6 +77,14 @@ describe('Memory (E2E)', () => {
       }),
     );
     expect(timelineEntry).not.toBeNull();
+    const timeline = await request(app.getHttpServer())
+      .get('/reflection/timeline')
+      .set('Authorization', 'Bearer ' + ownerToken)
+      .expect(HttpStatus.OK);
+    expect(timeline.body.data[0].memoryDate).toEqual({
+      value: '2024-08-01',
+      precision: 'MONTH',
+    });
 
     await request(app.getHttpServer())
       .get(`/memories/${memoryId}`)
@@ -146,6 +154,7 @@ describe('Memory (E2E)', () => {
         sourceExists: visible,
         sourceId: visible ? memoryId : null,
         title: visible ? 'The quiet station after rain' : null,
+        memoryDate: visible ? { value: '2024-08-16', precision: 'DAY' } : null,
       });
     };
 

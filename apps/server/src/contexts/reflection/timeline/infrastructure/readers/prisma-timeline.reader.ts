@@ -49,7 +49,12 @@ export class PrismaTimelineReader implements TimelineReader {
       memoryIds.length
         ? this.prisma.memory.findMany({
             where: { id: { in: memoryIds }, ownerId, state: 'ACTIVE' },
-            select: { id: true, title: true },
+            select: {
+              id: true,
+              title: true,
+              occurredOn: true,
+              occurredOnPrecision: true,
+            },
           })
         : Promise.resolve([]),
     ]);
@@ -57,22 +62,24 @@ export class PrismaTimelineReader implements TimelineReader {
     const journalTitles = new Map(
       journals.map((j): [string, string | null] => [j.id, j.title]),
     );
-    const memoryTitles = new Map(
-      memories.map((m): [string, string] => [m.id, m.title]),
-    );
+    const memoryById = new Map(memories.map((m) => [m.id, m] as const));
 
     const entries = rows.map((row) => {
-      const titles =
-        row.entryType === 'JOURNAL_SEALED' ? journalTitles : memoryTitles;
-      const sourceExists = titles.has(row.sourceId);
+      const journal = row.entryType === 'JOURNAL_SEALED';
+      const memory = journal ? undefined : memoryById.get(row.sourceId);
+      const sourceExists = journal ? journalTitles.has(row.sourceId) : !!memory;
 
       return {
         id: row.id,
         entryType: row.entryType,
         sourceId: row.sourceId,
         occurredOn: row.occurredOn,
+        memoryDate: memory
+          ? { value: memory.occurredOn, precision: memory.occurredOnPrecision }
+          : null,
         // Giữ mốc khi nguồn vào thùng rác hoặc đã xóa. Trang không tên vẫn mở được.
-        title: sourceExists ? (titles.get(row.sourceId) ?? null) : null,
+        title:
+          (journal ? journalTitles.get(row.sourceId) : memory?.title) ?? null,
         sourceExists,
       };
     });

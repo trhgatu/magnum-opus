@@ -63,7 +63,14 @@ describe('PrismaTimelineReader', () => {
     journalEntry.findMany.mockResolvedValue([
       { id: 'journal-1', title: 'A sealed entry' },
     ]);
-    memory.findMany.mockResolvedValue([{ id: 'memory-1', title: 'A memory' }]);
+    memory.findMany.mockResolvedValue([
+      {
+        id: 'memory-1',
+        title: 'A memory',
+        occurredOn: null,
+        occurredOnPrecision: 'UNKNOWN',
+      },
+    ]);
 
     const result = await reader.findAllForOwner('owner-1', {
       skip: 0,
@@ -80,7 +87,12 @@ describe('PrismaTimelineReader', () => {
     });
     expect(memory.findMany).toHaveBeenCalledWith({
       where: { id: { in: ['memory-1'] }, ownerId: 'owner-1', state: 'ACTIVE' },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        occurredOn: true,
+        occurredOnPrecision: true,
+      },
     });
     expect(result.total).toBe(2);
     expect(result.entries).toEqual([
@@ -90,6 +102,7 @@ describe('PrismaTimelineReader', () => {
         sourceId: 'journal-1',
         occurredOn: occurredOnA,
         title: 'A sealed entry',
+        memoryDate: null,
         sourceExists: true,
       },
       {
@@ -98,6 +111,7 @@ describe('PrismaTimelineReader', () => {
         sourceId: 'memory-1',
         occurredOn: occurredOnB,
         title: 'A memory',
+        memoryDate: { value: null, precision: 'UNKNOWN' },
         sourceExists: true,
       },
     ]);

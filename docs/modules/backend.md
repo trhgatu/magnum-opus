@@ -209,6 +209,8 @@ Vòng closeout v1 áp dụng cùng nguyên tắc phòng thủ cho Journal và Mo
 
 Timeline là read model nội bộ ghi lại các mốc quan trọng của Journal/Memory theo thời gian, phục vụ `GET /reflection/timeline` (phân trang, owner-scoped).
 
+Với Memory đọc được, `memoryDate` chứa ngày lịch `value` và độ chính xác `precision` lấy từ nguồn hiện tại. Client chỉ hiển thị phần đã biết. `UNKNOWN` có giá trị null và hiện “Không rõ thời gian”. Với Journal hoặc nguồn không đọc được, cả trường `memoryDate` là null. `occurredOn` của mốc vẫn dùng để phân trang và hiển thị thời điểm niêm phong Journal. Với Memory, thứ tự này có thể chưa khớp với ngày vừa sửa.
+
 `JournalEntry.seal()` phát `JournalEntrySealedEvent`; `Memory.create()` phát `MemoryCreatedEvent`. Cả hai đi qua đúng luồng Outbox có sẵn (xem chương 06): domain event được ghi vào `outboxEvent` **trong cùng transaction** với việc sửa aggregate, `OutboxPublisherService` claim atomic rồi gọi `OutboxEventRouter.dispatch()`. Router route 2 event này tới `TimelineWriter` (`contexts/reflection/timeline`), ghi 1 dòng vào `reflection_timeline_entries`.
 
 `Mood` không phát event nào — nó là ngữ cảnh gắn theo Journal entry, không phải một khoảnh khắc độc lập trên dòng thời gian. Comment giải thích điều này nằm ngay tại `mood.aggregate.ts`.
