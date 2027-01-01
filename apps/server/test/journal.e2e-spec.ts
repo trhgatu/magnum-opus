@@ -169,7 +169,22 @@ describe('Journal (E2E)', () => {
       revision: 4,
     });
 
+    const expectMarker = async (visible: boolean) => {
+      const { body } = await request(app.getHttpServer())
+        .get('/reflection/timeline?limit=1')
+        .set('Authorization', 'Bearer ' + ownerToken)
+        .expect(HttpStatus.OK);
+      expect(body.meta).toMatchObject({ totalItems: 1, itemCount: 1 });
+      expect(body.data[0]).toMatchObject({
+        id: timelineEntry?.id,
+        sourceExists: visible,
+        sourceId: visible ? entryId : null,
+        title: visible ? 'Updated thought' : null,
+      });
+    };
+
     const trashed = await lifecycle(entryId, 'trash', 4);
+    await expectMarker(false);
     expect(trashed.body).toMatchObject({
       state: 'TRASHED',
       stateBeforeTrash: 'DRAFT',
@@ -195,6 +210,7 @@ describe('Journal (E2E)', () => {
       .expect(HttpStatus.NOT_FOUND);
 
     const restored = await lifecycle(entryId, 'restore', 5);
+    await expectMarker(true);
     expect(restored.body).toMatchObject({
       state: 'DRAFT',
       stateBeforeTrash: null,
@@ -217,6 +233,7 @@ describe('Journal (E2E)', () => {
       .query({ expectedRevision: 7 })
       .set('Authorization', 'Bearer ' + ownerToken)
       .expect(HttpStatus.NO_CONTENT);
+    await expectMarker(false);
 
     await request(app.getHttpServer())
       .get('/journal/entries/' + entryId)

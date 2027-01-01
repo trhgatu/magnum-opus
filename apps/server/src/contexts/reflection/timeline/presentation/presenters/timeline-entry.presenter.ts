@@ -7,9 +7,9 @@ export class TimelineEntryPresenter {
     return {
       id: entry.id,
       entryType: entry.entryType,
-      sourceId: entry.sourceId,
+      sourceId: entry.sourceExists ? entry.sourceId : null,
       occurredOn: entry.occurredOn.toISOString(),
-      title: entry.title,
+      title: entry.sourceExists ? entry.title : null,
       sourceExists: entry.sourceExists,
     };
   }

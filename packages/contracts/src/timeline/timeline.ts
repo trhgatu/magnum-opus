@@ -7,7 +7,8 @@ export type TimelineEntryType = (typeof TIMELINE_ENTRY_TYPES)[number];
 export interface TimelineEntryResponse {
   id: string;
   entryType: TimelineEntryType;
-  sourceId: string;
+  /** Unavailable sources keep their event marker but expose no source metadata. */
+  sourceId: string | null;
   occurredOn: string;
   title: string | null;
   sourceExists: boolean;
