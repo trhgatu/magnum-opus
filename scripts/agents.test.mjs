@@ -41,6 +41,15 @@ test('preview only exports scoped tracked changes and rejects unsafe inputs', (t
       encoding: 'utf8',
     });
   const result = run('preview', 'HEAD', 'safe.txt');
+  assert.match(result.stdout, /claude \d+ aggregate/);
+  assert.match(
+    run('preview', '--agents=copilot', 'HEAD', 'safe.txt').stdout,
+    /copilot \d+ aggregate/,
+  );
+  assert.equal(
+    run('preview', '--agents=claude,claude', 'HEAD', 'safe.txt').status,
+    1,
+  );
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /safe.txt/);
   assert.doesNotMatch(result.stdout, /other.txt|\.env/);
