@@ -16,15 +16,16 @@ const runtime = join(root, '.agent-runtime');
 const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const [mode, ...argv] = process.argv.slice(2);
-const providers = ['claude', 'copilot', 'gemini'];
+const defaults = ['claude', 'copilot'];
+const providers = [...defaults, 'gemini'];
 const option = argv[0];
 const names =
   option === '--with-claude'
-    ? providers
+    ? defaults
     : option?.startsWith('--agents=')
       ? option.slice(9).split(',')
       : mode === 'status'
-        ? providers
+        ? defaults
         : ['claude'];
 if (option === '--with-claude' || option?.startsWith('--agents=')) argv.shift();
 if (

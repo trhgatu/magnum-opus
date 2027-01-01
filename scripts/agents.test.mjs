@@ -50,6 +50,14 @@ test('preview only exports scoped tracked changes and rejects unsafe inputs', (t
     run('preview', '--agents=claude,claude', 'HEAD', 'safe.txt').status,
     1,
   );
+  assert.match(
+    run('preview', '--with-claude', 'HEAD', 'safe.txt').stdout,
+    /claude,copilot \d+ aggregate/,
+  );
+  assert.match(
+    run('preview', '--agents=gemini', 'HEAD', 'safe.txt').stdout,
+    /gemini \d+ aggregate/,
+  );
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /safe.txt/);
   assert.doesNotMatch(result.stdout, /other.txt|\.env/);
