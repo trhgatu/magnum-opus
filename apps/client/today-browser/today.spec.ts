@@ -300,6 +300,30 @@ scenario(
 );
 
 scenario(
+  "moves to the new day on return without losing an open capture",
+  async ({ page, api }) => {
+    await openToday(page);
+    await expect(ring(page)).toBeVisible();
+    const label = page.locator("header p").filter({ hasText: /tháng/ });
+    const before = await label.innerText();
+    await page.getByRole("button", { name: "Ghi nhanh" }).click();
+    const input = page.getByLabel("Nội dung ghi nhanh");
+    await input.fill("Viết qua nửa đêm");
+    api.timeZone =
+      dateIn("Pacific/Kiritimati") === dateIn("UTC")
+        ? "Pacific/Pago_Pago"
+        : "Pacific/Kiritimati";
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await expect(label).not.toHaveText(before, { ignoreCase: true });
+    await expect(input).toHaveValue("Viết qua nửa đêm");
+    expect(api.captures).toHaveLength(0);
+    expect(api.writes).toEqual([]);
+  },
+);
+
+scenario(
   "retries a lost quick capture with the same key and rotates it for new notes",
   async ({ page, api }) => {
     await openToday(page);
@@ -309,7 +333,7 @@ scenario(
     const submit = async () => {
       await trigger.click();
       await input.fill(content);
-      await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+      await page.getByRole("button", { name: "Lưu bản nháp" }).dblclick();
     };
     api.dropResponse = true;
     await submit();
