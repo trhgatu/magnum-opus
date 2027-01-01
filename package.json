@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "agents:status": "node scripts/agents.mjs status",
+    "agents:preview": "node scripts/agents.mjs preview",
+    "agents:review": "node scripts/agents.mjs review",
+    "agents:research": "node scripts/agents.mjs research",
+    "agents:verify": "node scripts/agents.mjs verify",
+    "agents:report": "node scripts/agents.mjs report",
     "bootstrap": "node scripts/bootstrap.mjs",
     "prebuild": "pnpm db:generate",
     "predev": "pnpm db:generate",
