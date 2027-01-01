@@ -6,6 +6,7 @@ describe('TimelineEntryPresenter', () => {
     entryType: 'MEMORY_CREATED' as const,
     occurredOn: new Date('2026-12-31T00:00:00Z'),
     sourceId: 'private',
+    memoryDate: { value: new Date('2024-08-01'), precision: 'MONTH' as const },
     title: 'Private title',
     sourceExists: true,
   };
@@ -18,6 +19,7 @@ describe('TimelineEntryPresenter', () => {
       entryType: entry.entryType,
       occurredOn: entry.occurredOn.toISOString(),
       sourceExists: false,
+      memoryDate: null,
       sourceId: null,
       title: null,
     });
@@ -33,6 +35,7 @@ describe('TimelineEntryPresenter', () => {
     ).toMatchObject({
       sourceExists: true,
       sourceId: entry.sourceId,
+      memoryDate: null,
       title: null,
     });
   });

@@ -1,4 +1,4 @@
-import type { TimelineEntryType } from '@repo/contracts';
+import type { TimelineEntryType, MemoryDatePrecision } from '@repo/contracts';
 
 export const TIMELINE_READER = Symbol('TIMELINE_READER');
 
@@ -7,6 +7,7 @@ export interface TimelineEntryRecord {
   entryType: TimelineEntryType;
   sourceId: string;
   occurredOn: Date;
+  memoryDate: { value: Date | null; precision: MemoryDatePrecision } | null;
   title: string | null;
   sourceExists: boolean;
 }

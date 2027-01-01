@@ -3,6 +3,7 @@ import { ArrowUpRight, BookOpenText, Gem } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
+import { formatMemoryOccurredOn } from "@/features/memory/lib/memory-date";
 
 const entryTypeConfig = {
   JOURNAL_SEALED: {
@@ -35,6 +36,7 @@ export function TimelineEntryCard({
   const config = entryTypeConfig[entry.entryType];
   const Icon = config.icon;
   const available = entry.sourceExists && !!entry.sourceId;
+  const date = available ? entry.memoryDate : null;
   const title = available
     ? (entry.title ?? "Chưa có tiêu đề")
     : "Nội dung không còn hiển thị";
@@ -58,12 +60,23 @@ export function TimelineEntryCard({
           {title}
         </h2>
 
-        <time
-          dateTime={entry.occurredOn}
-          className="mt-1 block font-mono text-xs text-muted-foreground"
-        >
-          {formatOccurredOn(entry.occurredOn)}
-        </time>
+        {entry.entryType === "MEMORY_CREATED" ? (
+          available ? (
+            <span className="mt-1 block font-mono text-xs text-muted-foreground">
+              {formatMemoryOccurredOn(
+                date?.value ?? null,
+                date?.precision ?? "UNKNOWN",
+              )}
+            </span>
+          ) : null
+        ) : (
+          <time
+            dateTime={entry.occurredOn}
+            className="mt-1 block font-mono text-xs text-muted-foreground"
+          >
+            {formatOccurredOn(entry.occurredOn)}
+          </time>
+        )}
       </div>
       {available ? (
         <ArrowUpRight
