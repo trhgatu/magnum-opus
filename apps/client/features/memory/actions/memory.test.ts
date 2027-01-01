@@ -189,6 +189,7 @@ describe("Memory Server Actions", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/memories");
 
     expect(revalidatePath).toHaveBeenCalledWith(`/memories/${memory.id}`);
+    expect(revalidatePath).toHaveBeenCalledWith("/timeline");
   });
 
   it("rejects an invalid update before contacting the API", async () => {

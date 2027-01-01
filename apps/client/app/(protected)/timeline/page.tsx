@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { EmptyState } from "@/components/system/empty-state";
 import { PageHeading } from "@/components/system/page-heading";
 import { getTimelineEntries } from "@/features/timeline/api/timeline";
-import { TimelineEntryCard } from "@/features/timeline/components/timeline-entry-card";
+import { TimelineEntries } from "@/features/timeline/components/timeline-entries";
 import { TimelineListSkeleton } from "@/features/timeline/components/timeline-skeleton";
 import { TimelinePagination } from "@/features/timeline/components/timeline-pagination";
 import { parseTimelineLocation } from "@/features/timeline/lib/timeline-url";
@@ -60,16 +60,7 @@ async function TimelineList({
             <span className="h-px flex-1 bg-border" aria-hidden="true" />
           </div>
 
-          <div className="relative flex flex-col gap-4">
-            {result.data.map((entry, index) => (
-              <TimelineEntryCard
-                key={entry.id}
-                entry={entry}
-                index={index}
-                isLast={index === result.data.length - 1}
-              />
-            ))}
-          </div>
+          <TimelineEntries entries={result.data} />
         </div>
       ) : (
         <EmptyState

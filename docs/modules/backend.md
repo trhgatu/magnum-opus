@@ -209,7 +209,7 @@ Vòng closeout v1 áp dụng cùng nguyên tắc phòng thủ cho Journal và Mo
 
 Timeline là read model nội bộ ghi lại các mốc quan trọng của Journal/Memory theo thời gian, phục vụ `GET /reflection/timeline` (phân trang, owner-scoped).
 
-Với Memory đọc được, `memoryDate` chứa ngày lịch `value` và độ chính xác `precision` lấy từ nguồn hiện tại. Client chỉ hiển thị phần đã biết. `UNKNOWN` có giá trị null và hiện “Không rõ thời gian”. Với Journal hoặc nguồn không đọc được, cả trường `memoryDate` là null. `occurredOn` của mốc vẫn dùng để phân trang và hiển thị thời điểm niêm phong Journal. Với Memory, thứ tự này có thể chưa khớp với ngày vừa sửa.
+Với Memory đọc được, `memoryDate` chứa ngày lịch `value` và độ chính xác `precision` lấy từ nguồn hiện tại. Client chỉ hiển thị phần đã biết. `UNKNOWN` có giá trị null và hiện “Không rõ thời gian”. Với Journal hoặc nguồn không đọc được, cả trường `memoryDate` là null. Mốc Journal dùng thời điểm niêm phong. Memory còn quyền đọc dùng ngày lịch hiện tại để sắp xếp. Nhóm chưa rõ thời gian nằm cuối danh sách.
 
 `JournalEntry.seal()` phát `JournalEntrySealedEvent`; `Memory.create()` phát `MemoryCreatedEvent`. Cả hai đi qua đúng luồng Outbox có sẵn (xem chương 06): domain event được ghi vào `outboxEvent` **trong cùng transaction** với việc sửa aggregate, `OutboxPublisherService` claim atomic rồi gọi `OutboxEventRouter.dispatch()`. Router route 2 event này tới `TimelineWriter` (`contexts/reflection/timeline`), ghi 1 dòng vào `reflection_timeline_entries`.
 
@@ -220,7 +220,7 @@ Hai điểm kỹ thuật đáng nhớ khi mở rộng pattern này cho aggregate
 1. Repository chỉ được ghi outbox event khi thao tác ghi aggregate **thực sự thành công** — `PrismaJournalEntryRepository.update()` kiểm `result.count === 1` (tránh trường hợp thua optimistic-lock race nhưng vẫn để lại dấu vết trên Timeline).
 2. `@@unique([entryType, sourceId])` trên `ReflectionTimelineEntry` là lớp idempotency thứ hai, phòng khi Outbox Publisher retry cùng event — `PrismaTimelineWriter` bắt `P2002` và coi như đã ghi, không throw.
 
-**Read side.** `PrismaTimelineReader` phân trang các mốc theo `ownerId`, rồi tra nguồn cùng chủ theo lô. Chỉ lấy Journal ngoài thùng rác và Memory `ACTIVE`. Với nguồn trong thùng rác, đã xóa hoặc không đọc được, API giữ id mốc, loại và ngày để ổn định phân trang, trả `sourceExists: false`, `sourceId: null` và `title: null`. Khi khôi phục, mốc cũ lại dẫn về nguồn. Một trang không tiêu đề vẫn có `sourceExists: true`.
+**Read side.** `PrismaTimelineReader` nối các mốc với nguồn cùng chủ trước khi phân trang. Các mốc trùng ngày xếp theo id tăng dần. Tổng số và nội dung trang dùng cùng một snapshot PostgreSQL. Chỉ lấy Journal ngoài thùng rác và Memory `ACTIVE`. Với nguồn trong thùng rác, đã xóa hoặc không đọc được, API giữ id mốc, loại và ngày để ổn định phân trang, trả `sourceExists: false`, `sourceId: null` và `title: null`. Khi khôi phục, mốc cũ lại dẫn về nguồn. Một trang không tiêu đề vẫn có `sourceExists: true`.
 
 ### Forge / Habit, Habit Check-in, Habit Relapse và Routine runtime
 

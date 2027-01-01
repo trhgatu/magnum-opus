@@ -270,6 +270,63 @@ describe('Memory (E2E)', () => {
       .expect(({ body }) => expect(body.sourceJournalEntryId).toBeNull());
   });
 
+  it('reorders existing markers across pages and puts undated memories last', async () => {
+    const token = await registerAndLogin('dates');
+    const auth = 'Bearer ' + token;
+    const add = async (title: string, occurredOn?: string) => {
+      const result = await createMemory(token, {
+        title,
+        content: 'Remember this day',
+        occurredOn,
+        occurredOnPrecision: occurredOn ? 'YEAR' : 'UNKNOWN',
+      }).expect(HttpStatus.CREATED);
+      const sourceId = result.body.id as string;
+      const marker = await waitFor(() =>
+        prisma.reflectionTimelineEntry.findUnique({
+          where: {
+            entryType_sourceId: { entryType: 'MEMORY_CREATED', sourceId },
+          },
+        }),
+      );
+      expect(marker).not.toBeNull();
+      return marker!;
+    };
+    const old = await add('Old', '2018-01-01');
+    const recent = await add('Recent', '2020-01-01');
+    const moving = await add('Moving');
+    const order = async () =>
+      Promise.all(
+        [1, 2, 3].map(async (page) => {
+          const { body } = await request(app.getHttpServer())
+            .get('/reflection/timeline')
+            .query({ page, limit: 1 })
+            .set('Authorization', auth)
+            .expect(HttpStatus.OK);
+          expect(body.meta).toMatchObject({ totalItems: 3, itemCount: 1 });
+          return body.data[0].id as string;
+        }),
+      );
+    const edit = (expectedRevision: number, occurredOn: string | null) =>
+      request(app.getHttpServer())
+        .put('/memories/' + moving.sourceId)
+        .set('Authorization', auth)
+        .send({
+          title: 'Moving',
+          content: 'Remember this day',
+          expectedRevision,
+          occurredOn,
+          occurredOnPrecision: occurredOn ? 'MONTH' : 'UNKNOWN',
+        })
+        .expect(HttpStatus.OK);
+    expect(await order()).toEqual([recent.id, old.id, moving.id]);
+    await edit(1, '2024-08-01');
+    expect(await order()).toEqual([moving.id, recent.id, old.id]);
+    await edit(2, '2019-03-01');
+    expect(await order()).toEqual([recent.id, moving.id, old.id]);
+    await edit(3, null);
+    expect(await order()).toEqual([recent.id, old.id, moving.id]);
+  });
+
   async function waitFor<T>(
     read: () => Promise<T | null>,
     timeoutMs = 2_000,
