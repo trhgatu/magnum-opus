@@ -506,6 +506,92 @@ describe('Garden ledger (E2E)', () => {
     expect(await eventually(lanternOf, (row) => row === null)).toBeNull();
   });
 
+  it('checks current Memory access even when the lantern projection is stale', async () => {
+    const api = request(app.getHttpServer());
+    const owner = 'Bearer ' + (await registerAndLogin());
+    const other = 'Bearer ' + (await registerAndLogin());
+    const source = {
+      title: 'Summer',
+      content: 'Under the tree',
+      occurredOn: '2018-08-01',
+      occurredOnPrecision: 'MONTH',
+    };
+    const created = await api
+      .post('/memories')
+      .set('Authorization', owner)
+      .send(source)
+      .expect(HttpStatus.CREATED);
+    const memoryId = created.body.id as string;
+    const path = '/memories/' + memoryId;
+    const lantern = () =>
+      prisma.gardenLantern.findUnique({ where: { memoryId } });
+    const original = await eventually(lantern, (row) => row !== null);
+    expect(original).not.toBeNull();
+    const check = async (auth: string, visible: boolean) => {
+      for (const url of ['/garden', '/garden?at=2020-01-01']) {
+        const { body } = await api
+          .get(url)
+          .set('Authorization', auth)
+          .expect(HttpStatus.OK);
+        expect(body.lanterns).toEqual(
+          visible
+            ? [
+                expect.objectContaining({
+                  memoryId,
+                  occurredOn: source.occurredOn,
+                  precision: 'MONTH',
+                }),
+              ]
+            : [],
+        );
+      }
+    };
+    const transition = (action: string, expectedRevision: number) =>
+      api
+        .patch(path + '/' + action)
+        .set('Authorization', owner)
+        .send({ expectedRevision })
+        .expect(HttpStatus.OK);
+    await check(owner, true);
+    await check(other, false);
+    await api
+      .get(path)
+      .set('Authorization', other)
+      .expect(HttpStatus.NOT_FOUND);
+    await transition('trash', 1);
+    expect(
+      (await eventually(lantern, (row) => row?.hiddenAt != null))?.hiddenAt,
+    ).toBeInstanceOf(Date);
+    // Reproduce a lagging projection deterministically, without racing the publisher.
+    await prisma.gardenLantern.update({
+      where: { memoryId },
+      data: { hiddenAt: null },
+    });
+    await check(owner, false);
+    await transition('restore', 2);
+    const restored = await api
+      .get(path)
+      .set('Authorization', owner)
+      .expect(HttpStatus.OK);
+    expect(restored.body).toMatchObject(source);
+    await check(owner, true);
+    await transition('trash', 3);
+    await api
+      .delete(path)
+      .query({ expectedRevision: 4 })
+      .set('Authorization', owner)
+      .expect(HttpStatus.NO_CONTENT);
+    expect(await eventually(lantern, (row) => row === null)).toBeNull();
+    // A delayed projection must not revive a permanently deleted source.
+    await prisma.gardenLantern.create({ data: original! });
+    try {
+      await check(owner, false);
+      await check(other, false);
+    } finally {
+      await prisma.gardenLantern.delete({ where: { memoryId } });
+    }
+  });
+
   it('serves the garden as weekly series and leaves trashed trees out', async () => {
     const tendedId = await createPlantedBuildHabit('Read a page');
     const checkIn = await request(app.getHttpServer())

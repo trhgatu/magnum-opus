@@ -126,7 +126,7 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
     at: CalendarDay,
   ): Promise<GardenLanternRow[]> {
     const cutoff = calendarDayToDate(at);
-    const rows = await this.prisma.gardenLantern.findMany({
+    const lanterns = await this.prisma.gardenLantern.findMany({
       where: { ownerId, hiddenAt: null },
       orderBy: [
         { occurredOn: { sort: 'asc', nulls: 'first' } },
@@ -135,6 +135,19 @@ export class PrismaGardenLedgerReader implements GardenLedgerReader {
       ],
       select: { id: true, memoryId: true, occurredOn: true, precision: true },
     });
+    if (!lanterns.length) return [];
+
+    // A delayed outbox event can leave a visible lantern after trash or deletion.
+    const memories = await this.prisma.memory.findMany({
+      where: {
+        ownerId,
+        state: 'ACTIVE',
+        id: { in: lanterns.map((row) => row.memoryId) },
+      },
+      select: { id: true },
+    });
+    const readable = new Set(memories.map((memory) => memory.id));
+    const rows = lanterns.filter((row) => readable.has(row.memoryId));
     const lit = rows.length
       ? await this.prisma.gardenEntry.groupBy({
           by: ['sourceRef'],
