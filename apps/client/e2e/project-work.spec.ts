@@ -124,6 +124,17 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
   );
   await tree.click();
   await expect(tree).toHaveAttribute("aria-pressed", "true");
+  const canvas = page.locator("main canvas");
+  const toggle = page.locator("[data-immersive-toggle]");
+  await toggle.click();
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(canvas).toBeFocused();
+  await toggle.click();
+  await expect(toggle).toBeFocused();
+  await expect(tree).toHaveAttribute("aria-pressed", "true");
   // Exercise the viewport fallback even in browsers with native fullscreen.
   await page.evaluate(() =>
     Object.defineProperty(document, "fullscreenEnabled", {
@@ -131,7 +142,6 @@ test("opens Today and Garden on a narrow screen", async ({ page }) => {
       configurable: true,
     }),
   );
-  const canvas = page.locator("main canvas");
   await page.getByLabel("Mùa trong vườn").press("f");
   await expect(page.getByLabel("Mùa trong vườn")).toBeVisible();
   await page.evaluate(() => {
