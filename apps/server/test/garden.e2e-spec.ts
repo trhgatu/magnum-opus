@@ -560,7 +560,7 @@ describe('Garden ledger (E2E)', () => {
     });
   });
 
-  it('keeps a routine check-in consistent across Today, Chronicle and Garden', async () => {
+  it('keeps a shared Habit check-in consistent across Today, Chronicle and Garden', async () => {
     const auth = `Bearer ${await registerAndLogin()}`;
     const api = request(app.getHttpServer());
     const read = (path: string) =>
@@ -576,26 +576,41 @@ describe('Garden ledger (E2E)', () => {
       })
       .expect(HttpStatus.CREATED);
     const id = habit.body.id as string;
-    const routine = await api
-      .post('/routines')
-      .set('Authorization', auth)
-      .send({ title: 'Morning' })
-      .expect(HttpStatus.CREATED);
-    await api
-      .post(`/routines/${routine.body.id}/habits`)
-      .set('Authorization', auth)
-      .send({ habitId: id, expectedRevision: 1 })
-      .expect(HttpStatus.CREATED);
-
+    const joinRoutine = async (title: string) => {
+      const routine = await api
+        .post('/routines')
+        .set('Authorization', auth)
+        .send({ title })
+        .expect(HttpStatus.CREATED);
+      await api
+        .post(`/routines/${routine.body.id}/habits`)
+        .set('Authorization', auth)
+        .send({ habitId: id, expectedRevision: 1 })
+        .expect(HttpStatus.CREATED);
+      return routine.body.id as string;
+    };
+    const routineIds = [
+      await joinRoutine('Morning'),
+      await joinRoutine('Evening'),
+    ];
     const tree = async () => {
       const garden: GardenResponse = (await read('/garden')).body;
       return garden.trees.find((item) => item.subjectId === id);
     };
     const assertProgress = async (checkedIn: boolean) => {
       const { body: today } = await read('/forge/today');
-      expect(today.routines).toMatchObject([
-        { id: routine.body.id, habits: [{ id, checkedIn }] },
-      ]);
+      expect(today.routines).toHaveLength(2);
+      for (const routineId of routineIds) {
+        expect(today.routines).toContainEqual(
+          expect.objectContaining({
+            id: routineId,
+            habits: [expect.objectContaining({ id, checkedIn })],
+          }),
+        );
+      }
+      expect(await prisma.habitCheckIn.count({ where: { habitId: id } })).toBe(
+        Number(checkedIn),
+      );
       expect(today.standaloneHabits).toEqual([]);
       const [year, month] = today.date.split('-');
       const { body } = await read(`/chronicle/${year}/${Number(month)}`);
@@ -607,17 +622,22 @@ describe('Garden ledger (E2E)', () => {
         (item) => item?.weeks.at(-1)?.status === status,
       );
       expect(latest?.weeks.at(-1)?.status).toBe(status);
+      expect((await read('/garden')).body.trees).toMatchObject([
+        { subjectId: id },
+      ]);
     };
     await assertProgress(false);
     const checkIn = `/habits/${id}/check-ins/today`;
-    await api.put(checkIn).set('Authorization', auth).expect(HttpStatus.OK);
-    await assertProgress(true);
-    await api
-      .delete(checkIn)
-      .set('Authorization', auth)
-      .expect(HttpStatus.NO_CONTENT);
-    await assertProgress(false);
-
+    for (let round = 0; round < 2; round++) {
+      await api.put(checkIn).set('Authorization', auth).expect(HttpStatus.OK);
+      await api.put(checkIn).set('Authorization', auth).expect(HttpStatus.OK);
+      await assertProgress(true);
+      await api
+        .delete(checkIn)
+        .set('Authorization', auth)
+        .expect(HttpStatus.NO_CONTENT);
+      await assertProgress(false);
+    }
     const transition = (action: string, expectedRevision: number) =>
       api
         .patch(`/habits/${id}/${action}`)
