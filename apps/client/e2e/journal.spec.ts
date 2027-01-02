@@ -452,3 +452,82 @@ test("preserves local work when another tab permanently deletes the entry", asyn
 
   await secondPage.close();
 });
+
+for (const width of [1280, 360]) {
+  test(
+    "X01 keeps one private journal from Project to Timeline at " + width,
+    async ({ page, request }) => {
+      test.setTimeout(120000);
+      await page.setViewportSize({ width, height: 800 });
+      await login(page);
+      await page.goto("/projects/new");
+      const project = page.getByLabel("Tên Project");
+      const key = "Mưa đầu mùa " + Date.now();
+      await project.fill(key);
+      const trigger = page.getByRole("button", { name: "Ghi nhanh" });
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const note = key + "\nDòng thứ hai";
+      await page.getByLabel("Nội dung ghi nhanh").fill(note);
+      await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+      const link = page.getByRole("link", { name: "Mở bài", exact: true });
+      await expect(link).toHaveAttribute("href", /^\/journal\/[0-9a-f-]+$/);
+      const path = await link.getAttribute("href");
+      await expect(project).toHaveValue(key);
+      await expect(trigger).toBeFocused();
+      await page.goto("/today");
+      await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+      const box = page.getByRole("dialog", { name: "Tìm kiếm" });
+      await box.getByLabel("Từ khóa").fill("  " + key.toUpperCase() + " ");
+      await box.getByRole("button", { name: "Tìm", exact: true }).click();
+      await expect(box.locator("strong")).toHaveText([key]);
+      await box.getByRole("button", { name: /Nhật ký · Tạo ngày/ }).click();
+      await expect(page).toHaveURL(path!);
+      const content = page.getByLabel("Nội dung", { exact: true });
+      await expect(content).toHaveValue(note);
+      await page.getByLabel("Tiêu đề").fill(key);
+      await content.fill(note + "\nViết tiếp");
+      await waitForAutosave(page);
+      await page.getByRole("button", { name: "Xem trước" }).click();
+      await page
+        .getByRole("button", { name: "Niêm phong", exact: true })
+        .click();
+      await expect(page.getByLabel("Bản xem trước nội dung")).toContainText(
+        "Viết tiếp",
+      );
+      await page.goto("/timeline");
+      const marker = page.getByRole("link", { name: "Mở nhật ký: " + key });
+      await expect(async () => {
+        await page.reload();
+        await expect(marker).toHaveAttribute("href", path!, { timeout: 1500 });
+      }).toPass({ timeout: 15000 });
+      await marker.click();
+      await expect(page).toHaveURL(path!);
+      const api = "http://127.0.0.1:3101";
+      const username = "other_" + Date.now();
+      const data = {
+        username,
+        email: username + "@example.com",
+        password: "OtherE2EPassword123!",
+      };
+      expect(
+        (await request.post(api + "/auth/register", { data })).ok(),
+      ).toBeTruthy();
+      const loginB = await request.post(api + "/auth/login", {
+        data: { email: data.email, password: data.password },
+      });
+      expect(loginB.ok()).toBeTruthy();
+      const found = await request.get(api + "/journal/entries", {
+        headers: {
+          Authorization: "Bearer " + (await loginB.json()).accessToken,
+        },
+        params: { search: key },
+      });
+      expect(found.ok()).toBeTruthy();
+      expect(await found.json()).toMatchObject({
+        data: [],
+        meta: { totalItems: 0 },
+      });
+    },
+  );
+}
