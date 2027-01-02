@@ -53,6 +53,127 @@ describe('Chronicle (E2E)', () => {
     await app?.close();
   });
 
+  it('reads a live week across two months with current permissions and no snapshot', async () => {
+    const owner = await createOwner('weekly'),
+      other = await createOwner('weekly-other');
+    const url = '/chronicle/weeks/2026-08-31';
+    const read = (token = owner.token, path = url) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', 'Bearer ' + token);
+    await request(app.getHttpServer()).get(url).expect(401);
+    for (const date of ['2026-09-01', '2026-09-21', '2026-02-30'])
+      await read(owner.token, '/chronicle/weeks/' + date)
+        .expect(400)
+        .expect(({ body }) => expect(body.code).toBe('CHRONICLE_INVALID_WEEK'));
+    await read(owner.token, url + '?section=invalid').expect(400);
+    const start = '2026-08-30T17:00:00Z';
+    const id = await createJournalEntry(owner.id, start, {
+      mood: MoodLabel.CALM,
+    });
+    await createJournalEntry(owner.id, '2026-09-06T17:00:00Z', {});
+    await createJournalEntry(owner.id, start, {
+      state: JournalEntryState.DRAFT,
+    });
+    await createMemory(owner.id, start, MemoryState.TRASHED);
+    await createMemory(owner.id, start, MemoryState.ACTIVE);
+    await prisma.memory.create({
+      data: {
+        ownerId: owner.id,
+        title: 'Past',
+        content: 'Private',
+        createdAt: new Date('2026-09-08'),
+        occurredOn: day('2026-09-01'),
+        occurredOnPrecision: 'DAY',
+      },
+    });
+    await createProject(owner.id, [
+      [ProjectLifecycleAction.START, 'NOT_STARTED', 'ACTIVE', '2026-08-10'],
+      [ProjectLifecycleAction.COMPLETE, 'ACTIVE', 'COMPLETED', '2026-09-01'],
+    ]);
+    const { body } = await read().expect(200);
+    expect(body).toMatchObject({
+      journal: [{ id, mood: 'CALM', day: '2026-08-31' }],
+      project: [{ activeAtStart: true, changes: [{ state: 'COMPLETED' }] }],
+      memory: [{ savedDay: '2026-08-31' }, { occurredOn: '2026-09-01' }],
+    });
+    expect(JSON.stringify(body)).not.toContain('Private');
+    expect((await read(other.token)).body).toMatchObject({
+      journal: [],
+      memory: [],
+      project: [],
+      habit: [],
+      routine: [],
+    });
+    await prisma.journalEntry.update({
+      where: { id },
+      data: {
+        state: 'TRASHED',
+        stateBeforeTrash: 'SEALED',
+        trashedAt: FIXED_NOW,
+      },
+    });
+    expect((await read()).body.journal).toEqual([]);
+    expect(
+      await prisma.chronicleSnapshot.count({ where: { ownerId: owner.id } }),
+    ).toBe(0);
+  });
+  it('uses each shared habit once and excludes future days and removed memberships', async () => {
+    const owner = await createOwner('weekly-forge');
+    const monday = '2026-09-14';
+    const habitId = await createHabit(owner.id, {
+      title: 'Read',
+      createdOn: monday,
+      schedule: { frequencyType: 'DAILY', frequencyDays: [] },
+      checkInDays: [monday],
+    });
+    for (const title of ['Morning', 'Evening']) {
+      const { id: routineId } = await prisma.routine.create({
+        data: { ownerId: owner.id, title, createdOn: day(monday) },
+      });
+      await prisma.routineHabitMembership.create({
+        data: {
+          routineId,
+          ownerId: owner.id,
+          habitId,
+          addedOn: day(monday),
+          removedOn: title === 'Morning' ? day('2026-09-15') : null,
+        },
+      });
+    }
+    const get = () =>
+      request(app.getHttpServer())
+        .get('/chronicle/weeks/' + monday)
+        .set('Authorization', 'Bearer ' + owner.token);
+    const { body } = await get().expect(200);
+    expect(body.habit).toMatchObject([
+      { id: habitId, due: [monday, '2026-09-15'], checked: [monday] },
+    ]);
+    expect(body.routine).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Morning',
+          sessions: [{ day: monday, habitIds: [habitId] }],
+        }),
+        expect.objectContaining({
+          title: 'Evening',
+          sessions: [
+            { day: monday, habitIds: [habitId] },
+            { day: '2026-09-15', habitIds: [habitId] },
+          ],
+        }),
+      ]),
+    );
+    await prisma.habit.update({
+      where: { id: habitId },
+      data: {
+        state: 'TRASHED',
+        stateBeforeTrash: 'ACTIVE',
+        trashedAt: FIXED_NOW,
+      },
+    });
+    expect((await get()).body).toMatchObject({ habit: [], routine: [] });
+  });
   it('requires authentication', async () => {
     await request(app.getHttpServer())
       .get('/chronicle/2026/8')

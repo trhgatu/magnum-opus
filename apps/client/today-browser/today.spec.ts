@@ -11,6 +11,7 @@ function fixture() {
   const writes: string[] = [];
   const state = {
     holdSearch: undefined as Promise<void> | undefined,
+    weekReads: [] as (string | null)[],
     searches: [] as string[],
     captures: [] as { captureId: string; content: string }[],
     owner: id,
@@ -80,6 +81,33 @@ function fixture() {
           username: "today",
           timeZone,
         });
+      case "/chronicle/weeks/2026-12-28": {
+        const section = params.get("section");
+        state.weekReads.push(section);
+        return send({
+          start: "2026-12-28",
+          endExclusive: "2027-01-04",
+          today: "2027-01-02",
+          timeZone,
+          asOf: new Date().toISOString(),
+          journal:
+            state.owner === id
+              ? [
+                  {
+                    id,
+                    title: "Lá thư cuối năm",
+                    day: "2026-12-31",
+                    createdAt: "2026-12-31T12:00:00Z",
+                    mood: "CALM",
+                  },
+                ]
+              : [],
+          memory: section === "memory" || state.owner !== id ? [] : null,
+          habit: [],
+          routine: [],
+          project: [],
+        });
+      }
       case "/forge/today":
         return send({
           ...day,
@@ -461,5 +489,37 @@ scenario(
     await page.keyboard.press("Control+k");
     await expect(field).toHaveValue("");
     await expect(dialog.getByText("Mưa đầu mùa")).toHaveCount(0);
+  },
+);
+
+scenario(
+  "retries only weekly memories and removes the previous owner's week on return",
+  async ({ page, api }) => {
+    await openToday(page);
+    await expect(ring(page)).toBeVisible();
+    await page.goto("/chronicle/weeks/2026-12-28?day=2026-12-31");
+    const entry = page.locator("ol").getByText("Lá thư cuối năm");
+    await expect(entry).toBeVisible();
+    await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+    await expect(page.getByText("Đã cập nhật Ký ức")).toBeVisible();
+    await expect(entry).toBeVisible();
+    expect(api.weekReads).toEqual([null, "memory"]);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        value: true,
+        configurable: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(entry).toBeHidden();
+    api.owner = randomUUID();
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, "hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(
+      page.getByText("Tuần này chưa có ghi nhận nào."),
+    ).toBeVisible();
+    await expect(page.getByText("Lá thư cuối năm")).toHaveCount(0);
   },
 );

@@ -5,8 +5,10 @@ import {
   CHRONICLE_SECTION_READERS,
   CHRONICLE_SNAPSHOT_REPOSITORY,
   CLOCK,
+  WEEK_READER,
   USER_TIME_ZONE_READER,
   type ChronicleSectionReader,
+  type WeekReader,
 } from './application/ports';
 import { GetMonthlyChronicleHandler } from './application/queries/handlers/get-monthly-chronicle.handler';
 import { ChronicleSectionReaderRegistry } from './application/services/chronicle-section-reader-registry';
@@ -26,6 +28,8 @@ import { ChronicleController } from './presentation/controllers/chronicle.contro
 import { ForgetDeletedHabitService } from './application/services/forget-deleted-habit.service';
 import { ForgetDeletedHabitHandler } from './infrastructure/outbox/forget-deleted-habit.handler';
 
+import { GetWeeklyChronicleHandler } from './application/queries/handlers/get-weekly-chronicle.handler';
+
 const SECTION_READERS = [
   PrismaHabitChronicleReader,
   PrismaRoutineChronicleReader,
@@ -39,6 +43,30 @@ const SECTION_READERS = [
   imports: [CqrsModule],
   controllers: [ChronicleController],
   providers: [
+    GetWeeklyChronicleHandler,
+    {
+      provide: WEEK_READER,
+      inject: [
+        PrismaJournalChronicleReader,
+        PrismaMemoryChronicleReader,
+        PrismaHabitChronicleReader,
+        PrismaRoutineChronicleReader,
+        PrismaProjectChronicleReader,
+      ],
+      useFactory: (
+        journal: PrismaJournalChronicleReader,
+        memory: PrismaMemoryChronicleReader,
+        habit: PrismaHabitChronicleReader,
+        routine: PrismaRoutineChronicleReader,
+        project: PrismaProjectChronicleReader,
+      ): WeekReader => ({
+        journal: journal.getWeek.bind(journal),
+        memory: memory.getWeek.bind(memory),
+        habit: habit.getWeek.bind(habit),
+        routine: routine.getWeek.bind(routine),
+        project: project.getWeek.bind(project),
+      }),
+    },
     { provide: CLOCK, useClass: SystemClock },
     ForgetDeletedHabitService,
     { provide: USER_TIME_ZONE_READER, useClass: PrismaUserTimeZoneReader },

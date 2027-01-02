@@ -106,7 +106,7 @@ export class ChroniclePeriod {
  *
  * Khi đồng hồ nhảy qua 00:00, tìm thời điểm đầu tiên thực sự thuộc ngày mới.
  */
-function zonedMidnightToInstant(date: Date, timeZone: string): Date {
+export function zonedMidnightToInstant(date: Date, timeZone: string): Date {
   const guess = date.getTime();
   const firstOffset = offsetAt(guess, timeZone);
   const candidate = guess - firstOffset;

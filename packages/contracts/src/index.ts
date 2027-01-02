@@ -21,6 +21,7 @@ export * from './today/today.js';
 export * from './project/project.js';
 export * from './project-work/project-work-item.js';
 export * from './chronicle/chronicle.js';
+export * from './chronicle/week.js';
 export * from './integration/github.js';
 export * from './integration/wakatime.js';
 export * from './project-activity/activity.js';

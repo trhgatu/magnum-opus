@@ -8,6 +8,10 @@ import { ChronicleSectionReader } from '../../application/ports/chronicle-sectio
 import { ProjectSectionData } from '../../application/section-data';
 import { ChroniclePeriod } from '../../domain/value-objects';
 
+import type { WeekProject } from '../../application/section-data/weekly-section-data.type';
+import { calendarDayAt } from '../../domain/calendar-day';
+import type { WeekPeriod } from '../../domain/week-period';
+
 @Injectable()
 export class PrismaProjectChronicleReader implements ChronicleSectionReader<'project'> {
   public readonly module = 'project' as const;
@@ -64,5 +68,39 @@ export class PrismaProjectChronicleReader implements ChronicleSectionReader<'pro
       completedCount: completedProjects.size,
       stoppedCount: stoppedProjects.size,
     };
+  }
+
+  public async getWeek(ownerId: string, w: WeekPeriod) {
+    const rows = await this.prisma.projectLifecycleTransition.findMany({
+      where: { project: { ownerId }, occurredAt: { lt: w.end } },
+      select: {
+        projectId: true,
+        project: { select: { title: true } },
+        occurredAt: true,
+        toState: true,
+      },
+      orderBy: [{ occurredAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const projects = new Map<string, WeekProject>();
+    for (const row of rows) {
+      const { projectId: id, occurredAt, toState: state } = row;
+      const project: WeekProject = projects.get(id) ?? {
+        id,
+        title: row.project.title,
+        activeAtStart: false,
+        changes: [],
+      };
+      if (occurredAt < w.start) project.activeAtStart = state === 'ACTIVE';
+      else if (state !== 'NOT_STARTED')
+        project.changes.push({
+          day: calendarDayAt(occurredAt, w.timeZone),
+          at: occurredAt,
+          state,
+        });
+      projects.set(id, project);
+    }
+    return Array.from(projects.values()).filter(
+      (p) => p.activeAtStart || p.changes.length,
+    );
   }
 }

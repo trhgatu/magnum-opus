@@ -10,6 +10,10 @@ import { calendarDayOf, calendarDayToDate } from '../../domain/calendar-day';
 import { ChroniclePeriod } from '../../domain/value-objects';
 import { PrismaHabitHistoryReader } from './prisma-habit-history.reader';
 
+import { weeklyRoutines } from '../../application/services/forge-week-summary';
+import type { WeekHabit } from '../../application/section-data/weekly-section-data.type';
+import type { WeekPeriod } from '../../domain/week-period';
+
 @Injectable()
 export class PrismaRoutineChronicleReader implements ChronicleSectionReader<'routine'> {
   public readonly module = 'routine' as const;
@@ -95,5 +99,38 @@ export class PrismaRoutineChronicleReader implements ChronicleSectionReader<'rou
       })),
       range,
     );
+  }
+
+  public async getWeek(ownerId: string, w: WeekPeriod, habits: WeekHabit[]) {
+    const due = new Map(
+      habits.filter((h) => h.due.length).map((h) => [h.id, h.due]),
+    );
+    if (!due.size) return [];
+    const to = calendarDayToDate(w.to);
+    const rows = await this.prisma.routine.findMany({
+      where: { ownerId, createdOn: { lt: to } },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        title: true,
+        createdOn: true,
+        lifecycleTransitions: {
+          where: { effectiveOn: { lt: to } },
+          select: { action: true, effectiveOn: true },
+          orderBy: [{ effectiveOn: 'asc' }, { occurredAt: 'asc' }],
+        },
+        membershipHistory: {
+          where: {
+            addedOn: { lt: to },
+            OR: [
+              { removedOn: null },
+              { removedOn: { gt: calendarDayToDate(w.from) } },
+            ],
+          },
+          select: { habitId: true, addedOn: true, removedOn: true },
+        },
+      },
+    });
+    return weeklyRoutines(rows, w, due);
   }
 }

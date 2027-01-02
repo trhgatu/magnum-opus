@@ -8,6 +8,7 @@ const KIBIBYTE = 1024;
 // toast dùng chung toàn client, không phải markup phình theo feature.
 const routeBudgets = new Map([
   ["/", 560 * KIBIBYTE],
+  ["/chronicle/weeks/[monday]", 560 * KIBIBYTE],
   ["/login", 560 * KIBIBYTE],
   // +0.4 KiB: loading.tsx/error.tsx mới thêm cho /me (đồng bộ boundary với
   // các route protected khác).

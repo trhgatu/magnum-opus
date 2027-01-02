@@ -7,6 +7,9 @@ import { summarizeHabits } from '../../application/services/habit-month-summary'
 import { ChroniclePeriod } from '../../domain/value-objects';
 import { PrismaHabitHistoryReader } from './prisma-habit-history.reader';
 
+import { weeklyHabits } from '../../application/services/forge-week-summary';
+import type { WeekPeriod } from '../../domain/week-period';
+
 @Injectable()
 export class PrismaHabitChronicleReader implements ChronicleSectionReader<'habit'> {
   public readonly module = 'habit' as const;
@@ -51,5 +54,16 @@ export class PrismaHabitChronicleReader implements ChronicleSectionReader<'habit
       },
       quitHabits: v1.quitHabits.map((quit) => ({ ...quit, habitId: null })),
     };
+  }
+
+  public async getWeek(ownerId: string, w: WeekPeriod) {
+    const histories = await this.habitHistories.findForOwner(
+      ownerId,
+      w,
+      w,
+      undefined,
+      true,
+    );
+    return weeklyHabits(histories, w);
   }
 }

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { weekHref } from "@/features/chronicle/lib/week";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -207,7 +209,14 @@ export default async function TodayPage() {
       <TodayResume />
       <header className="flex max-w-3xl flex-col gap-3.5">
         <p className="font-mono text-[11px] font-medium tracking-[0.16em] text-primary uppercase">
-          {formatTodayLabel(todayDate)}
+          {formatTodayLabel(todayDate)}{" "}
+          <Link
+            prefetch={false}
+            href={weekHref(todayDate)}
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+          >
+            Nhìn lại tuần
+          </Link>
         </p>
         <h1
           id="today-heading"
