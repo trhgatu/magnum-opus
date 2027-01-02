@@ -26,9 +26,10 @@ export class PrismaHabitHistoryReader {
    */
   public async findForOwner(
     ownerId: string,
-    period: ChroniclePeriod,
+    period: Pick<ChroniclePeriod, 'end' | 'timeZone'>,
     range: { from: CalendarDay; to: CalendarDay },
     habitIds?: string[],
+    visibleOnly = false,
   ): Promise<HabitHistory[]> {
     const from = calendarDayToDate(range.from);
     const to = calendarDayToDate(range.to);
@@ -37,6 +38,7 @@ export class PrismaHabitHistoryReader {
       where: {
         ownerId,
         createdOn: { lt: to },
+        ...(visibleOnly ? { state: { not: 'TRASHED' as const } } : {}),
         ...(habitIds ? { id: { in: habitIds } } : {}),
       },
       select: {

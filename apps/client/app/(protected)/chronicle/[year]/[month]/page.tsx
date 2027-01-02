@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { weekHref } from "@/features/chronicle/lib/week";
 import type { ChronicleResponse, ForgeTodayResponse } from "@repo/contracts";
 import { Clock3, Lock } from "lucide-react";
 import type { Metadata } from "next";
@@ -146,6 +148,19 @@ export default async function ChronicleMonthPage({
         }
         actions={
           <>
+            <Link
+              prefetch={false}
+              className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+              href={weekHref(
+                isCurrentMonth
+                  ? today.date
+                  : new Date(Date.UTC(requested.year, requested.month, 0))
+                      .toISOString()
+                      .slice(0, 10),
+              )}
+            >
+              Nhìn lại tuần
+            </Link>
             <ChronicleMonthNav
               month={requested}
               isCurrentMonth={isCurrentMonth}

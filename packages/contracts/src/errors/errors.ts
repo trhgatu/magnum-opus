@@ -495,6 +495,11 @@ export const Errors = {
   },
 
   // Chronicle
+  CHRONICLE_INVALID_WEEK: {
+    code: 'CHRONICLE_INVALID_WEEK',
+    translationKey: 'exceptions.chronicle.week.invalid',
+    statusCode: 400,
+  },
   CHRONICLE_INVALID_MONTH: {
     code: 'CHRONICLE_INVALID_MONTH',
     translationKey: 'exceptions.chronicle.month.invalid',

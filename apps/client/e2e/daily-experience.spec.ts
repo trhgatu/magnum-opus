@@ -68,6 +68,67 @@ for (const width of [1280, 360]) {
     test.use({ viewport: { width, height: 800 } });
     test.setTimeout(90_000);
 
+    test("weekly reflection opens the sealed source and keeps the selected day", async ({
+      page,
+      request,
+    }) => {
+      const owner = await createAccount(request);
+      const entry = await owner.send("POST", "/journal/entries", {
+        title: "Nhìn lại một ngày",
+        content: "Trang riêng tư",
+      });
+      await owner.send("PATCH", "/journal/entries/" + entry.id + "/seal", {
+        expectedRevision: entry.revision,
+      });
+      await owner.send("POST", "/memories", {
+        title: "Kỷ niệm mùa hè",
+        content: "Thử nghiệm",
+        occurredOn: "2018-01-01",
+        occurredOnPrecision: "YEAR",
+      });
+      await login(page, owner.email);
+      await page.goto("/today");
+      await page.getByRole("link", { name: "Nhìn lại tuần" }).click();
+      await expect(page).toHaveURL(/chronicle\/weeks\/\d{4}-\d{2}-\d{2}\?day=/);
+      const weeklyUrl = page.url();
+      const days = page.getByRole("navigation", { name: "Chọn ngày" });
+      await expect(days.getByRole("button")).toHaveCount(7);
+      await expect(page.getByText("1 đã lưu", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("Đã lưu · Năm 2018", { exact: false }).first(),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await page
+        .locator("ol")
+        .getByRole("link", { name: /Nhìn lại một ngày/ })
+        .click();
+      await expect(page).toHaveURL("/journal/" + entry.id);
+      await page.goBack();
+      await expect(page).toHaveURL(weeklyUrl);
+      await expect(days.locator("[aria-pressed=true]")).toHaveAttribute(
+        "aria-current",
+        "date",
+      );
+      await page.getByRole("link", { name: "Tuần trước" }).click();
+      await expect(
+        page.getByText("Tuần này chưa có ghi nhận nào."),
+      ).toBeVisible();
+      await days.getByRole("button").first().click();
+      await expect(days.getByRole("button").first()).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.getByRole("link", { name: "Tuần này", exact: true }).click();
+      await expect(page).toHaveURL(weeklyUrl);
+      await page.getByRole("link", { name: /^Tháng \d+$/ }).click();
+      await expect(page).toHaveURL(/\/chronicle\/\d{4}\/\d{1,2}$/);
+      await page.getByRole("link", { name: "Nhìn lại tuần" }).click();
+      await expect(page).toHaveURL(weeklyUrl);
+    });
     test("T01 separates a new account, a rest day and a finished day", async ({
       page,
       request,
