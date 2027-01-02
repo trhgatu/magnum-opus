@@ -2,17 +2,20 @@ import { PrismaGardenLedgerReader } from './prisma-garden-ledger.reader';
 
 describe('PrismaGardenLedgerReader', () => {
   const gardenSubject = { findMany: jest.fn() };
+  const memory = { findMany: jest.fn() };
   const habit = { findMany: jest.fn() };
   const gardenEntry = { findFirst: jest.fn(), groupBy: jest.fn() };
   const gardenLantern = { findMany: jest.fn() };
   const reader = new PrismaGardenLedgerReader({
     gardenSubject,
     habit,
+    memory,
     gardenEntry,
     gardenLantern,
   } as never);
 
   it("reads the owner's visible lanterns with the day each was last lit", async () => {
+    memory.findMany.mockResolvedValue([{ id: 'memory-2' }, { id: 'memory-1' }]);
     gardenEntry.groupBy.mockResolvedValue([
       {
         sourceRef: 'memory-1',
@@ -25,6 +28,12 @@ describe('PrismaGardenLedgerReader', () => {
         memoryId: 'memory-1',
         occurredOn: new Date('2018-08-01T00:00:00.000Z'),
         precision: 'MONTH',
+      },
+      {
+        id: 'stale',
+        memoryId: 'memory-3',
+        occurredOn: null,
+        precision: 'UNKNOWN',
       },
       {
         id: 'lantern-2',
@@ -52,6 +61,14 @@ describe('PrismaGardenLedgerReader', () => {
         litOn: null,
       },
     ]);
+    expect(memory.findMany).toHaveBeenCalledWith({
+      where: {
+        ownerId: 'owner-id',
+        state: 'ACTIVE',
+        id: { in: ['memory-1', 'memory-3', 'memory-2'] },
+      },
+      select: { id: true },
+    });
     expect(gardenEntry.groupBy).toHaveBeenCalledWith({
       by: ['sourceRef'],
       where: {

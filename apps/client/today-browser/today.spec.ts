@@ -10,6 +10,7 @@ function fixture() {
   const failures = new Set<string>();
   const writes: string[] = [];
   const state = {
+    holdSearch: undefined as Promise<void> | undefined,
     searches: [] as string[],
     captures: [] as { captureId: string; content: string }[],
     owner: id,
@@ -19,7 +20,7 @@ function fixture() {
     failures,
     writes,
   };
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const path = new URL(req.url!, "http://localhost").pathname;
     const send = (data: unknown, status = 200) => {
       res.writeHead(status, { "Content-Type": "application/json" });
@@ -28,6 +29,7 @@ function fixture() {
     const params = new URL(req.url!, "http://localhost").searchParams;
     if (params.has("search")) {
       state.searches.push(path);
+      if (state.holdSearch) await state.holdSearch;
       if (params.get("search") === "trang") {
         const page = Number(params.get("page"));
         const start = page === 1 ? 1 : 9;
@@ -420,5 +422,44 @@ scenario(
       Array.from({ length: 10 }, (_, i) => "Trang " + (i + 1)),
     );
     expect(api.searches).toEqual(["/journal/entries", "/journal/entries"]);
+  },
+);
+
+scenario(
+  "discards a late search when returning under a different account",
+  async ({ page, api }) => {
+    await openToday(page);
+    await expect(ring(page)).toBeVisible();
+    await page.keyboard.press("Control+k");
+    const dialog = page.locator('dialog[aria-labelledby="search-title"]');
+    const field = dialog.getByLabel("Từ khóa");
+    await field.fill("Mưa");
+    let release!: () => void;
+    api.holdSearch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await field.press("Enter");
+      await expect.poll(() => api.searches).toContain("/memories");
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", {
+          value: true,
+          configurable: true,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await expect(dialog).toBeHidden();
+      api.owner = randomUUID();
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, "hidden");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    } finally {
+      release();
+    }
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.press("Control+k");
+    await expect(field).toHaveValue("");
+    await expect(dialog.getByText("Mưa đầu mùa")).toHaveCount(0);
   },
 );
